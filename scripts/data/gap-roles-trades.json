@@ -1,0 +1,249 @@
+[
+  {
+    "escoId": "de-cleanup2026-tunnelbauer",
+    "code": null,
+    "iscoGroup": "7119",
+    "domain": "Construction",
+    "title": { "en": "Tunnel Construction Worker", "de": "Tunnelbauer*in" },
+    "description": {
+      "en": "Tunnel construction workers build underground routes for roads, rail, and utilities. They are responsible for advancing a heading, installing support, and placing the lining. They analyse ground conditions and evaluate the support a section needs. They develop the sequence of excavation and lining. They apply specialist knowledge of tunnelling. Their expertise is this tunnel construction.",
+      "de": "Tunnelbauer*innen bauen unterirdische Strecken für Straßen, Schienen und Leitungen. Sie treiben einen Vortrieb vor, bauen die Sicherung ein und stellen die Auskleidung her. Sie beurteilen den Baugrund und den Ausbau, den ein Abschnitt braucht. Ihr Fachgebiet ist dieser Tunnelbau."
+    },
+    "altTitles": ["Tunnelling Worker"],
+    "altTitlesDe": ["Tunnelbauer", "Tunnelbauerin"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Heading Advance", "Ground Support", "Tunnel Lining", "Shotcrete", "Tunnel Boring Support", "Survey Checks", "Ground Conditions", "Site Safety"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-immissionsschutzbeauftragter",
+    "code": null,
+    "iscoGroup": "2133",
+    "domain": "Environmental Science",
+    "title": { "en": "Immission Control Officer", "de": "Immissionsschutzbeauftragte*r" },
+    "description": {
+      "en": "Immission control officers watch a plant's effects on air, noise, and vibration. They are responsible for checking emission limits, evaluating measurements, and developing the records an authority asks for. They analyse complaints and plant data. They apply specialist knowledge of immission control. Their expertise is this statutory plant duty.",
+      "de": "Immissionsschutzbeauftragte überwachen die Wirkung einer Anlage auf Luft, Lärm und Erschütterungen. Sie prüfen Emissionsgrenzen, bewerten Messungen und führen die Unterlagen, die eine Behörde verlangt. Ihr Fachgebiet ist diese gesetzliche Aufgabe im Immissionsschutz."
+    },
+    "altTitles": ["Pollution Control Officer"],
+    "altTitlesDe": ["Immissionsschutzbeauftragter", "Immissionsschutzbeauftragte"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Emission Limits", "Noise Assessment", "Vibration Assessment", "Plant Monitoring", "Permit Conditions", "Measurement Records", "Complaint Investigation", "Authority Reporting"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-schiffbauingenieur",
+    "code": null,
+    "iscoGroup": "2144",
+    "domain": "Manufacturing",
+    "title": { "en": "Shipbuilding Engineer", "de": "Schiffbauingenieur*in" },
+    "description": {
+      "en": "Shipbuilding engineers design the structures and systems a shipyard builds. They are responsible for analysing a hull and its systems, evaluating how a design can be built, and developing the drawings and calculations the yard uses. They apply specialist knowledge of ship structures and marine systems. Their expertise is this shipbuilding engineering.",
+      "de": "Schiffbauingenieur*innen entwerfen die Strukturen und Systeme, die eine Werft baut. Sie berechnen Rumpf und Systeme, bewerten die bauliche Umsetzung und erarbeiten Zeichnungen und Nachweise für die Werft. Ihr Fachgebiet ist diese Schiffbautechnik."
+    },
+    "altTitles": ["Shipyard Engineer"],
+    "altTitlesDe": ["Schiffbauingenieur", "Schiffbauingenieurin"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Ship Structures", "Hull Calculations", "Marine Systems", "Shipyard Drawings", "Stability Assessment", "Outfitting Design", "Material Selection", "Construction Sequences"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-strassenbahnfahrer",
+    "code": null,
+    "iscoGroup": "8331",
+    "domain": "Mobility & Logistics",
+    "title": { "en": "Tram Driver", "de": "Straßenbahnfahrer*in" },
+    "description": {
+      "en": "Tram drivers carry passengers on a tram line. They carry out the routine of a shift: taking over a vehicle, running the route, and stopping at the assigned points. They follow instructions for signals, switches, and the timetable. Their work is this passenger service on the tram network.",
+      "de": "Straßenbahnfahrer*innen befördern Fahrgäste auf einer Straßenbahnlinie. Sie übernehmen ein Fahrzeug, fahren die Strecke und halten an den vorgesehenen Punkten. Sie beachten Signale, Weichen und den Fahrplan. Ihre Arbeit ist dieser Fahrdienst im Straßenbahnnetz."
+    },
+    "altTitles": ["Streetcar Driver"],
+    "altTitlesDe": ["Straßenbahnfahrer", "Straßenbahnfahrerin", "Tramfahrer*in"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Tram Operation", "Route Knowledge", "Signal Observation", "Passenger Service", "Timetable Running", "Vehicle Handover", "Defensive Driving", "Incident Reporting"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-fahrzeugpruefer",
+    "code": null,
+    "iscoGroup": "3115",
+    "domain": "Automotive",
+    "title": { "en": "Vehicle Inspection Specialist", "de": "Fahrzeugprüfer*in" },
+    "description": {
+      "en": "Vehicle inspection specialists examine vehicles against technical requirements. They are responsible for analysing a vehicle's condition, evaluating brakes, steering, lighting, and emissions, and developing a record of the findings. They apply specialist knowledge of inspection criteria. Their expertise is this vehicle inspection.",
+      "de": "Fahrzeugprüfer*innen prüfen Fahrzeuge anhand technischer Anforderungen. Sie beurteilen Zustand, Bremsen, Lenkung, Beleuchtung und Abgas und halten die Feststellungen fest. Ihr Fachgebiet ist diese Fahrzeugprüfung."
+    },
+    "altTitles": ["Vehicle Examiner"],
+    "altTitlesDe": ["Fahrzeugprüfer", "Fahrzeugprüferin"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Vehicle Inspection", "Brake Testing", "Steering Assessment", "Lighting Checks", "Emission Measurement", "Inspection Records", "Defect Classification", "Roadworthiness Criteria"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-pruefingenieur",
+    "code": null,
+    "iscoGroup": "2144",
+    "domain": "Automotive",
+    "title": { "en": "Vehicle Inspection Engineer", "de": "Prüfingenieur*in" },
+    "description": {
+      "en": "Vehicle inspection engineers carry the engineering assessment of a vehicle in a technical inspection organisation. They are responsible for analysing the vehicle, evaluating whether it meets the technical rules, and developing the signed inspection result. They apply specialist knowledge of vehicle engineering and inspection rules. Their expertise is this engineering inspection.",
+      "de": "Prüfingenieur*innen tragen die ingenieurtechnische Beurteilung eines Fahrzeugs in einer technischen Prüforganisation. Sie prüfen das Fahrzeug gegen die technischen Regeln und erstellen das unterzeichnete Prüfergebnis. Ihr Fachgebiet ist diese amtliche Fahrzeugprüfung."
+    },
+    "altTitles": ["Official Vehicle Inspection Engineer"],
+    "altTitlesDe": ["Prüfingenieur", "Prüfingenieurin", "Prüfingenieur*in Kfz"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Engineering Inspection", "Vehicle Engineering", "Technical Rules", "Inspection Approval", "Brake Systems", "Chassis Assessment", "Emission Rules", "Inspection Documentation"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-fahrzeugentwickler",
+    "code": null,
+    "iscoGroup": "2144",
+    "domain": "Automotive",
+    "title": { "en": "Vehicle Development Engineer", "de": "Fahrzeugentwickler*in" },
+    "description": {
+      "en": "Vehicle development engineers develop vehicles for use, safety, and production. They are responsible for analysing requirements, evaluating concepts for body, chassis, and drivetrain, and designing the vehicle those choices produce. They apply specialist knowledge of vehicle development. Their expertise is this general vehicle development.",
+      "de": "Fahrzeugentwickler*innen entwickeln Fahrzeuge für Gebrauch, Sicherheit und Fertigung. Sie bewerten Anforderungen und Konzepte für Karosserie, Fahrwerk und Antrieb und erarbeiten den Entwurf des Fahrzeugs. Ihr Fachgebiet ist diese allgemeine Fahrzeugentwicklung."
+    },
+    "altTitles": ["Vehicle Developer"],
+    "altTitlesDe": ["Fahrzeugentwickler", "Fahrzeugentwicklerin"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Vehicle Concepts", "Body Development", "Chassis Development", "Drivetrain Integration", "Safety Requirements", "Prototype Evaluation", "Requirements Analysis", "Production Readiness"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-leiter-batteriefertigung",
+    "code": null,
+    "iscoGroup": "1321",
+    "domain": "Manufacturing",
+    "title": { "en": "Battery Manufacturing Lead", "de": "Leiter*in Batteriefertigung" },
+    "description": {
+      "en": "Battery manufacturing leads lead the production of battery cells and packs. They supervise the manufacturing lines, coordinate quality and output, and manage the team that runs the plant. They plan and organise the production programme. The post is this lead of battery manufacturing.",
+      "de": "Leiter*innen der Batteriefertigung führen die Herstellung von Batteriezellen und Batteriepacks. Sie verantworten die Fertigungslinien, die Qualität und das Team, das die Produktion fährt. Das Amt ist diese Leitung der Batteriefertigung."
+    },
+    "altTitles": ["Head of Battery Manufacturing"],
+    "altTitlesDe": ["Leiter Batteriefertigung", "Leiterin Batteriefertigung", "Leitung Batteriefertigung"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Battery Production", "Cell Manufacturing", "Pack Assembly", "Team Supervision", "Production Planning", "Quality Release", "Line Output", "Shift Coordination"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-energietechnikingenieur",
+    "code": null,
+    "iscoGroup": "2151",
+    "domain": "Energy",
+    "title": { "en": "Energy Technology Engineer", "de": "Energietechnikingenieur*in" },
+    "description": {
+      "en": "Energy technology engineers design plants and equipment that convert, move, and use energy. They are responsible for analysing a plant, evaluating generation, heat, and distribution choices, and developing the technical concept. They apply specialist knowledge of energy technology. Their expertise covers generation, heat, and distribution.",
+      "de": "Energietechnikingenieur*innen planen Anlagen und Geräte, die Energie umwandeln, transportieren und nutzen. Sie bewerten Erzeugung, Wärme und Verteilung und erarbeiten das technische Konzept. Ihr Fachgebiet umfasst Erzeugung, Wärme und Verteilung."
+    },
+    "altTitles": ["Plant Energy Engineer"],
+    "altTitlesDe": ["Energietechnikingenieur", "Energietechnikingenieurin"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Energy Plants", "Energy Conversion", "Heat Systems", "Power Distribution", "Plant Design", "Efficiency Assessment", "Equipment Selection", "Technical Documentation"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-bauleiter-tiefbau",
+    "code": null,
+    "iscoGroup": "3123",
+    "domain": "Construction",
+    "title": { "en": "Civil Engineering Site Supervisor", "de": "Bauleiter*in Tiefbau" },
+    "description": {
+      "en": "Civil engineering site supervisors supervise earthworks, utilities, and other civil construction. They coordinate crews and subcontractors, lead the daily site work, and manage progress against the programme. They plan and organise the sequence of civil works. The post is this site lead for civil engineering.",
+      "de": "Bauleiter*innen im Tiefbau führen Erd-, Leitungs- und andere Tiefbauarbeiten auf der Baustelle. Sie stimmen Kolonnen und Nachunternehmen ab und halten den Baufortschritt am Programm. Das Amt ist diese Bauleitung im Tiefbau."
+    },
+    "altTitles": ["Civil Works Site Supervisor"],
+    "altTitlesDe": ["Bauleiter Tiefbau", "Bauleiterin Tiefbau", "Tiefbau-Bauleiter*in"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Civil Site Supervision", "Earthworks", "Utility Construction", "Crew Coordination", "Programme Progress", "Site Records", "Subcontractor Direction", "Quality Checks"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-roestereileiter",
+    "code": null,
+    "iscoGroup": "3122",
+    "domain": "Food & Beverage",
+    "title": { "en": "Roastery Supervisor", "de": "Röstereileiter*in" },
+    "description": {
+      "en": "Roastery supervisors supervise the roasting floor of a coffee roastery. They coordinate the roast plan, lead the roasting team, and manage quality and output of the roast. They plan and organise the day's production. The post is this lead of a roastery.",
+      "de": "Röstereileiter*innen führen die Röstung in einer Kaffeerösterei. Sie stimmen den Röstplan ab, führen das Röstteam und verantworten Qualität und Ausstoß. Das Amt ist diese Leitung einer Rösterei."
+    },
+    "altTitles": ["Coffee Roastery Supervisor"],
+    "altTitlesDe": ["Röstereileiter", "Röstereileiterin", "Leiter*in Rösterei"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Roast Planning", "Green Coffee Selection", "Roast Quality", "Team Supervision", "Production Output", "Cupping Review", "Batch Records", "Shift Coordination"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-lebensmittelsensoriker",
+    "code": null,
+    "iscoGroup": "2113",
+    "domain": "Food & Beverage",
+    "title": { "en": "Food Sensory Analyst", "de": "Lebensmittelsensoriker*in" },
+    "description": {
+      "en": "Food sensory analysts test how food looks, smells, tastes, and feels. They are responsible for analysing a product, evaluating sensory differences, and developing a sensory profile for product work and quality. They apply specialist knowledge of sensory methods. Their expertise is this food sensory testing.",
+      "de": "Lebensmittelsensoriker*innen prüfen, wie Lebensmittel aussehen, riechen, schmecken und sich anfühlen. Sie bewerten sensorische Unterschiede und erarbeiten ein sensorisches Profil für Entwicklung und Qualität. Ihr Fachgebiet ist diese Lebensmittelsensorik."
+    },
+    "altTitles": ["Food Sensory Specialist"],
+    "altTitlesDe": ["Lebensmittelsensoriker", "Lebensmittelsensorikerin", "Lebensmittelsensorike*rin"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Sensory Panels", "Taste Evaluation", "Aroma Evaluation", "Texture Evaluation", "Sensory Profiles", "Difference Testing", "Product Quality", "Panel Training"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-leiter-facility-management",
+    "code": null,
+    "iscoGroup": "1219",
+    "domain": "Real Estate",
+    "title": { "en": "Facility Management Lead", "de": "Leiter*in Facility Management" },
+    "description": {
+      "en": "Facility management leads lead how an organisation runs its buildings and building services. They supervise the facility programme, coordinate maintenance, space, and services, and manage the teams that keep the buildings in use. They plan and organise the facility function. The post is this lead of facility management.",
+      "de": "Leiter*innen Facility Management führen den Betrieb der Gebäude und der Gebäudetechnik einer Organisation. Sie verantworten Instandhaltung, Flächen und Dienste und führen die Teams, die die Gebäude nutzbar halten. Das Amt ist diese Leitung des Facility Managements."
+    },
+    "altTitles": ["Head of Facility Management"],
+    "altTitlesDe": ["Leiter Facility Management", "Leiterin Facility Management", "Leitung Facility Management"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Facility Programme", "Building Services", "Maintenance Planning", "Space Use", "Service Contracts", "Team Supervision", "Budget Control", "Service Coordination"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  }
+]

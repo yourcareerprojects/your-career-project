@@ -3,6 +3,8 @@ import { Box, Button, Stack, Typography } from '@mui/material';
 import UndoIcon from '@mui/icons-material/Undo';
 import StarBorderIcon from '@mui/icons-material/StarBorder';
 import StarIcon from '@mui/icons-material/Star';
+import SaveIcon from '@mui/icons-material/Save';
+import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import { useTranslation } from 'react-i18next';
 
 /**
@@ -17,6 +19,9 @@ export default function PathManager({
   undoPending = false,
   savePending = false,
   showSave = true,
+  savedEdit = false,
+  hasUnsavedChanges = false,
+  onSaveCopyClick,
 }) {
   const { t } = useTranslation('dashboard');
 
@@ -35,7 +40,29 @@ export default function PathManager({
         >
           {t('careerPuzzle.undo')}
         </Button>
-        {showSave ? (
+        {savedEdit ? (
+          <>
+            <Button
+              size="small"
+              variant="contained"
+              startIcon={savePending ? null : <SaveIcon />}
+              disabled={!hasUnsavedChanges || savePending}
+              onClick={onSaveClick}
+            >
+              {t('careerPuzzle.saveChanges')}
+            </Button>
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<ContentCopyIcon />}
+              disabled={!hasUnsavedChanges || savePending}
+              onClick={onSaveCopyClick}
+            >
+              {t('careerPuzzle.saveAsCopy')}
+            </Button>
+          </>
+        ) : null}
+        {showSave && !savedEdit ? (
           <Button
             size="small"
             variant="outlined"
@@ -47,6 +74,13 @@ export default function PathManager({
           </Button>
         ) : null}
       </Stack>
+      {savedEdit ? (
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+          {hasUnsavedChanges
+            ? t('careerPuzzle.unsavedEditsHint')
+            : t('careerPuzzle.savedEditsHint')}
+        </Typography>
+      ) : null}
     </Box>
   );
 }

@@ -1,0 +1,342 @@
+[
+  {
+    "escoId": "de-cleanup2026-hno-arzt",
+    "code": null,
+    "iscoGroup": "2212",
+    "domain": "Healthcare",
+    "title": {
+      "en": "Otolaryngologist",
+      "de": "HNO-Ärzt*in"
+    },
+    "description": {
+      "en": "Otolaryngologists diagnose, treat, and help prevent diseases of the ear, nose, throat, and related structures of the head and neck. They assess hearing, balance, voice, swallowing, and infections of the upper airways, take medical histories, and evaluate endoscopic and audiometric findings. They develop treatment plans, prescribe medication, and perform or support procedures such as ear surgery, sinus surgery, and the removal of foreign bodies. They apply specialist knowledge of this medical specialty and coordinate care with audiologists and speech therapists when a case needs it.",
+      "de": "HNO-Ärztinnen und HNO-Ärzte diagnostizieren, behandeln und verhindern Erkrankungen von Ohr, Nase, Hals und den benachbarten Strukturen von Kopf und Hals. Sie beurteilen Hören, Gleichgewicht, Stimme, Schlucken und Infekte der oberen Atemwege, erheben die Krankengeschichte und werten endoskopische und audiometrische Befunde aus. Sie erstellen Behandlungspläne, verordnen Medikamente und führen Eingriffe wie Ohroperationen, Nasennebenhöhlenoperationen und die Entfernung von Fremdkörpern durch oder wirken daran mit. Sie bringen das Fachwissen dieser Fachrichtung ein und stimmen die Behandlung bei Bedarf mit Audiologie und Sprachtherapie ab."
+    },
+    "altTitles": [
+      "ENT Physician",
+      "Ear Nose and Throat Physician"
+    ],
+    "altTitlesDe": [
+      "HNO-Arzt",
+      "HNO-Ärztin",
+      "Fachärzt*in für Hals-Nasen-Ohren-Heilkunde"
+    ],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": [
+      "Otologic Diagnosis",
+      "Audiometry Interpretation",
+      "Endoscopic Examination",
+      "Head and Neck Examination",
+      "Clinical Reasoning",
+      "Treatment Planning",
+      "Surgical Indication",
+      "Patient Communication"
+    ],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-augenarzt",
+    "code": null,
+    "iscoGroup": "2212",
+    "domain": "Healthcare",
+    "title": {
+      "en": "Ophthalmologist",
+      "de": "Augenärzt*in"
+    },
+    "description": {
+      "en": "Ophthalmologists diagnose, treat, and help prevent diseases of the eye and the visual system. They assess vision, examine the eye, and evaluate findings from imaging and other tests. They develop treatment plans for conditions such as cataract, glaucoma, retinal disease, and inflammation, prescribe medication, and perform or support eye surgery. They apply specialist knowledge of the medical care of eye disease.",
+      "de": "Augenärztinnen und Augenärzte diagnostizieren, behandeln und verhindern Erkrankungen des Auges und des Sehsystems. Sie prüfen das Sehvermögen, untersuchen das Auge und werten bildgebende und weitere Befunde aus. Sie erstellen Behandlungspläne für Erkrankungen wie Grauen Star, Grünen Star, Netzhauterkrankungen und Entzündungen, verordnen Medikamente und führen Augenoperationen durch oder wirken daran mit. Ihr Fachwissen gilt der medizinischen Versorgung von Augenerkrankungen."
+    },
+    "altTitles": [
+      "Eye Physician",
+      "Medical Eye Specialist"
+    ],
+    "altTitlesDe": [
+      "Augenarzt",
+      "Augenärztin",
+      "Fachärzt*in für Augenheilkunde"
+    ],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": [
+      "Ophthalmic Diagnosis",
+      "Visual Acuity Testing",
+      "Slit Lamp Examination",
+      "Retinal Assessment",
+      "Clinical Reasoning",
+      "Treatment Planning",
+      "Surgical Indication",
+      "Patient Communication"
+    ],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-gynaekologe",
+    "code": null,
+    "iscoGroup": "2212",
+    "domain": "Healthcare",
+    "title": {
+      "en": "Gynecologist",
+      "de": "Gynäkolog*in"
+    },
+    "description": {
+      "en": "Gynecologists diagnose, treat, and help prevent diseases of the female reproductive system and provide medical care in pregnancy and birth. They assess symptoms, take medical histories, perform examinations, and evaluate laboratory and imaging findings. They develop treatment plans, prescribe medication, and perform or support gynecological and obstetric procedures. They advise patients on prevention, contraception, and prenatal care. They apply specialist knowledge of this medical specialty.",
+      "de": "Gynäkologinnen und Gynäkologen diagnostizieren, behandeln und verhindern Erkrankungen der weiblichen Geschlechtsorgane und übernehmen die medizinische Betreuung in Schwangerschaft und Geburt. Sie erheben Beschwerden und die Krankengeschichte, untersuchen und werten Labor- und Bildbefunde aus. Sie erstellen Behandlungspläne, verordnen Medikamente und führen gynäkologische und geburtshilfliche Eingriffe durch oder wirken daran mit. Sie beraten zu Vorsorge, Verhütung und Schwangerenvorsorge. Ihr Fachwissen gilt dieser Fachrichtung."
+    },
+    "altTitles": [
+      "Obstetrician and Gynecologist",
+      "Gynaecologist",
+      "Women's Health Physician"
+    ],
+    "altTitlesDe": [
+      "Gynäkologe",
+      "Gynäkologin",
+      "Fachärzt*in für Frauenheilkunde und Geburtshilfe"
+    ],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": [
+      "Gynecological Examination",
+      "Obstetric Care",
+      "Prenatal Assessment",
+      "Clinical Reasoning",
+      "Treatment Planning",
+      "Surgical Indication",
+      "Contraceptive Counselling",
+      "Patient Communication"
+    ],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-arbeitsmediziner",
+    "code": null,
+    "iscoGroup": "2212",
+    "domain": "Healthcare",
+    "title": {
+      "en": "Occupational Physician",
+      "de": "Arbeitsmediziner*in"
+    },
+    "description": {
+      "en": "Occupational physicians assess the health of employees in relation to their work. They are responsible for occupational medical examinations, evaluating fitness for a task, and analysing work-related health risks. They design advice for the employer on the prevention of occupational disease and on the health measures a workplace needs. They apply specialist knowledge of occupational medicine. Their expertise is this medical assessment.",
+      "de": "Arbeitsmediziner*innen beurteilen die Gesundheit von Beschäftigten im Verhältnis zu ihrer Arbeit. Sie führen arbeitsmedizinische Untersuchungen durch, bewerten die Eignung für eine Tätigkeit und analysieren arbeitsbedingte Gesundheitsrisiken. Sie beraten den Arbeitgeber zur Verhütung von Berufskrankheiten und zu den Gesundheitsmaßnahmen, die ein Betrieb braucht. Ihr Fachwissen gilt der Arbeitsmedizin."
+    },
+    "altTitles": [
+      "Occupational Health Physician",
+      "Company Physician"
+    ],
+    "altTitlesDe": [
+      "Arbeitsmediziner",
+      "Arbeitsmedizinerin",
+      "Betriebsärzt*in",
+      "Fachärzt*in für Arbeitsmedizin"
+    ],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": [
+      "Occupational Medical Examination",
+      "Fitness for Work Assessment",
+      "Occupational Disease Recognition",
+      "Workplace Health Risk Review",
+      "Clinical Reasoning",
+      "Preventive Advice",
+      "Vaccination Assessment",
+      "Patient Communication"
+    ],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-gesundheitsoekonom",
+    "code": null,
+    "iscoGroup": "2631",
+    "domain": "Healthcare",
+    "title": {
+      "en": "Health Economist",
+      "de": "Gesundheitsökonom*in"
+    },
+    "description": {
+      "en": "Health economists analyse the costs, financing, and results of health services. They are responsible for evaluating treatment and care options in economic terms and for developing comparisons of cost and benefit. They apply specialist knowledge of health-system data. Their expertise is this economic analysis of health care.",
+      "de": "Gesundheitsökonom*innen untersuchen Kosten, Finanzierung und Ergebnisse von Gesundheitsleistungen. Sie bewerten Behandlungs- und Versorgungsoptionen in wirtschaftlicher Hinsicht und erarbeiten Vergleiche von Kosten und Nutzen. Sie werten Daten des Gesundheitssystems aus. Ihr Fachgebiet ist diese ökonomische Analyse der Gesundheitsversorgung."
+    },
+    "altTitles": [
+      "Health Care Economist"
+    ],
+    "altTitlesDe": [
+      "Gesundheitsökonom",
+      "Gesundheitsökonomin"
+    ],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": [
+      "Health Economic Analysis",
+      "Cost Effectiveness",
+      "Health Financing",
+      "Health System Analysis",
+      "Statistical Analysis",
+      "Economic Evaluation",
+      "Health Data Analysis",
+      "Report Writing"
+    ],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-medizinproduktberater",
+    "code": null,
+    "iscoGroup": "2434",
+    "domain": "Healthcare",
+    "title": {
+      "en": "Medical Device Adviser",
+      "de": "Medizinproduktberater*in"
+    },
+    "description": {
+      "en": "Medical device advisers inform professional users about a manufacturer's device. They are responsible for explaining its properties, intended use, and risks, and for designing instruction that fits the clinical setting. They analyse questions from clinics, evaluate which information a user needs, and apply specialist knowledge of that device. Their expertise is this regulated product advice.",
+      "de": "Medizinproduktberater*innen unterrichten berufliche Anwender*innen über ein Gerät des Herstellers. Sie erklären Eigenschaften, Zweckbestimmung und Risiken und gestalten die Einweisung so, dass sie zum klinischen Einsatz passt. Sie greifen Fragen aus den Kliniken auf und wählen die Information aus, die eine Anwenderin oder ein Anwender braucht. Ihr Fachgebiet ist diese gesetzlich geregelte Produktberatung."
+    },
+    "altTitles": [
+      "Medical Device Advisor"
+    ],
+    "altTitlesDe": [
+      "Medizinproduktberater",
+      "Medizinproduktberaterin",
+      "Medizinprodukteberater*in"
+    ],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": [
+      "Medical Device Instruction",
+      "Product Knowledge",
+      "Clinical User Training",
+      "Risk Communication",
+      "Device Demonstration",
+      "Device Information",
+      "Professional Education",
+      "Field Support"
+    ],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-studienarzt",
+    "code": null,
+    "iscoGroup": "2212",
+    "domain": "Healthcare",
+    "title": {
+      "en": "Study Physician",
+      "de": "Studienärzt*in"
+    },
+    "description": {
+      "en": "Study physicians provide the medical care of participants in a clinical study. They are responsible for assessing eligibility, evaluating clinical findings, and designing the medical response to adverse events. They apply specialist knowledge of the study protocol and of the condition under study. They document medical decisions in the study record. Their expertise is this physician role inside a clinical study.",
+      "de": "Studienärztinnen und Studienärzte übernehmen die ärztliche Betreuung von Teilnehmenden einer klinischen Studie. Sie prüfen die Eignung, beurteilen klinische Befunde und legen das medizinische Vorgehen bei unerwünschten Ereignissen fest. Sie wenden das Studienprotokoll und das Wissen zur untersuchten Erkrankung an und dokumentieren ärztliche Entscheidungen in der Studiendokumentation. Ihr Amt ist diese ärztliche Aufgabe in der Studie."
+    },
+    "altTitles": [
+      "Clinical Study Physician",
+      "Investigator Physician"
+    ],
+    "altTitlesDe": [
+      "Studienarzt",
+      "Studienärztin",
+      "Prüfarzt",
+      "Prüfärztin"
+    ],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": [
+      "Study Eligibility Assessment",
+      "Clinical Study Care",
+      "Adverse Event Assessment",
+      "Protocol Application",
+      "Clinical Reasoning",
+      "Source Documentation",
+      "Informed Consent",
+      "Patient Communication"
+    ],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-betrieblicher-gesundheitsmanager",
+    "code": null,
+    "iscoGroup": "2263",
+    "domain": "Healthcare",
+    "title": {
+      "en": "Workplace Health Manager",
+      "de": "Betriebliche*r Gesundheitsmanager*in"
+    },
+    "description": {
+      "en": "Workplace health managers direct the workplace health programme of an employer. They oversee health promotion, absence, and the organisational steps that keep employees able to work. They set the policy for those health measures and work with stakeholders such as the occupational physician and employee representatives. The office is this management of workplace health.",
+      "de": "Betriebliche Gesundheitsmanager*innen steuern das betriebliche Gesundheitsmanagement eines Arbeitgebers. Sie verantworten Gesundheitsförderung, Fehlzeiten und die organisatorischen Schritte, mit denen Beschäftigte arbeitsfähig bleiben. Sie stimmen diese Maßnahmen mit der Arbeitsmedizin und mit den Beschäftigtenvertretungen ab. Das Amt ist diese Leitung der betrieblichen Gesundheit."
+    },
+    "altTitles": [
+      "Occupational Health Manager"
+    ],
+    "altTitlesDe": [
+      "Betrieblicher Gesundheitsmanager",
+      "Betriebliche Gesundheitsmanagerin",
+      "Leiter*in betriebliches Gesundheitsmanagement"
+    ],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": [
+      "Workplace Health Management",
+      "Health Promotion",
+      "Absence Review",
+      "Programme Design",
+      "Employee Health",
+      "Stakeholder Consultation",
+      "Organisational Health Measures",
+      "Prevention Planning"
+    ],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-case-manager-gesundheitswesen",
+    "code": null,
+    "iscoGroup": "2269",
+    "domain": "Healthcare",
+    "title": {
+      "en": "Healthcare Case Manager",
+      "de": "Case Manager*in im Gesundheitswesen"
+    },
+    "description": {
+      "en": "Healthcare case managers organise the care of a patient across professions and settings. They are responsible for analysing the patient's situation, evaluating the next step of treatment or support, and designing a practical plan. They apply specialist knowledge of clinical pathways and of the services that follow a hospital stay. Their expertise is this coordination of one caseload.",
+      "de": "Case Manager*innen im Gesundheitswesen organisieren die Versorgung einer Patientin oder eines Patienten über Berufe und Einrichtungen hinweg. Sie klären die Lage, beurteilen den nächsten Schritt der Behandlung oder Unterstützung und entwerfen einen praktischen Plan. Sie kennen klinische Behandlungspfade und die Leistungen, die auf einen Krankenhausaufenthalt folgen. Ihre Aufgabe ist diese Steuerung eines Falls."
+    },
+    "altTitles": [
+      "Clinical Case Manager"
+    ],
+    "altTitlesDe": [
+      "Case Manager im Gesundheitswesen",
+      "Fallmanager*in im Gesundheitswesen",
+      "Klinische*r Case Manager*in"
+    ],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": [
+      "Care Coordination",
+      "Clinical Pathway Review",
+      "Discharge Planning",
+      "Patient Assessment",
+      "Service Navigation",
+      "Caseload Planning",
+      "Documentation",
+      "Patient Communication"
+    ],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  }
+]

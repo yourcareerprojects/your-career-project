@@ -34,6 +34,7 @@ export {
   groupRolesByEvaluation,
   flattenEvaluationColumns,
   getFlowRoles,
+  withFlowRoles,
   setFlowRoleEvaluation,
   reorderFlowCategory,
   toPersistedEvaluationFlow,
@@ -44,6 +45,7 @@ export {
 
 const FLOW_ROLE_PROTECTED_KEYS = new Set([
   'userEvaluation',
+  'removedFromOverview',
   'id',
   'instanceId',
   'stepId',
@@ -778,6 +780,13 @@ export function resolveRankedRowSourceCategoryKey(row) {
  * @param {object | null | undefined} flow
  * @returns {object[]}
  */
+/** True when this ranked role was taken off the PuzzleJOB overview. */
+export function isRemovedFromOverviewRole(roleOrRow) {
+  if (!roleOrRow || typeof roleOrRow !== 'object') return false;
+  if (roleOrRow.removedFromOverview === true) return true;
+  return roleOrRow.step?.removedFromOverview === true;
+}
+
 export function buildCombinedRankedRows(flow) {
   if (!flow) return [];
   const next = getRankedBoard(flow, 'nextSteps') || [];
@@ -793,7 +802,7 @@ export function buildCombinedRankedRows(flow) {
   return [
     ...next.map((row) => tag(row, 'nextSteps')),
     ...ootb.map((row) => tag(row, 'outsideTheBox')),
-  ];
+  ].filter((row) => !isRemovedFromOverviewRole(row));
 }
 
 /**

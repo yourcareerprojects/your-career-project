@@ -1,0 +1,238 @@
+[
+  {
+    "name": "Hauptschule",
+    "durationMonths": 60,
+    "usualCourse": {
+      "de": "5 Jahre, Klassen 5 bis 9.",
+      "en": "5 years, grades 5 to 9."
+    },
+    "specialities": {
+      "de": [
+        "Ein freiwilliges 10. Schuljahr ist in diesen 60 Monaten nicht enthalten."
+      ],
+      "en": [
+        "A voluntary 10th year is not included in these 60 months."
+      ]
+    }
+  },
+  {
+    "name": "Realschule",
+    "durationMonths": 72,
+    "usualCourse": {
+      "de": "6 Jahre, Klassen 5 bis 10.",
+      "en": "6 years, grades 5 to 10."
+    },
+    "specialities": {
+      "de": [
+        "Der Bildungsgang ist kürzer, wenn die weiterführende Schule nach einer sechsjährigen Grundschule beginnt."
+      ],
+      "en": [
+        "The course is shorter where secondary school starts after a six-year primary school."
+      ]
+    }
+  },
+  {
+    "name": "Gymnasium",
+    "durationMonths": 108,
+    "usualCourse": {
+      "de": "9 Jahre, Klassen 5 bis 13 (G9 bis zum Abitur).",
+      "en": "9 years, grades 5 to 13 (G9 to the Abitur)."
+    },
+    "specialities": {
+      "de": [
+        "In G8-Schulen dauert die Schulzeit 8 Jahre.",
+        "Wo die Grundschule sechs Jahre dauert, ist die Zeit am Gymnasium selbst kürzer."
+      ],
+      "en": [
+        "In G8 schools, schooling lasts 8 years.",
+        "Where primary school lasts six years, time at the Gymnasium itself is shorter."
+      ]
+    }
+  },
+  {
+    "name": "Gesamtschule",
+    "durationMonths": 108,
+    "usualCourse": {
+      "de": "9 Jahre, von Klasse 5 bis zum Abitur in Klasse 13.",
+      "en": "9 years, grade 5 to the Abitur in grade 13."
+    },
+    "specialities": {
+      "de": [
+        "Schülerinnen und Schüler können früher mit einem Hauptschulabschluss oder einem Realschulabschluss abgehen."
+      ],
+      "en": [
+        "Students can leave earlier with a Hauptschulabschluss or a Realschulabschluss."
+      ]
+    }
+  },
+  {
+    "name": "Förderschule",
+    "durationMonths": 108,
+    "usualCourse": {
+      "de": "9 Schuljahre bis zu einem ersten allgemeinen Abschluss.",
+      "en": "9 school years through a first general certificate."
+    },
+    "specialities": {
+      "de": [
+        "Die Dauer richtet sich nach dem Förderschwerpunkt.",
+        "Ein 10. Schuljahr kann sie verlängern."
+      ],
+      "en": [
+        "The length follows the support focus.",
+        "A 10th year can extend it."
+      ]
+    }
+  },
+  {
+    "name": "Berufsschule",
+    "durationMonths": 36,
+    "usualCourse": {
+      "de": "Die übliche dreijährige duale Ausbildung.",
+      "en": "The standard 3-year dual apprenticeship."
+    },
+    "specialities": {
+      "de": [
+        "Manche Ausbildungsberufe dauern 24 oder 42 Monate."
+      ],
+      "en": [
+        "Some trades take 24 or 42 months."
+      ]
+    }
+  },
+  {
+    "name": "Berufsfachschule",
+    "durationMonths": 24,
+    "usualCourse": {
+      "de": "Der übliche zweijährige Vollzeitbildungsgang.",
+      "en": "The usual 2-year full-time course."
+    },
+    "specialities": {
+      "de": [
+        "Es gibt auch einjährige und dreijährige Bildungsgänge."
+      ],
+      "en": [
+        "One-year and three-year courses also exist."
+      ]
+    }
+  },
+  {
+    "name": "Fachoberschule",
+    "durationMonths": 24,
+    "usualCourse": {
+      "de": "2 Jahre bis zum Fachabitur.",
+      "en": "2 years to the Fachabitur."
+    },
+    "specialities": {
+      "de": [
+        "Ein weiteres Jahr führt dort, wo es angeboten wird, zum Abitur."
+      ],
+      "en": [
+        "A further year, where offered, leads to the Abitur."
+      ]
+    }
+  },
+  {
+    "name": "Berufsoberschule",
+    "durationMonths": 24,
+    "usualCourse": {
+      "de": "2 Jahre bis zur fachgebundenen Hochschulreife oder zum Abitur.",
+      "en": "2 years to the subject-restricted university entrance qualification or the Abitur."
+    },
+    "specialities": {
+      "de": [],
+      "en": []
+    }
+  },
+  {
+    "name": "Berufliches Gymnasium bzw. Fachgymnasium",
+    "durationMonths": 36,
+    "usualCourse": {
+      "de": "3 Jahre Oberstufe nach einem mittleren Schulabschluss.",
+      "en": "3 years of upper secondary school after an intermediate certificate."
+    },
+    "specialities": {
+      "de": [],
+      "en": []
+    }
+  },
+  {
+    "name": "Fachschule",
+    "durationMonths": 24,
+    "usualCourse": {
+      "de": "Der übliche zweijährige Vollzeitbildungsgang.",
+      "en": "The usual 2-year full-time course."
+    },
+    "specialities": {
+      "de": [
+        "Bildungsgänge der Sozialpädagogik dauern oft 36 Monate.",
+        "Teilzeitbildungsgänge dauern länger."
+      ],
+      "en": [
+        "Programs in social pedagogy are often 36 months.",
+        "Part-time courses are longer."
+      ]
+    }
+  },
+  {
+    "name": "Berufsvorbereitungsjahr",
+    "durationMonths": 12,
+    "usualCourse": {
+      "de": "1 Schuljahr.",
+      "en": "1 school year."
+    },
+    "specialities": {
+      "de": [],
+      "en": []
+    }
+  },
+  {
+    "name": "Abendrealschule",
+    "durationMonths": 24,
+    "usualCourse": {
+      "de": "4 Semester.",
+      "en": "4 semesters."
+    },
+    "specialities": {
+      "de": [
+        "Vorkenntnisse können die Dauer verkürzen."
+      ],
+      "en": [
+        "Prior learning can shorten it."
+      ]
+    }
+  },
+  {
+    "name": "Abendgymnasium",
+    "durationMonths": 36,
+    "usualCourse": {
+      "de": "3 Jahre bis zum Abitur.",
+      "en": "3 years to the Abitur."
+    },
+    "specialities": {
+      "de": [
+        "Mit einem Vorkurs dauert es vier Jahre.",
+        "Das Fachabitur kann früher erreicht werden."
+      ],
+      "en": [
+        "A preparatory course makes it four years.",
+        "The Fachabitur can be reached earlier."
+      ]
+    }
+  },
+  {
+    "name": "Kolleg",
+    "durationMonths": 36,
+    "usualCourse": {
+      "de": "3 Jahre in Vollzeit bis zum Abitur.",
+      "en": "3 years full time to the Abitur."
+    },
+    "specialities": {
+      "de": [
+        "Mit einem Vorkurs dauert es vier Jahre."
+      ],
+      "en": [
+        "A preparatory course makes it four years."
+      ]
+    }
+  }
+]

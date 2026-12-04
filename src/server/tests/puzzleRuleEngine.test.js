@@ -1,5 +1,5 @@
 /**
- * Unit tests for ESCO hybrid rule helpers and next-step merge.
+ * Unit tests for ESCO piece keys and next-step merge.
  */
 
 const {
@@ -13,14 +13,6 @@ const {
   NEXT_STEPS_PER_CATEGORY,
   edgeSource,
 } = require('../services/careerPuzzle/puzzleGraphService');
-
-const {
-  iscoFamilyPrefix,
-  allowedSeniorityStepLevels,
-  getRuleHints,
-  RULE_HINTS_BY_KEY,
-  buildIscoPrefixRegex,
-} = require('../services/careerPuzzle/puzzleRuleEngine');
 
 describe('pieceKeyFromEscoId', () => {
   it('builds a stable esco.* key from a URI', () => {
@@ -126,30 +118,5 @@ describe('mergeNextStepsByCategory', () => {
     expect(merged).toHaveLength(2);
     expect(merged.map((s) => s.piece.id)).toEqual(['p1', 'p2']);
     expect(merged.every((s) => s.piece.category === 'occupation')).toBe(true);
-  });
-});
-
-describe('rule engine pure helpers', () => {
-  it('exposes hints for electrician apprenticeship', () => {
-    expect(RULE_HINTS_BY_KEY['appr.electrician'].iscoPrefix).toBe('74');
-    expect(getRuleHints({ key: 'appr.electrician' }).iscoPrefix).toBe('74');
-  });
-
-  it('computes ISCO family prefix', () => {
-    expect(iscoFamilyPrefix('7412')).toBe('741');
-    expect(iscoFamilyPrefix('74')).toBe('74');
-    expect(iscoFamilyPrefix('')).toBe('');
-  });
-
-  it('allows only +1 seniority step', () => {
-    expect(allowedSeniorityStepLevels(2)).toEqual([3]);
-    expect(allowedSeniorityStepLevels(6)).toEqual([]);
-    expect(allowedSeniorityStepLevels(0)).toEqual([1]);
-  });
-
-  it('builds anchored ISCO regex', () => {
-    const re = buildIscoPrefixRegex('74');
-    expect(re.test('7412')).toBe(true);
-    expect(re.test('2512')).toBe(false);
   });
 });

@@ -1,0 +1,223 @@
+[
+  {
+    "escoId": "de-cleanup2026-fachkraft-arbeitssicherheit",
+    "code": null,
+    "iscoGroup": "2263",
+    "domain": "Environmental Science",
+    "title": {
+      "en": "Occupational Safety Officer",
+      "de": "Fachkraft für Arbeitssicherheit"
+    },
+    "description": {
+      "en": "Occupational safety officers organise the statutory workplace-safety system of an employer. They are responsible for analysing hazards, evaluating risks, and designing practical prevention for everyday work. They inspect workplaces, investigate accidents, and instruct employees in safe working methods. They advise the employer, with professional independence, on work equipment, hazardous substances, and the organisation of prevention. Their expertise is occupational safety law in the workplace. They apply specialist knowledge of prevention, risk assessment, instruction, and accident investigation.",
+      "de": "Fachkräfte für Arbeitssicherheit organisieren das gesetzliche Arbeitsschutzsystem eines Betriebs. Sie analysieren Gefahren, bewerten Risiken und entwickeln praktische Prävention für den Arbeitsalltag. Sie begehen Arbeitsplätze, untersuchen Unfälle und unterweisen Beschäftigte in sicheren Arbeitsweisen. Sie beraten den Arbeitgeber eigenverantwortlich zu Arbeitsmitteln, Gefahrstoffen und der Organisation der Prävention. Ihr Fachgebiet ist das Arbeitsschutzrecht im Betrieb. Sie bringen Fachwissen zu Prävention, Gefährdungsbeurteilung, Unterweisung und Unfalluntersuchung ein."
+    },
+    "altTitles": [
+      "Workplace Safety Officer",
+      "Occupational Health and Safety Officer"
+    ],
+    "altTitlesDe": [
+      "Fachkraft für betrieblichen Arbeitsschutz",
+      "Sifa"
+    ],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": [
+      "Occupational Risk Assessment",
+      "Workplace Inspection",
+      "Accident Investigation",
+      "Safety Instruction",
+      "Hazardous Substance Control",
+      "Work Equipment Safety",
+      "Prevention Planning",
+      "Occupational Safety Law"
+    ],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-heilpaedagoge",
+    "code": null,
+    "iscoGroup": "2635",
+    "domain": "Social Work",
+    "title": {
+      "en": "Curative Pedagogue",
+      "de": "Heilpädagog*in"
+    },
+    "description": {
+      "en": "Curative pedagogues support children, adolescents, and adults whose development, learning, or participation is affected by disability or a developmental condition. They are responsible for observing behaviour, analysing developmental needs, and designing individual support. They work with professional independence in early intervention, residential care, clinics, and disability services, and they evaluate progress with the person and with families. Their expertise is curative education: therapeutic pedagogy, inclusive participation, and everyday support. They apply specialist knowledge of development and disability in those services.",
+      "de": "Heilpädagog*innen begleiten Kinder, Jugendliche und Erwachsene, deren Entwicklung, Lernen oder Teilhabe durch eine Behinderung oder eine Entwicklungsbesonderheit erschwert ist. Sie beobachten Verhalten, analysieren den Förderbedarf und gestalten individuelle Unterstützung. Sie arbeiten eigenverantwortlich in der Frühförderung, in Wohnformen, Kliniken und Diensten der Eingliederungshilfe und werten Fortschritte gemeinsam mit der Person und mit Angehörigen aus. Ihr Fachgebiet ist die Heilpädagogik: therapeutische Förderung, inklusive Teilhabe und Unterstützung im Alltag."
+    },
+    "altTitles": [
+      "Therapeutic Pedagogue",
+      "Curative Educator"
+    ],
+    "altTitlesDe": [
+      "Heilpädagoge",
+      "Heilpädagogin"
+    ],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": [
+      "Developmental Assessment",
+      "Therapeutic Pedagogy",
+      "Individual Support Planning",
+      "Disability Support",
+      "Behavioural Observation",
+      "Family Counseling",
+      "Inclusive Participation",
+      "Early Intervention"
+    ],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-fachkraft-politische-bildung",
+    "code": null,
+    "iscoGroup": "2359",
+    "domain": "Education",
+    "title": {
+      "en": "Political Education Practitioner",
+      "de": "Fachkraft für politische Bildung"
+    },
+    "description": {
+      "en": "Political education practitioners design and deliver non-formal education about democracy, political systems, and civic participation. They are responsible for analysing a group's questions, developing workshops and educational programmes, and evaluating what participants understand and can do. They work with professional independence in foundations, memorial sites, adult education centres, and public education programmes. Their expertise is civic education: political literacy, controversy, and participation in a defined political subject. They apply specialist knowledge of political education to that subject.",
+      "de": "Fachkräfte für politische Bildung konzipieren und führen außerschulische Bildungsangebote zu Demokratie, politischen Systemen und gesellschaftlicher Teilhabe durch. Sie greifen die Fragen einer Gruppe auf, entwickeln Seminare und Bildungsprogramme und werten aus, was Teilnehmende verstehen und tun können. Sie arbeiten eigenverantwortlich in Stiftungen, Gedenkstätten, Volkshochschulen und öffentlichen Bildungsprogrammen. Ihr Fachgebiet ist die politische Bildung: politische Urteilsfähigkeit, Kontroversität und Beteiligung an einem fest umrissenen politischen Gegenstand."
+    },
+    "altTitles": [
+      "Civic Educator",
+      "Democracy Educator"
+    ],
+    "altTitlesDe": [
+      "Referent*in für politische Bildung",
+      "Pädagog*in für politische Bildung"
+    ],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": [
+      "Civic Education",
+      "Workshop Facilitation",
+      "Educational Programme Design",
+      "Political Literacy",
+      "Group Moderation",
+      "Democracy Education",
+      "Public Participation",
+      "Learning Evaluation"
+    ],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-forschungsgruppenleitung",
+    "code": null,
+    "iscoGroup": "1223",
+    "domain": "Education",
+    "title": {
+      "en": "Research Group Leader",
+      "de": "Forschungsgruppenleiter*in"
+    },
+    "description": {
+      "en": "Research group leaders lead a team of researchers and manage the scientific programme of that group at a university or research institute. They supervise doctoral and postdoctoral members, mentor them in research practice, and coordinate project management across the group's studies. They acquire grants, allocate resources, and plan and organise publications and methods. The post is the leadership of one research group.",
+      "de": "Forschungsgruppenleiter*innen leiten ein Team von Forschenden und verantworten das wissenschaftliche Programm dieser Gruppe an einer Hochschule oder einem Forschungsinstitut. Sie betreuen Promovierende und Postdocs, führen sie in die Forschungspraxis ein und stimmen die Vorhaben der Gruppe aufeinander ab. Sie werben Drittmittel ein, setzen Ressourcen ein und planen Veröffentlichungen und Methoden. Das Amt ist die Leitung einer Forschungsgruppe."
+    },
+    "altTitles": [
+      "Research Group Lead"
+    ],
+    "altTitlesDe": [
+      "Forschungsgruppenleitung",
+      "Leiter*in einer Forschungsgruppe"
+    ],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": [
+      "Research Team Management",
+      "Mentoring Researchers",
+      "Supervise a Research Group",
+      "Grant Management",
+      "Research Planning",
+      "Scientific Publishing",
+      "Research Methods",
+      "Project Coordination"
+    ],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-energieberater-unternehmen-kommunen",
+    "code": null,
+    "iscoGroup": "2149",
+    "domain": "Energy",
+    "title": {
+      "en": "Energy Consultant for Companies and Municipalities",
+      "de": "Energieberater*in für Unternehmen oder Kommunen"
+    },
+    "description": {
+      "en": "Energy consultants for companies and municipalities advise organisations and local authorities on energy strategy. They oversee energy use across a site, a stock of buildings, or a municipal operation, and they shape the policy that lowers cost and emissions. They work with stakeholders on funding routes and on the steps an employer or a local authority has to take. The advice is a high-level view of how companies and municipalities use energy.",
+      "de": "Energieberater*innen für Unternehmen oder Kommunen beraten Betriebe und Kommunen zu ihrer Energiestrategie. Sie behalten den Energieeinsatz über einen Standort, einen Gebäudebestand oder einen kommunalen Betrieb im Blick und prägen die Linie, mit der Kosten und Emissionen sinken. Sie stimmen sich mit den Beteiligten zu Förderwegen und zu den Schritten ab, die ein Unternehmen oder eine Kommune gehen muss. Die Beratung ist der übergeordnete Blick auf den Energieeinsatz von Unternehmen und Kommunen."
+    },
+    "altTitles": [
+      "Corporate Energy Consultant",
+      "Municipal Energy Consultant"
+    ],
+    "altTitlesDe": [
+      "Unternehmensenergieberater*in",
+      "Kommunale*r Energieberater*in",
+      "Energieberater*in für Kommunen"
+    ],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": [
+      "Energy Consumption Analysis",
+      "Energy Efficiency",
+      "Funding Advice",
+      "Organisational Energy Planning",
+      "Emission Reduction",
+      "Technical Option Appraisal",
+      "Municipal Energy Planning",
+      "Site Energy Review"
+    ],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-generalsekretaer-partei",
+    "code": null,
+    "iscoGroup": "1114",
+    "domain": "Public Sector",
+    "title": {
+      "en": "Secretary-General of a Political Party",
+      "de": "Generalsekretär*in einer Partei"
+    },
+    "description": {
+      "en": "Secretaries-general of a political party direct the party organisation under the elected party leadership. They manage membership, campaigns, and the party apparatus, supervise the staff of the party office, and coordinate strategy across regional organisations. They oversee budgets, represent the organisation to stakeholders, and carry executive responsibility for how the party operates between congresses. The office is the strategic leadership of one political party.",
+      "de": "Generalsekretär*innen einer Partei leiten die Parteiorganisation unter der gewählten Parteiführung. Sie verantworten Mitgliederarbeit, Kampagnen und den Parteiapparat, führen die Mitarbeitenden der Geschäftsstelle und stimmen die Strategie mit den Gliederungen ab. Sie verantworten das Budget, vertreten die Organisation nach außen und tragen die operative Verantwortung dafür, wie die Partei zwischen den Parteitagen arbeitet. Das Amt ist die strategische Leitung einer politischen Partei."
+    },
+    "altTitles": [
+      "Party Secretary-General"
+    ],
+    "altTitlesDe": [
+      "Parteigeneralsekretär*in",
+      "Generalsekretär*in einer politischen Partei"
+    ],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": [
+      "Party Organisation",
+      "Membership Management",
+      "Campaign Management",
+      "Staff Supervision",
+      "Political Strategy",
+      "Budget Responsibility",
+      "Stakeholder Representation",
+      "Executive Coordination"
+    ],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  }
+]

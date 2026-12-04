@@ -19,5 +19,7 @@ export function pieceFromPathNode(node) {
     title: node.snapshot?.title || node.piece?.title,
     shortDescription:
       node.snapshot?.shortDescription || node.piece?.shortDescription || '',
+    entityType: node.entityType || node.piece?.entityType || null,
+    degreeLevel: node.piece?.degreeLevel || null,
   };
 }

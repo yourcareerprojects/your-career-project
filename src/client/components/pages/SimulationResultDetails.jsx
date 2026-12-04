@@ -33,6 +33,8 @@ import {
 import CareerStepUserEvaluationRow from '../common/CareerStepUserEvaluationRow';
 import { getCareerStepMatchScorePercent } from '../../utils/careerStepMatchScore';
 import { persistUserEvaluationToSavedSimulation } from '../../utils/persistSimulationEvaluation';
+import { putPuzzleJobSave, writePuzzleJobSaves } from '../../hooks/useCareerPuzzleQueries';
+import { isCoolEvaluation, puzzleSaveKey } from '../../utils/puzzleJobSaves';
 import { schedulePersistLastSimulationProgress } from '../../utils/persistLastSimulationProgress';
 import { getSimulationResultDetails, storeSimulationResultDetails } from '../../utils/simulationResultSessionStore';
 import { applyUserEvaluationToResultsSnapshot } from '../../utils/simulationEvaluationPropagation';
@@ -366,6 +368,27 @@ const SimulationResultDetails = () => {
 
       const merged = { ...resultDetails, userEvaluation: next };
       setResultDetails(merged);
+      const escoId = String(resultDetails.escoId || resultDetails.step?.escoId || '').trim();
+      if (escoId) {
+        const saved = isCoolEvaluation(next);
+        void putPuzzleJobSave({
+          entityType: 'role',
+          entityId: escoId,
+          careerPathId: resultDetails.careerPathId || resultDetails.step?.careerPathId || null,
+          title: resultDetails.title || null,
+          category: 'occupation',
+          saved,
+          syncRanking: false,
+          simulationId: writeToSavedSimulation ? savedSimIdForContext : undefined,
+        }).then((result) => {
+          let saves = result?.saves || [];
+          if (!saved) {
+            const key = puzzleSaveKey('role', escoId);
+            saves = saves.filter((row) => puzzleSaveKey(row?.entityType, row?.entityId) !== key);
+          }
+          writePuzzleJobSaves(saves);
+        }).catch(() => {});
+      }
       persistEvaluationToSimulationSnapshots(next);
       try {
         sessionStorage.setItem('currentStepDetails', JSON.stringify(merged));

@@ -1,4 +1,8 @@
 const puzzlePathService = require('../services/careerPuzzle/puzzlePathService');
+const puzzleJobSaveService = require('../services/careerPuzzle/puzzleJobSaveService');
+const { submitMissingLinkReport } = require('../services/careerPuzzle/missingLinkReportService');
+const User = require('../models/User');
+const logger = require('../utils/logger');
 
 function getUserId(req) {
   return req.user && req.user.userId;
@@ -16,6 +20,7 @@ function handleError(res, err, fallbackMessage) {
   }
   return res.status(status).json({
     message: err.message || fallbackMessage,
+    ...(err.code ? { code: err.code } : {}),
   });
 }
 
@@ -26,13 +31,35 @@ async function getCareerPuzzle(req, res) {
   try {
     const userId = getUserId(req);
     if (!userId) return res.status(401).json({ message: 'Unauthorized' });
-    const workspace = await puzzlePathService.getWorkspace(userId, {
-      language: getLanguage(req),
-    });
-    return res.json({ puzzle: workspace });
+    const [workspace, saves] = await Promise.all([
+      puzzlePathService.getWorkspace(userId, {
+        language: getLanguage(req),
+      }),
+      puzzleJobSaveService.listSaves(userId),
+    ]);
+    return res.json({ puzzle: { ...workspace, saves } });
   } catch (err) {
     return handleError(res, err, 'Failed to load career puzzle');
   }
+}
+
+/**
+ * `occupation:3,university:6` -> offsets into each category's ranked pool.
+ * @param {unknown} value
+ * @returns {Record<string, number>}
+ */
+function parseNextStepPages(value) {
+  const pages = {};
+  if (typeof value !== 'string') return pages;
+  for (const part of value.split(',')) {
+    const separator = part.lastIndexOf(':');
+    if (separator <= 0) continue;
+    const category = part.slice(0, separator).trim();
+    const offset = Number(part.slice(separator + 1));
+    if (!category || !Number.isFinite(offset)) continue;
+    pages[category] = offset;
+  }
+  return pages;
 }
 
 /**
@@ -44,6 +71,7 @@ async function getNextSteps(req, res) {
     if (!userId) return res.status(401).json({ message: 'Unauthorized' });
     const result = await puzzlePathService.getNextSteps(userId, {
       pathId: req.query.pathId || undefined,
+      pages: parseNextStepPages(req.query.pages),
     });
     return res.json(result);
   } catch (err) {
@@ -52,17 +80,42 @@ async function getNextSteps(req, res) {
 }
 
 /**
+ * GET /api/career-puzzle/piece-search?q=&category=&pathId=
+ */
+async function searchPieces(req, res) {
+  try {
+    const userId = getUserId(req);
+    if (!userId) return res.status(401).json({ message: 'Unauthorized' });
+    const result = await puzzlePathService.searchPathPieces(userId, {
+      q: req.query.q,
+      category: req.query.category,
+      pathId: req.query.pathId || undefined,
+      lang: getLanguage(req),
+      domain: req.query.domain,
+      offset: req.query.offset,
+    });
+    return res.json(result);
+  } catch (err) {
+    return handleError(res, err, 'Failed to search puzzle pieces');
+  }
+}
+
+/**
  * POST /api/career-puzzle/pieces
- * body: { pieceId, pathId? }
+ * body: { pieceId, pathId?, credential?, placement?: 'direct'|'gap' }
  */
 async function appendPiece(req, res) {
   try {
     const userId = getUserId(req);
     if (!userId) return res.status(401).json({ message: 'Unauthorized' });
-    const puzzle = await puzzlePathService.appendPiece(userId, {
+    const body = {
       pieceId: req.body?.pieceId,
       pathId: req.body?.pathId,
-    });
+      credential: req.body?.credential,
+    };
+    const puzzle = req.body?.placement === 'gap'
+      ? await puzzlePathService.placeSearchedPiece(userId, body)
+      : await puzzlePathService.appendPiece(userId, body);
     return res.json({ puzzle });
   } catch (err) {
     return handleError(res, err, 'Failed to append puzzle piece');
@@ -120,6 +173,54 @@ async function ensureDraftPath(req, res) {
 }
 
 /**
+ * POST /api/career-puzzle/paths/:pathId/edit-session
+ * Opens a working copy so edits do not change the saved path.
+ */
+async function beginEditSession(req, res) {
+  try {
+    const userId = getUserId(req);
+    if (!userId) return res.status(401).json({ message: 'Unauthorized' });
+    const puzzle = await puzzlePathService.beginEditSession(userId, req.params.pathId);
+    return res.json({ puzzle });
+  } catch (err) {
+    return handleError(res, err, 'Failed to start editing this career path');
+  }
+}
+
+/**
+ * POST /api/career-puzzle/paths/:pathId/edit-session/commit
+ * body: { mode: 'overwrite'|'copy', title? }
+ */
+async function commitEditSession(req, res) {
+  try {
+    const userId = getUserId(req);
+    if (!userId) return res.status(401).json({ message: 'Unauthorized' });
+    const result = await puzzlePathService.commitEditSession(userId, req.params.pathId, {
+      mode: req.body?.mode,
+      title: req.body?.title,
+    });
+    return res.json({ puzzle: result.puzzle, savedPathId: result.savedPathId });
+  } catch (err) {
+    return handleError(res, err, 'Failed to save this career path');
+  }
+}
+
+/**
+ * DELETE /api/career-puzzle/paths/:pathId/edit-session
+ * Drops the working copy and leaves the saved path unchanged.
+ */
+async function discardEditSession(req, res) {
+  try {
+    const userId = getUserId(req);
+    if (!userId) return res.status(401).json({ message: 'Unauthorized' });
+    const puzzle = await puzzlePathService.discardEditSession(userId, req.params.pathId);
+    return res.json({ puzzle });
+  } catch (err) {
+    return handleError(res, err, 'Failed to discard career path edits');
+  }
+}
+
+/**
  * PATCH /api/career-puzzle/paths/:pathId
  */
 async function updatePath(req, res) {
@@ -143,22 +244,32 @@ async function updatePath(req, res) {
 
 /**
  * PATCH /api/career-puzzle/paths/:pathId/nodes/:instanceId
- * body: { category?, title?, shortDescription?, endDate? }
+ * body: { category?, title?, shortDescription?, endDate?, endpoint? }
  */
 async function updatePathNode(req, res) {
   try {
     const userId = getUserId(req);
     if (!userId) return res.status(401).json({ message: 'Unauthorized' });
+    const patch = {
+      category: req.body?.category,
+      title: req.body?.title,
+      shortDescription: req.body?.shortDescription,
+      endDate: req.body?.endDate,
+    };
+    if (req.body && Object.prototype.hasOwnProperty.call(req.body, 'endpoint')) {
+      patch.endpoint = req.body.endpoint;
+    }
+    if (req.body && Object.prototype.hasOwnProperty.call(req.body, 'credential')) {
+      patch.credential = req.body.credential;
+    }
+    if (req.body && Object.prototype.hasOwnProperty.call(req.body, 'removeFollowing')) {
+      patch.removeFollowing = req.body.removeFollowing === true;
+    }
     const puzzle = await puzzlePathService.updatePathNode(
       userId,
       req.params.pathId,
       req.params.instanceId,
-      {
-        category: req.body?.category,
-        title: req.body?.title,
-        shortDescription: req.body?.shortDescription,
-        endDate: req.body?.endDate,
-      }
+      patch
     );
     return res.json({ puzzle });
   } catch (err) {
@@ -187,25 +298,108 @@ async function deleteLockedProfileNode(req, res) {
 
 /**
  * POST /api/career-puzzle/paths/:pathId/nodes/locked
- * body: { category, title, shortDescription?, endDate? }
+ * body: { category, title, shortDescription?, endDate?, endpoint? }
  */
 async function appendLockedProfileNode(req, res) {
   try {
     const userId = getUserId(req);
     if (!userId) return res.status(401).json({ message: 'Unauthorized' });
+    const body = {
+      category: req.body?.category,
+      title: req.body?.title,
+      shortDescription: req.body?.shortDescription,
+      endDate: req.body?.endDate,
+    };
+    if (req.body && Object.prototype.hasOwnProperty.call(req.body, 'endpoint')) {
+      body.endpoint = req.body.endpoint;
+    }
+    if (req.body && Object.prototype.hasOwnProperty.call(req.body, 'credential')) {
+      body.credential = req.body.credential;
+    }
     const puzzle = await puzzlePathService.appendLockedProfileNode(
       userId,
       req.params.pathId,
-      {
-        category: req.body?.category,
-        title: req.body?.title,
-        shortDescription: req.body?.shortDescription,
-        endDate: req.body?.endDate,
-      }
+      body
     );
     return res.json({ puzzle });
   } catch (err) {
     return handleError(res, err, 'Failed to add profile step');
+  }
+}
+
+/**
+ * GET /api/career-puzzle/saves
+ */
+async function listSaves(req, res) {
+  try {
+    const userId = getUserId(req);
+    if (!userId) return res.status(401).json({ message: 'Unauthorized' });
+    const saves = await puzzleJobSaveService.listSaves(userId);
+    return res.json({ saves });
+  } catch (err) {
+    return handleError(res, err, 'Failed to load saved items');
+  }
+}
+
+/**
+ * PUT /api/career-puzzle/saves
+ * body: { entityType, entityId, saved, simulationId?, syncRanking?, origin? }
+ */
+async function putSave(req, res) {
+  try {
+    const userId = getUserId(req);
+    if (!userId) return res.status(401).json({ message: 'Unauthorized' });
+    const result = await puzzleJobSaveService.setSave(userId, {
+      entityType: req.body.entityType,
+      entityId: req.body.entityId,
+      saved: req.body.saved,
+      userEvaluation: req.body.userEvaluation,
+      simulationId: req.body.simulationId,
+      syncRanking: req.body.syncRanking,
+      origin: req.body.origin,
+    });
+    return res.json(result);
+  } catch (err) {
+    return handleError(res, err, 'Failed to update saved item');
+  }
+}
+
+/**
+ * POST /api/career-puzzle/missing-link-report
+ * Emails the team inbox. Does not create a puzzle edge.
+ */
+async function reportMissingLink(req, res) {
+  try {
+    const userId = getUserId(req);
+    if (!userId) return res.status(401).json({ success: false, error: 'Unauthorized' });
+    const user = await User.findById(userId).select('email');
+    if (!user?.email) {
+      return res.status(401).json({ success: false, error: 'User not found' });
+    }
+
+    const result = await submitMissingLinkReport({
+      userId: String(userId),
+      replyTo: user.email,
+      language: getLanguage(req),
+      body: req.body,
+    });
+
+    if (!result.ok) {
+      return res.status(result.status).json({
+        success: false,
+        code: result.code,
+        error: result.error,
+      });
+    }
+
+    return res.json({ success: true });
+  } catch (err) {
+    logger.error('missing_link_report_unhandled', err instanceof Error ? err : { message: String(err) });
+    return res.status(500).json({
+      success: false,
+      code: 'SEND_FAILED',
+      error: 'Failed to send missing link report',
+    });
   }
 }
 
@@ -224,13 +418,20 @@ async function getPieceDetail(req, res) {
 module.exports = {
   getCareerPuzzle,
   getNextSteps,
+  searchPieces,
   appendPiece,
   undoTip,
   savePathAndReset,
   ensureDraftPath,
+  beginEditSession,
+  commitEditSession,
+  discardEditSession,
   updatePath,
   updatePathNode,
   deleteLockedProfileNode,
   appendLockedProfileNode,
   getPieceDetail,
+  reportMissingLink,
+  listSaves,
+  putSave,
 };

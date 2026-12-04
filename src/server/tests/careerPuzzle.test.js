@@ -19,6 +19,7 @@ const {
 
 const {
   countUserAddedSteps,
+  countPlanningSteps,
   isAtUserStepLimit,
   MAX_USER_PATH_STEPS,
 } = require('../services/careerPuzzle/puzzleGraphService');
@@ -268,20 +269,19 @@ describe('locked profile step limits', () => {
     canRemoveLockedProfileStep,
   } = require('../services/careerPuzzle/puzzleGraphService');
 
-  it('caps locked profile steps at five', () => {
-    expect(MAX_LOCKED_PROFILE_STEPS).toBe(5);
+  it('caps locked profile steps at ten', () => {
+    expect(MAX_LOCKED_PROFILE_STEPS).toBe(10);
     const path = {
       nodes: [
-        { locked: true },
-        { locked: true },
-        { locked: true },
-        { locked: true },
-        { locked: true },
+        ...Array.from({ length: 10 }, () => ({ locked: true })),
         { locked: false },
       ],
     };
-    expect(countLockedProfileSteps(path)).toBe(5);
+    expect(countLockedProfileSteps(path)).toBe(10);
     expect(isAtLockedProfileStepLimit(path)).toBe(true);
+    expect(isAtLockedProfileStepLimit({
+      nodes: Array.from({ length: 9 }, () => ({ locked: true })),
+    })).toBe(false);
   });
 
   it('allows deleting locked steps only above the minimum of two', () => {
@@ -445,5 +445,86 @@ describe('user step limit', () => {
     };
     expect(countUserAddedSteps(path)).toBe(MAX_USER_PATH_STEPS);
     expect(isAtUserStepLimit(path)).toBe(true);
+  });
+
+  it('does not count a searched goal toward the three planned steps', () => {
+    const path = {
+      gapBeforeInstanceId: 'goal',
+      nodes: [
+        { instanceId: 'seed', locked: true },
+        { instanceId: 'bridge', locked: false },
+        { instanceId: 'goal', locked: false },
+      ],
+    };
+    expect(countUserAddedSteps(path)).toBe(2);
+    expect(countPlanningSteps(path)).toBe(1);
+    expect(isAtUserStepLimit(path)).toBe(false);
+  });
+});
+
+describe('pathContentKey', () => {
+  const { pathContentKey } = require('../services/careerPuzzle/puzzleSeedService');
+
+  const path = {
+    gapBeforeInstanceId: null,
+    gapAfterInstanceId: null,
+    nodes: [
+      {
+        instanceId: 'a',
+        parentInstanceId: null,
+        locked: true,
+        pieceKey: 'edu.abitur',
+        pieceId: 'p1',
+        snapshot: {
+          category: 'school',
+          title: { en: 'Abitur', de: null },
+          shortDescription: { en: '', de: null },
+          endDate: null,
+        },
+      },
+      {
+        instanceId: 'b',
+        parentInstanceId: 'a',
+        locked: false,
+        pieceKey: 'role.x',
+        pieceId: 'p2',
+        entityType: 'role',
+        entityId: 'role-1',
+        snapshot: {
+          category: 'occupation',
+          title: { en: 'Baker', de: 'Bäcker' },
+          shortDescription: { en: 'bakes', de: null },
+          endDate: { month: 6, year: 2024 },
+        },
+      },
+    ],
+  };
+
+  it('treats a copy with new instance ids as the same path', () => {
+    const copy = {
+      ...path,
+      nodes: [
+        { ...path.nodes[0], instanceId: 'x' },
+        { ...path.nodes[1], instanceId: 'y', parentInstanceId: 'x' },
+      ],
+    };
+    expect(pathContentKey(copy)).toBe(pathContentKey(path));
+  });
+
+  it('changes when a step title changes', () => {
+    const edited = {
+      ...path,
+      nodes: [
+        path.nodes[0],
+        {
+          ...path.nodes[1],
+          snapshot: {
+            ...path.nodes[1].snapshot,
+            title: { en: 'Chef', de: 'Bäcker' },
+          },
+        },
+      ],
+    };
+    expect(pathContentKey(edited)).not.toBe(pathContentKey(path));
   });
 });

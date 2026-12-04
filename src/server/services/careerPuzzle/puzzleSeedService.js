@@ -1,6 +1,13 @@
 const CareerPuzzle = require('../../models/CareerPuzzle');
 const PuzzlePiece = require('../../models/PuzzlePiece');
+const SchoolForm = require('../../models/SchoolForm');
+const StudyProgram = require('../../models/StudyProgram');
 const User = require('../../models/User');
+const {
+  attainableQualifications,
+  heldQualificationsFromNodes,
+  offeredQualifications,
+} = require('../../../constants/studyCredentials');
 const {
   mapHighestDegreeToPieceKey,
   mapExperienceToPieceKey,
@@ -8,17 +15,17 @@ const {
 const {
   normalizePuzzleCategory,
   getNodeDisplayCategory,
-  STAGE_GRAPH_PROXY_KEYS,
 } = require('../../../constants/puzzleCategories');
+const { readPathEndpoint } = require('../../../constants/catalogEndpoint');
+const { fieldContextForNodes } = require('../../../constants/apprenticeshipFields');
 const { ensurePuzzleCatalogSeededOnce } = require('./puzzleCatalogService');
 const {
   serializePiece,
   newId,
-  countOutgoingEdges,
   MAX_USER_PATH_STEPS,
   MAX_LOCKED_PROFILE_STEPS,
   MIN_LOCKED_PROFILE_STEPS,
-  countUserAddedSteps,
+  countPlanningSteps,
   countLockedProfileSteps,
   canRemoveLockedProfileStep,
 } = require('./puzzleGraphService');
@@ -58,6 +65,9 @@ async function buildSeedNodes(seniority = {}, language = 'de') {
       instanceId: educationInstanceId,
       pieceId: education._id,
       pieceKey: education.key,
+      entityType: null,
+      entityId: null,
+      profileStepId: newId(),
       parentInstanceId: null,
       locked: true,
       source: 'profile',
@@ -72,6 +82,9 @@ async function buildSeedNodes(seniority = {}, language = 'de') {
       instanceId: experienceInstanceId,
       pieceId: experience._id,
       pieceKey: experience.key,
+      entityType: null,
+      entityId: null,
+      profileStepId: newId(),
       parentInstanceId: educationInstanceId,
       locked: true,
       source: 'profile',
@@ -181,115 +194,46 @@ function resolveStageCategoryForPath(path, tip) {
   return tipCategory;
 }
 
+function snapshotFingerprintText(value) {
+  if (!value) return '';
+  if (typeof value === 'string') return value;
+  return `${value.en || ''}\u001f${value.de || ''}`;
+}
+
 /**
- * Graph query root for next-steps / append validation.
- * Experience seed tips often have no edges — fall back to locked education seed
- * until the user has placed a non-locked piece.
- *
- * When the tip's display category drifted from its catalog piece (locked edit),
- * use a stage-aligned proxy seed so options match the displayed path stage
- * (e.g. Realschule snapshot on edu.bachelors → school proxy, not Master).
- *
- * @param {{ nodes?: Array }} path
- * @param {{ instanceId: string, pieceId: *, pieceKey: string, locked?: boolean, snapshot?: object }} tip
- * @param {string} [stageCategory]
+ * Identity of a path's steps, ignoring instance ids, so a working copy can be
+ * compared with the saved path it was cloned from.
+ * @param {{ nodes?: object[], gapBeforeInstanceId?: string|null, gapAfterInstanceId?: string|null }} path
+ * @returns {string}
  */
-async function resolveGraphFromNode(path, tip, stageCategory = '') {
-  if (!tip) return null;
-
-  const stage =
-    normalizePuzzleCategory(stageCategory) ||
-    resolveStageCategoryForPath(path, tip) ||
-    getNodeDisplayCategory(tip);
-
-  const tipPiece = tip.pieceId
-    ? await PuzzlePiece.findById(tip.pieceId).select('category key').lean()
-    : null;
-  const tipPieceCategory = normalizePuzzleCategory(tipPiece?.category);
-  const tipAligned =
-    Boolean(stage) && tipPieceCategory === stage && tipPieceCategory !== '';
-  const isCustomTip = String(tip.pieceKey || '').startsWith('profile.');
-
-  if (tipAligned && !isCustomTip) {
-    const outgoing = await countOutgoingEdges(tip.pieceId);
-    if (outgoing > 0) {
-      return tip;
-    }
-  }
-
-  const hasUserPieces = (path.nodes || []).some((n) => !n.locked);
-  if (hasUserPieces && tipAligned && !isCustomTip) {
-    return tip;
-  }
-
-  // Prefer another locked node whose catalog category still matches the stage.
-  if (stage) {
-    for (const node of path.nodes || []) {
-      if (!node.locked) continue;
-      if (String(node.instanceId) === String(tip.instanceId)) continue;
-      if (getNodeDisplayCategory(node) !== stage) continue;
-      if (String(node.pieceKey || '').startsWith('profile.')) continue;
-      const piece = node.pieceId
-        ? await PuzzlePiece.findById(node.pieceId).select('category key').lean()
-        : null;
-      if (normalizePuzzleCategory(piece?.category) !== stage) continue;
-      const outgoing = await countOutgoingEdges(node.pieceId);
-      if (outgoing > 0) {
-        return node;
-      }
-    }
-
-    const proxyKey = STAGE_GRAPH_PROXY_KEYS[stage];
-    if (proxyKey) {
-      const proxy = await PuzzlePiece.findOne({
-        key: proxyKey,
-        status: 'active',
-      })
-        .select('_id key category')
-        .lean();
-      if (proxy) {
-        return {
-          instanceId: tip.instanceId,
-          pieceId: proxy._id,
-          pieceKey: proxy.key,
-          locked: tip.locked,
-          snapshot: {
-            ...(tip.snapshot || {}),
-            category: stage,
-          },
-          _graphProxy: true,
-        };
-      }
-    }
-  }
-
-  // Legacy fallback: education seed when tip is edge-less experience
-  if (!hasUserPieces) {
-    const educationNode = (path.nodes || []).find(
-      (n) => n.locked && String(n.pieceKey || '').startsWith('edu.')
-    );
-    if (educationNode) {
-      const eduPiece = educationNode.pieceId
-        ? await PuzzlePiece.findById(educationNode.pieceId)
-            .select('category')
-            .lean()
-        : null;
-      const eduCatalogCat = normalizePuzzleCategory(eduPiece?.category);
-      const eduDisplay = getNodeDisplayCategory(educationNode);
-      // Only use education seed when it still matches the stage (or stage unknown)
-      if (!stage || eduDisplay === stage || eduCatalogCat === stage) {
-        const outgoing = await countOutgoingEdges(educationNode.pieceId);
-        if (outgoing > 0) return educationNode;
-      }
-    }
-  }
-
-  if (!hasUserPieces) {
-    const outgoing = await countOutgoingEdges(tip.pieceId);
-    if (outgoing > 0) return tip;
-  }
-
-  return tip;
+function pathContentKey(path) {
+  const ordered = orderSpineNodes(path);
+  const gapBefore = path?.gapBeforeInstanceId
+    ? ordered.findIndex((node) => node.instanceId === path.gapBeforeInstanceId)
+    : -1;
+  const gapAfter = path?.gapAfterInstanceId
+    ? ordered.findIndex((node) => node.instanceId === path.gapAfterInstanceId)
+    : -1;
+  const nodes = ordered.map((node) => {
+    const endpoint = readPathEndpoint(node);
+    const snap = node.snapshot || {};
+    const end = snap.endDate || {};
+    return [
+      node.locked ? '1' : '0',
+      node.pieceKey || '',
+      String(node.pieceId || ''),
+      endpoint.entityType || '',
+      endpoint.entityId || '',
+      normalizePuzzleCategory(snap.category) || snap.category || '',
+      snapshotFingerprintText(snap.title),
+      snapshotFingerprintText(snap.shortDescription),
+      end.month ?? '',
+      end.year ?? '',
+      snap.credential?.qualification || '',
+      snap.credential?.orientation || '',
+    ].join('\u001f');
+  });
+  return `${gapBefore}:${gapAfter}|${nodes.join('\u001e')}`;
 }
 
 /**
@@ -352,14 +296,13 @@ function reorderPathNodesByLockedEndDate(path) {
   const unlocked = ordered.filter((n) => !n.locked);
   if (!locked.length) return false;
 
+  const spineIndex = new Map(ordered.map((node, index) => [node.instanceId, index]));
   locked.sort((a, b) => {
     const keyA = lockedEndDateSortKey(a);
     const keyB = lockedEndDateSortKey(b);
     if (keyA !== keyB) return keyA - keyB;
-    const timeA = new Date(a.addedAt || 0).getTime();
-    const timeB = new Date(b.addedAt || 0).getTime();
-    if (timeA !== timeB) return timeA - timeB;
-    return String(a.instanceId || '').localeCompare(String(b.instanceId || ''));
+    // Same date, including both undated: keep the path the user already built.
+    return (spineIndex.get(a.instanceId) ?? 0) - (spineIndex.get(b.instanceId) ?? 0);
   });
 
   const newOrder = locked.concat(unlocked);
@@ -390,15 +333,95 @@ async function serializeWorkspace(puzzle) {
     _id: { $in: [...pieceIds] },
   }).lean();
   const pieceById = new Map(pieces.map((p) => [String(p._id), serializePiece(p)]));
+  const studyProgramIds = new Set();
+  const schoolFormIds = new Set();
+  for (const path of obj.paths || []) {
+    for (const node of path.nodes || []) {
+      const endpoint = readPathEndpoint(node);
+      if (endpoint.entityType === 'studyProgram' && endpoint.entityId) {
+        studyProgramIds.add(endpoint.entityId);
+      }
+      if (endpoint.entityType === 'schoolform' && endpoint.entityId) {
+        schoolFormIds.add(endpoint.entityId);
+      }
+    }
+  }
+  const [studyPrograms, schoolForms] = await Promise.all([
+    studyProgramIds.size
+      ? StudyProgram.find({ key: { $in: [...studyProgramIds] } })
+        .select('key degreeLevel')
+        .lean()
+      : [],
+    schoolFormIds.size
+      ? SchoolForm.find({ key: { $in: [...schoolFormIds] } })
+        .select('key qualifications')
+        .lean()
+      : [],
+  ]);
+  const degreeByProgram = new Map(
+    studyPrograms.map((program) => [program.key, program.degreeLevel || null])
+  );
+  const qualificationsByForm = new Map(
+    schoolForms.map((form) => [form.key, offeredQualifications(form.key, form.qualifications)])
+  );
+  const profileUser = await User.findById(obj.userId)
+    .select('profile.seniority.highestDegree')
+    .lean();
+  const profileDegree = String(profileUser?.profile?.seniority?.highestDegree || '').trim();
+  const qualificationsForForm = (formId) => qualificationsByForm.get(formId) || [];
+  const attainableByPath = new Map();
+  for (const path of obj.paths || []) {
+    const byNode = new Map();
+    let held = [];
+    const prior = [];
+    for (const node of orderSpineNodes(path)) {
+      const endpoint = readPathEndpoint(node);
+      const fieldContext = fieldContextForNodes(prior);
+      if (endpoint.entityType === 'schoolform' && endpoint.entityId) {
+        byNode.set(node.instanceId, attainableQualifications(
+          qualificationsForForm(endpoint.entityId),
+          held,
+          node.snapshot?.credential?.qualification || '',
+          { ...fieldContext, formId: endpoint.entityId }
+        ));
+      }
+      prior.push(node);
+      const contributed = heldQualificationsFromNodes(
+        [{
+          pieceKey: node.pieceKey,
+          entityType: endpoint.entityType,
+          entityId: endpoint.entityId,
+          snapshot: node.snapshot,
+        }],
+        profileDegree,
+        qualificationsForForm
+      );
+      held = [...new Set([...held, ...contributed])];
+    }
+    attainableByPath.set(path.pathId, byNode);
+  }
+
+  const contentKeyByPathId = new Map(
+    (obj.paths || []).map((path) => [path.pathId, pathContentKey(path)])
+  );
 
   const paths = (obj.paths || []).map((path) => {
     const tip = getPathTip(path);
-    const userStepCount = countUserAddedSteps(path);
+    const userStepCount = countPlanningSteps(path);
     const lockedStepCount = countLockedProfileSteps(path);
+    const editSourcePathId = path.editSourcePathId || null;
+    const sourceKey = editSourcePathId ? contentKeyByPathId.get(editSourcePathId) : null;
+    const hasUnsavedChanges = Boolean(
+      editSourcePathId
+      && sourceKey != null
+      && sourceKey !== contentKeyByPathId.get(path.pathId)
+    );
     return {
       pathId: path.pathId,
       title: path.title,
       isFavorite: Boolean(path.isFavorite),
+      editSourcePathId,
+      hasUnsavedChanges,
       createdAt: path.createdAt,
       updatedAt: path.updatedAt,
       tipInstanceId: tip?.instanceId || null,
@@ -410,22 +433,42 @@ async function serializeWorkspace(puzzle) {
       minLockedSteps: MIN_LOCKED_PROFILE_STEPS,
       atLockedStepLimit: lockedStepCount >= MAX_LOCKED_PROFILE_STEPS,
       canDeleteLockedStep: canRemoveLockedProfileStep(path),
-      nodes: orderSpineNodes(path).map((node) => ({
-        instanceId: node.instanceId,
-        pieceId: String(node.pieceId),
-        pieceKey: node.pieceKey,
-        parentInstanceId: node.parentInstanceId,
-        locked: Boolean(node.locked),
-        source: node.source,
-        addedAt: node.addedAt,
-        snapshot: (() => {
-          const snapshot = node.snapshot || {};
-          const category =
-            normalizePuzzleCategory(snapshot.category) || snapshot.category || '';
-          return { ...snapshot, category };
-        })(),
-        piece: pieceById.get(String(node.pieceId)) || null,
-      })),
+      gapBeforeInstanceId: path.gapBeforeInstanceId || null,
+      gapAfterInstanceId: path.gapAfterInstanceId || null,
+      nodes: orderSpineNodes(path).map((node) => {
+        const endpoint = readPathEndpoint(node);
+        return {
+          instanceId: node.instanceId,
+          pieceId: String(node.pieceId),
+          pieceKey: node.pieceKey,
+          entityType: endpoint.entityType,
+          entityId: endpoint.entityId,
+          ...(endpoint.entityType === 'schoolform'
+            ? {
+              qualifications: qualificationsByForm.get(endpoint.entityId) || [],
+              attainableQualifications: attainableByPath.get(path.pathId)?.get(node.instanceId) || [],
+            }
+            : {}),
+          parentInstanceId: node.parentInstanceId,
+          locked: Boolean(node.locked),
+          source: node.source,
+          addedAt: node.addedAt,
+          snapshot: (() => {
+            const snapshot = node.snapshot || {};
+            const category =
+              normalizePuzzleCategory(snapshot.category) || snapshot.category || '';
+            return { ...snapshot, category };
+          })(),
+          piece: (() => {
+            const piece = pieceById.get(String(node.pieceId)) || null;
+            if (!piece || endpoint.entityType !== 'studyProgram') return piece;
+            return {
+              ...piece,
+              degreeLevel: degreeByProgram.get(endpoint.entityId) || null,
+            };
+          })(),
+        };
+      }),
     };
   });
 
@@ -449,9 +492,9 @@ module.exports = {
   buildSeedNodes,
   getOrCreateWorkspace,
   getPathTip,
-  resolveGraphFromNode,
   resolveStageCategoryForPath,
   orderSpineNodes,
+  pathContentKey,
   lockedEndDateSortKey,
   reorderPathNodesByLockedEndDate,
   serializeWorkspace,

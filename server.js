@@ -192,6 +192,14 @@ const occupationRoutes = require('./src/server/routes/occupations');
 app.use('/api/occupations', occupationRoutes);
 console.log('Occupation routes mounted at /api/occupations');
 
+const catalogRoutes = require('./src/server/routes/catalog');
+app.use('/api/catalog', catalogRoutes);
+console.log('Catalog routes mounted at /api/catalog');
+
+const exploreRoutes = require('./src/server/routes/explore');
+app.use('/api/explore', exploreRoutes);
+console.log('Explore routes mounted at /api/explore');
+
 const shareRoutes = require('./src/server/routes/share');
 app.use('/api/share', shareRoutes);
 console.log('Share routes mounted at /api/share');

@@ -1,5 +1,14 @@
 const mongoose = require('mongoose');
 const { PUZZLE_CATEGORIES } = require('../../constants/puzzleCategories');
+const { LINK_ENTITY_TYPES } = require('../../constants/entityLinks');
+const { endpointPairIsComplete } = require('../../constants/catalogEndpoint');
+
+const catalogEndpointValidator = {
+  validator() {
+    return endpointPairIsComplete(this);
+  },
+  message: 'entityType and entityId must both be set or both be empty',
+};
 
 const LocalizedStringSchema = new mongoose.Schema(
   {
@@ -56,6 +65,20 @@ const PuzzlePieceSchema = new mongoose.Schema(
       index: true,
       sparse: true,
     },
+    /** Catalog item this piece stands for. Same ids as the links collection. */
+    entityType: {
+      type: String,
+      enum: LINK_ENTITY_TYPES,
+      default: null,
+      validate: catalogEndpointValidator,
+    },
+    entityId: {
+      type: String,
+      default: null,
+      trim: true,
+      maxlength: 512,
+      validate: catalogEndpointValidator,
+    },
     tags: { type: [String], default: [] },
     visual: {
       icon: { type: String, default: null },
@@ -78,5 +101,9 @@ const PuzzlePieceSchema = new mongoose.Schema(
 );
 
 PuzzlePieceSchema.index({ category: 1, status: 1 });
+PuzzlePieceSchema.index(
+  { entityType: 1, entityId: 1 },
+  { sparse: true, name: 'puzzle_piece_catalog_endpoint' }
+);
 
 module.exports = mongoose.model('PuzzlePiece', PuzzlePieceSchema);

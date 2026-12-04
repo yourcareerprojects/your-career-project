@@ -38,7 +38,7 @@ const SEED_PIECES = [
     title: { en: 'Realschulabschluss', de: 'Realschulabschluss' },
     shortDescription: {
       en: 'Intermediate secondary school leaving certificate.',
-      de: 'Mittlerer Schulabschluss.',
+      de: 'Realschulabschluss.',
     },
     visual: { icon: 'school', colorToken: 'education' },
     tags: ['seed', 'education'],
@@ -49,7 +49,7 @@ const SEED_PIECES = [
     title: { en: 'Abitur (university entrance)', de: 'Abitur' },
     shortDescription: {
       en: 'General higher education entrance qualification.',
-      de: 'Allgemeine Hochschulreife.',
+      de: 'Abitur.',
     },
     visual: { icon: 'school', colorToken: 'education' },
     tags: ['seed', 'education'],
@@ -60,7 +60,7 @@ const SEED_PIECES = [
     title: { en: 'Fachabitur', de: 'Fachabitur' },
     shortDescription: {
       en: 'Entrance qualification for universities of applied sciences.',
-      de: 'Fachhochschulreife.',
+      de: 'Fachabitur.',
     },
     visual: { icon: 'school', colorToken: 'education' },
     tags: ['seed', 'education'],

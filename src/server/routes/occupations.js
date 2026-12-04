@@ -2,7 +2,12 @@ const express = require('express');
 const mongoose = require('mongoose');
 const router = express.Router();
 const occupationController = require('../controllers/occupationController');
+const auth = require('../middleware/auth');
+const requireVerifiedEmail = require('../middleware/requireVerifiedEmail');
+const User = require('../models/User');
 const CareerPath = require('../models/CareerPath');
+const { submitMissingRoleReport } = require('../services/occupations/missingRoleReportService');
+const logger = require('../utils/logger');
 const {
   applyLocalizedFieldsToCareerPathList,
   applyLocalizedFieldsToCareerPathPayload,
@@ -208,6 +213,37 @@ router.get('/lookup', async (req, res) => {
     });
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// POST /api/occupations/missing-role-report
+// Emails the team inbox. Does not create a CareerPath.
+router.post('/missing-role-report', auth, requireVerifiedEmail, async (req, res) => {
+  try {
+    const user = await User.findById(req.user.userId).select('email');
+    if (!user?.email) {
+      return res.status(401).json({ success: false, error: 'User not found' });
+    }
+
+    const result = await submitMissingRoleReport({
+      userId: String(req.user.userId),
+      replyTo: user.email,
+      language: req.language,
+      body: req.body,
+    });
+
+    if (!result.ok) {
+      return res.status(result.status).json({
+        success: false,
+        code: result.code,
+        error: result.error,
+      });
+    }
+
+    return res.json({ success: true });
+  } catch (err) {
+    logger.error('missing_role_report_unhandled', err instanceof Error ? err : { message: String(err) });
+    return res.status(500).json({ success: false, code: 'SEND_FAILED', error: 'Failed to send missing role report' });
   }
 });
 

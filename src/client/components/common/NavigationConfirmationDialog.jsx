@@ -5,6 +5,7 @@ import {
   DialogContent,
   DialogActions,
   Button,
+  TextField,
   Typography,
   Box,
   List,
@@ -37,11 +38,22 @@ const NavigationConfirmationDialog = ({
   cancelText = 'Stay on Page',
   saveText = 'Save Changes',
   showSaveOption = false,
+  showSaveCopyOption = false,
+  saveCopyText = 'Save as copy',
+  copyName = '',
+  copyNameLabel = '',
+  copyNameHint = '',
+  saveCopyDisabled = false,
+  confirmColor = 'error',
+  confirmVariant = 'contained',
+  errorText = '',
   changeSummary = null,
   loading = false,
   onConfirm,
   onCancel,
-  onSave
+  onSave,
+  onSaveCopy,
+  onCopyNameChange,
 }) => {
   const handleConfirm = () => {
     if (onConfirm && !loading) {
@@ -58,6 +70,12 @@ const NavigationConfirmationDialog = ({
   const handleSave = () => {
     if (onSave && !loading) {
       onSave();
+    }
+  };
+
+  const handleSaveCopy = () => {
+    if (onSaveCopy && !loading && !saveCopyDisabled) {
+      onSaveCopy();
     }
   };
 
@@ -151,44 +169,100 @@ const NavigationConfirmationDialog = ({
         </Typography>
 
         {renderChangeSummary()}
+
+        {showSaveCopyOption ? (
+          <TextField
+            margin="dense"
+            label={copyNameLabel}
+            helperText={copyNameHint}
+            fullWidth
+            value={copyName}
+            onChange={(event) => onCopyNameChange?.(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                handleSaveCopy();
+              }
+            }}
+            disabled={loading}
+          />
+        ) : null}
+
+        {errorText ? (
+          <Alert severity="error" sx={{ mt: 2 }}>
+            {errorText}
+          </Alert>
+        ) : null}
       </DialogContent>
 
       <DialogActions sx={{ p: 3, pt: 2 }}>
-        <Box sx={{ display: 'flex', gap: 1, width: '100%', justifyContent: 'flex-end' }}>
-          <Button
-            onClick={handleCancel}
-            disabled={loading}
-            startIcon={<CancelIcon />}
-            variant="outlined"
-            sx={{ minWidth: 120 }}
-          >
-            {cancelText}
-          </Button>
-          
-          {showSaveOption && (
+        {showSaveCopyOption ? (
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, width: '100%' }}>
+            {showSaveOption ? (
+              <Button
+                onClick={handleSave}
+                disabled={loading}
+                startIcon={loading ? <CircularProgress size={16} /> : <SaveIcon />}
+                variant="contained"
+                color="primary"
+              >
+                {loading ? 'Saving...' : saveText}
+              </Button>
+            ) : null}
             <Button
-              onClick={handleSave}
+              onClick={handleSaveCopy}
+              disabled={loading || saveCopyDisabled}
+              variant="outlined"
+            >
+              {saveCopyText}
+            </Button>
+            <Button
+              onClick={handleConfirm}
               disabled={loading}
-              startIcon={loading ? <CircularProgress size={16} /> : <SaveIcon />}
-              variant="contained"
-              color="primary"
+              variant={confirmVariant}
+              color={confirmColor}
+            >
+              {confirmText}
+            </Button>
+            <Button onClick={handleCancel} disabled={loading} variant="text">
+              {cancelText}
+            </Button>
+          </Box>
+        ) : (
+          <Box sx={{ display: 'flex', gap: 1, width: '100%', justifyContent: 'flex-end' }}>
+            <Button
+              onClick={handleCancel}
+              disabled={loading}
+              startIcon={<CancelIcon />}
+              variant="outlined"
               sx={{ minWidth: 120 }}
             >
-              {loading ? 'Saving...' : saveText}
+              {cancelText}
             </Button>
-          )}
-          
-          <Button
-            onClick={handleConfirm}
-            disabled={loading}
-            startIcon={<LeaveIcon />}
-            variant="contained"
-            color="error"
-            sx={{ minWidth: 120 }}
-          >
-            {confirmText}
-          </Button>
-        </Box>
+            {showSaveOption ? (
+              <Button
+                onClick={handleSave}
+                disabled={loading}
+                startIcon={loading ? <CircularProgress size={16} /> : <SaveIcon />}
+                variant="contained"
+                color="primary"
+                sx={{ minWidth: 120 }}
+              >
+                {loading ? 'Saving...' : saveText}
+              </Button>
+            ) : null}
+            <Button
+              onClick={handleConfirm}
+              disabled={loading}
+              startIcon={<LeaveIcon />}
+              variant={confirmVariant}
+              color={confirmColor}
+              sx={{ minWidth: 120 }}
+            >
+              {confirmText}
+            </Button>
+          </Box>
+        )}
       </DialogActions>
     </Dialog>
   );

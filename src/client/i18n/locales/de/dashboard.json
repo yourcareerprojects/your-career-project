@@ -7,6 +7,27 @@
       "hasResults": "Prüfe deine zuletzt generierten Berufsempfehlungen und erkunde jede Rolle im Detail.",
       "empty": "Starte eine Simulation, um personalisierte Berufsempfehlungen und nächste Schritte basierend auf deinem Profil zu erhalten."
     },
+    "addToPuzzleJob": {
+      "open": "Deine Idee",
+      "close": "Suche schließen",
+      "add": "Hinzufügen",
+      "adding": "Wird hinzugefügt...",
+      "moveToCool": "Nach Cool verschieben",
+      "inGroup": "In {{group}}",
+      "addedPending": "Zu Cool hinzugefügt. Du siehst es in deiner Übersicht.",
+      "remove": "Entfernen",
+      "removeTooltip": "Aus der Übersicht entfernen",
+      "removeDialog": {
+        "title": "Aus der Übersicht entfernen?",
+        "message": "Möchtest du „{{title}}“ wirklich aus deiner Übersicht entfernen?",
+        "messageFallback": "Möchtest du diesen Eintrag wirklich aus deiner Übersicht entfernen?",
+        "confirm": "Entfernen",
+        "cancel": "Abbrechen"
+      },
+      "searchFailed": "Die Suche ist fehlgeschlagen. Versuche es erneut.",
+      "loadMore": "Mehr laden",
+      "limitReached": "Deine Übersicht hat bereits {{limit}} Einträge in Cool, Weiß nicht und Uncool. Entferne einen, bevor du einen weiteren hinzufügst."
+    },
     "navigationGuard": {
       "loadingTitle": "Simulation läuft",
       "unsavedTitle": "Ungespeicherte  Änderungen erkannt",
@@ -74,11 +95,10 @@
       "rolesEvaluated": "{{evaluated}}/{{total}} Rollen bewertet",
       "noRolesInCategory": "Keine Rollen in dieser Kategorie.",
       "dropHere": "Hier ablegen",
+      "newItem": "Neu",
       "finalRankingDescription": "Finales Ranking für {{category}}. Die Gruppen spiegeln deine Auswahl Cool, Weiß nicht und Uncool wider.",
       "startMobile": "Bewerte jede Rolle einzeln. Nach rechts wischen für Cool oder nach links für Uncool, oder nutze die Buttons. Nach der letzten Bewertung kannst du dein Ranking ansehen.",
       "continueMobile": "Bewerte die nächste Rolle. Nach rechts wischen für Cool oder nach links für Uncool, oder nutze die Buttons. Nach der letzten Bewertung kannst du dein Ranking ansehen.",
-      "combinedRankingTitle": "Dein Ranking",
-      "combinedFinalRankingDescription": "Deine bewerteten Rollen aus unseren Vorschlägen.",
       "reEditDescription": "Passe deine Bewertungen unten an. Alle Rollen aus beiden Vorschlagslisten werden angezeigt, damit du sie an einem Ort ändern kannst.",
       "reEditCategoryHint": "Ändere Cool, Weiß nicht oder Uncool für jede Rolle.",
       "finishReEdit": "Ranking speichern",
@@ -107,7 +127,7 @@
         "keepStrongFit": "Cool - passt sehr gut",
         "skipNotSure": "Weiß nicht - unsicher",
         "dislikePoorFit": "Uncool - passt schlecht",
-        "dragToReorder": "Zum Neuordnen oder Verschieben zwischen Gruppen ziehen",
+        "dragToReorder": "In eine andere Gruppe ziehen",
         "moreDetails": "Details zu dieser Rolle anzeigen",
         "planPath": "Erfahre, wie du diese Rolle erreichen kannst",
         "savedRemove": "Gespeichert - klicken, um aus der gespeicherten Liste zu entfernen",
@@ -167,7 +187,20 @@
       "invalidSimulationData": "Ungültige Simulationsdaten"
     },
     "defaultName": "Simulation",
-    "defaultNameWithIndex": "Simulation {{index}}"
+    "defaultNameWithIndex": "Simulation {{index}}",
+    "puzzleJobSaves": {
+      "title": "Gespeichert",
+      "description": "Rollen, Studiengänge, Ausbildungen und Schulformen, die du als Cool markiert hast.",
+      "descriptionRoles": "Rollen, die du als Cool markiert hast.",
+      "groups": {
+        "role": "Rollen",
+        "studyProgram": "Studiengänge",
+        "apprenticeship": "Ausbildungen",
+        "schoolform": "Schulformen"
+      },
+      "open": "Öffnen",
+      "remove": "Entfernen"
+    }
   },
   "details": {
     "resultNotFound": "Ergebnisdetails nicht gefunden",
@@ -259,11 +292,11 @@
   },
   "savedSearch": {
     "pageTitle": "Gespeichert & Suche",
-    "subtitle": "Erkunde Rollen, sieh dir deinen Verlauf an oder öffne gespeicherte Simulationen und Karrierewege.",
+    "subtitle": "Entdecke Rollen und Bildungswege, sieh dir deinen Verlauf an oder öffne gespeicherte Simulationen und Karrierewege.",
     "menuLabel": "Gespeichert & Suche",
     "searchRoles": {
-      "title": "Rollen erkunden",
-      "description": "Durchsuche und erkunde Berufsrollen, die zu deinen Interessen passen."
+      "title": "Entdecken",
+      "description": "Rollen, Schulformen, Ausbildungen und Studiengänge durchsuchen."
     },
     "savedCareerPaths": {
       "title": "Gespeicherte Karrierewege",
@@ -371,7 +404,7 @@
         "unsaved": "Karriereweg aus den Gespeicherten entfernt"
       },
       "editTitle": "Karriereweg bearbeiten",
-      "editSubtitle": "Änderungen werden beim Bearbeiten gespeichert. Kehre zu Gespeicherte Karrierewege zurück, wenn du fertig bist.",
+      "editSubtitle": "Änderungen bleiben auf dieser Seite, bis du sie speicherst. Der gespeicherte Karriereweg bleibt unverändert.",
       "backToList": "Zurück zu gespeicherten Karrierewegen",
       "unsaveDialog": {
         "title": "Gespeicherten Karriereweg entfernen?",
@@ -382,23 +415,48 @@
     }
   },
   "roleSearch": {
-    "menuLabel": "Rollen erkunden",
-    "pageTitle": "Rollen erkunden",
+    "menuLabel": "Entdecken",
+    "pageTitle": "Entdecken",
     "detailPageTitle": "Rollendetails",
-    "subtitle": "Suche nach einer Rolle, die du im Sinn hast. Wir schlagen passende Berufe aus unserer Datenbank vor – auch alternative Bezeichnungen, die du vielleicht meintest.",
-    "searchPlaceholder": "Rollen nach Titel oder Synonym suchen…",
+    "subtitle": "Suche Rollen, Schulformen, Ausbildungen und Studiengänge nach Namen.",
+    "searchPlaceholder": "Nach Titel oder Synonym suchen…",
     "domainFilterLabel": "Branche",
     "domainFilterPlaceholder": "Alle Branchen",
+    "typeFilterLabel": "Art",
+    "types": {
+      "all": "Alle",
+      "role": "Rollen",
+      "schoolform": "Schulformen",
+      "apprenticeship": "Ausbildungen",
+      "studyProgram": "Studiengänge"
+    },
+    "typeSingular": {
+      "role": "Rolle",
+      "schoolform": "Schulform",
+      "apprenticeship": "Ausbildung",
+      "studyProgram": "Studiengang"
+    },
     "minLengthHint": "Gib mindestens 2 Zeichen ein, um zu suchen.",
     "resultsFound": "{{count}} mögliche Rolle gefunden",
     "resultsFound_other": "{{count}} mögliche Rollen gefunden",
+    "resultsFoundAll": "{{count}} Treffer",
+    "resultsFoundAll_other": "{{count}} Treffer",
     "emptyTitle": "Keine passenden Rollen gefunden",
     "emptySubtitle": "Probiere eine andere Schreibweise, ein kürzeres Stichwort oder einen alternativen Berufstitel.",
+    "emptyAllTitle": "Keine Treffer gefunden",
+    "emptyAllSubtitle": "Probiere eine andere Schreibweise, ein kürzeres Stichwort oder einen anderen Namen.",
+    "emptySchoolTitle": "Keine passenden Schulformen gefunden",
+    "emptySchoolSubtitle": "Probiere eine andere Schreibweise oder ein kürzeres Stichwort.",
+    "emptyApprenticeshipTitle": "Keine passenden Ausbildungen gefunden",
+    "emptyApprenticeshipSubtitle": "Probiere eine andere Schreibweise, ein kürzeres Stichwort oder eine andere Branche.",
+    "emptyStudyTitle": "Keine passenden Studiengänge gefunden",
+    "emptyStudySubtitle": "Probiere eine andere Schreibweise, ein kürzeres Stichwort oder eine andere Branche.",
     "matchedVia": "Treffer über {{field}}: {{value}}",
     "matchedFields": {
       "title": "Titel",
       "altTitles": "alternativer Titel",
-      "hiddenTitles": "verwandter Titel"
+      "hiddenTitles": "verwandter Titel",
+      "synonym": "Synonym"
     },
     "labels": {
       "iscoGroup": "ISCO-Gruppe",
@@ -406,12 +464,33 @@
     },
     "actions": {
       "backToSearch": "Zurück zur Rollensuche",
+      "backToExplore": "Zurück zur Suche",
       "clearSearch": "Suche löschen"
     },
     "errors": {
       "searchFailed": "Rollensuche fehlgeschlagen. Bitte versuche es erneut.",
+      "exploreFailed": "Suche fehlgeschlagen. Bitte versuche es erneut.",
       "roleNotFound": "Rolle nicht gefunden.",
-      "loadFailed": "Rollendetails konnten nicht geladen werden. Bitte versuche es erneut."
+      "loadFailed": "Rollendetails konnten nicht geladen werden. Bitte versuche es erneut.",
+      "itemNotFound": "Dieser Eintrag wurde nicht gefunden.",
+      "itemLoadFailed": "Dieser Eintrag konnte nicht geladen werden. Bitte versuche es erneut."
+    },
+    "missingRole": {
+      "reportAction": "Fehlende Rolle melden",
+      "cantFind": "Du findest die Rolle nicht, die du meintest?",
+      "formTitle": "Fehlende Rolle melden",
+      "roleNameLabel": "Rollenname",
+      "domainLabel": "Branche, optional",
+      "noteLabel": "Was sollten wir wissen?",
+      "notePlaceholder": "Zum Beispiel ein deutscher Ausbildungsberuf oder ein anderer Name für eine Rolle, die du erwartet hast.",
+      "send": "Senden",
+      "cancel": "Abbrechen",
+      "sentTitle": "Gesendet.",
+      "errors": {
+        "sendFailed": "Die E-Mail konnte nicht gesendet werden. Bitte versuche es erneut.",
+        "tooMany": "Du hast gerade schon eine Meldung gesendet. Bitte warte einen Moment und versuche es dann erneut.",
+        "dailyLimit": "Du hast heute schon mehrere fehlende Rollen gemeldet. Bitte versuche es morgen erneut."
+      }
     }
   },
   "careerPathPlanning": {
@@ -601,6 +680,46 @@
     "dropToRemove": "Hier ablegen zum Entfernen",
     "dropToRemoveHint": "Loslassen, um das letzte Teil von deinem Pfad zu entfernen.",
     "chooseNext": "Dein nächster Schritt",
+    "findStep": "Schritt suchen",
+    "findStepPlaceholder": "Ausbildung, Studium oder Beruf",
+    "searchMinLength": "Mindestens 2 Zeichen eingeben.",
+    "searchEmpty": "Keine passenden Schritte in dieser Kategorie.",
+    "searchFailed": "Die Suche ist fehlgeschlagen. Bitte versuche es noch einmal.",
+    "searchReasons": {
+      "already_on_path": "Ist schon auf diesem Pfad",
+      "step_limit": "Dieser Pfad hat schon drei geplante Schritte",
+      "needs_room": "Nur noch ein geplanter Schritt ist frei, und dazwischen fehlt etwas",
+      "no_route": "Von hier aus ist dieser Schritt mit den verbleibenden Schritten nicht erreichbar",
+      "closed": "Dieser Schritt ist nicht mehr im Katalog",
+      "qualification": "Für diesen Schritt fehlt ein Abschluss, den der Pfad von hier aus nicht erreichen kann"
+    },
+    "missingLink": {
+      "prompt": "Kennst du einen Schritt, der auf {{from}} folgen sollte?",
+      "reportAction": "Fehlenden Link melden",
+      "reportThis": "Diese Verbindung melden",
+      "formTitle": "Fehlende Verbindung melden",
+      "formHint": "Das schickt uns einen Hinweis. Dein Pfad bleibt, wie er ist.",
+      "fromLabel": "Von",
+      "toLabel": "Nach",
+      "toPlaceholder": "Der Schritt, der folgen sollte",
+      "noteLabel": "Warum sollten diese verbunden sein?",
+      "notePlaceholder": "Zum Beispiel: Mit diesem Abschluss kann man diese Rolle ausüben.",
+      "send": "Senden",
+      "cancel": "Abbrechen",
+      "sentTitle": "Gesendet.",
+      "errors": {
+        "sendFailed": "Die E-Mail konnte nicht gesendet werden. Bitte versuche es erneut.",
+        "tooMany": "Du hast gerade schon eine Meldung gesendet. Bitte warte einen Moment und versuche es dann erneut.",
+        "dailyLimit": "Du hast heute schon mehrere fehlende Verbindungen gemeldet. Bitte versuche es morgen erneut."
+      }
+    },
+    "coolSaveTooltip": "Auf PuzzleJOB speichern",
+    "coolSavedTooltip": "Auf PuzzleJOB gespeichert. Nochmal wählen, um es zu entfernen.",
+    "coolSaveFailed": "Cool konnte nicht gespeichert werden. Bitte versuche es erneut.",
+    "gapTitle": "Verbinde {{from}} mit {{to}}",
+    "gapHint": "Wähle einen Schritt, der von {{from}} zu {{to}} führt.",
+    "gapEmpty": "Kein Schritt von hier erreicht {{to}}. Entferne {{to}}, um von {{from}} aus weiterzuplanen.",
+    "gapPlaceholder": "Die Auswahl steht neben dem Pfad.",
     "selectCategoryHint": "Wähle eine Kategorie, um passende nächste Schritte zu sehen.",
     "noNextSteps": "Von hier aus gibt es noch keine weiteren Teile — mache einen Schritt rückgängig.",
     "pathCompleteTitle": "Pfad vollständig",
@@ -610,6 +729,26 @@
     "undo": "Rückgängig",
     "favorite": "Speichern",
     "unfavorite": "Gespeichert",
+    "saveChanges": "Änderungen speichern",
+    "saveAsCopy": "Als Kopie speichern",
+    "unsavedEditsHint": "Diese Änderungen sind noch nicht im gespeicherten Pfad. Speichere sie, speichere eine Kopie, oder verlasse die Seite und behalte das Original.",
+    "savedEditsHint": "In den gespeicherten Pfad wird nichts geschrieben, bis du auf Änderungen speichern tippst.",
+    "saveCopyDialog": {
+      "title": "Kopie speichern",
+      "nameLabel": "Name der Kopie",
+      "defaultName": "{{title}} (Kopie)",
+      "hint": "Der ursprüngliche Pfad bleibt unverändert. Dieser Name gilt nur für die Kopie.",
+      "pageHint": "Die Kopie behält deine Änderungen. Der Karriereweg, den du geöffnet hast, bleibt wie er war.",
+      "nameRequired": "Gib einen Namen für die Kopie ein"
+    },
+    "leaveDialog": {
+      "title": "Änderungen speichern?",
+      "message": "Du hast diesen Karriereweg geändert. Wähle, was mit den Änderungen passieren soll, bevor du die Seite verlässt.",
+      "keepEditing": "Weiter bearbeiten",
+      "keepOriginal": "Original behalten",
+      "saveChanges": "Änderungen speichern",
+      "saveAsCopy": "Als Kopie speichern"
+    },
     "saveDialog": {
       "title": "Karriereweg speichern",
       "nameLabel": "Name des Pfads",
@@ -617,6 +756,10 @@
     },
     "messages": {
       "savedSuccessfully": "Karriereweg gespeichert — du kannst jetzt einen neuen Pfad starten",
+      "changesSaved": "Änderungen in diesem Karriereweg gespeichert",
+      "copySaved": "Eine Kopie dieses Karrierewegs wurde gespeichert",
+      "openCopy": "Kopie öffnen",
+      "editSessionFailed": "Dieser Karriereweg konnte nicht zum Bearbeiten geöffnet werden",
       "saveFailed": "Dieser Karriereweg konnte nicht gespeichert werden",
       "unsavedSuccessfully": "Karriereweg aus den Gespeicherten entfernt",
       "openSavedPaths": "Gespeicherte Karrierewege öffnen",
@@ -624,6 +767,7 @@
       "pieceUpdateFailed": "Dieses Puzzleteil konnte nicht aktualisiert werden",
       "pieceCreated": "Profilschritt hinzugefügt",
       "pieceCreateFailed": "Dieser Profilschritt konnte nicht hinzugefügt werden",
+      "pieceAlreadyOnPath": "Dieser Eintrag ist bereits auf deinem Pfad.",
       "pieceDeleted": "Profilschritt entfernt",
       "pieceDeleteFailed": "Dieser Profilschritt konnte nicht entfernt werden",
       "stepRemoved": "Schritt vom Pfad entfernt",
@@ -638,25 +782,43 @@
       "delete": "Löschen",
       "deleteDialog": {
         "title": "Profilschritt löschen?",
-        "message": "Diesen Profilschritt von deinem Pfad entfernen? Mindestens zwei Profilschritte müssen bleiben.",
+        "message": "Diesen Profilschritt von deinem Pfad entfernen?",
         "confirm": "Löschen"
       },
       "categoryLabel": "Kategorie",
-      "titleLabel": "Titel",
+      "catalogKinds": {
+        "schoolform": "Schule",
+        "apprenticeship": "Ausbildung",
+        "studyProgram": "Studiengang",
+        "role": "Beruf"
+      },
+      "degreeLevels": {
+        "bachelor": "Bachelor",
+        "master": "Master",
+        "staatsexamen": "Staatsexamen",
+        "staatsexamen-2": "Zweites Staatsexamen",
+        "staatsexamen-3": "Drittes Staatsexamen",
+        "diplom": "Diplom"
+      },
+      "catalogSearchLabel": "Dein nächster Schritt",
+      "catalogSearchPlaceholder": "Name eingeben und dann einen Treffer wählen…",
+      "catalogSearchMinLength": "Gib mindestens 2 Zeichen ein, um zu suchen.",
+      "catalogSearchEmpty": "Keine passenden Einträge gefunden",
       "descriptionLabel": "Beschreibung",
-      "roleSearchLabel": "Beruf suchen",
-      "roleSearchPlaceholder": "Berufe nach Titel oder Synonym suchen…",
-      "roleSearchHint": "Die Auswahl eines Berufs füllt Titel und Beschreibung aus.",
+      "previousTitleHint": "Dieser Schritt hieß „{{title}}“. Wähle den passenden Eintrag.",
+      "qualificationLabel": "Abschluss",
+      "orientationLabel": "Fachrichtung",
+      "credentialDisplay": "{{qualification}} · {{orientation}}",
       "endDateLabel": "Enddatum",
       "endDateHint": "Optional",
       "endDateDisplay": "Bis {{date}}",
-      "monthPlaceholder": "Monat",
-      "yearPlaceholder": "Jahr",
       "errors": {
-        "categoryRequired": "Bitte wähle eine Kategorie",
-        "titleRequired": "Bitte gib einen Titel ein",
+        "categoryRequired": "Bitte wähle eine Art von Eintrag",
+        "catalogRequired": "Bitte wähle einen passenden Eintrag aus der Liste",
+        "qualificationRequired": "Bitte wähle den Abschluss, mit dem dieser Schritt endet",
+        "orientationRequired": "Bitte wähle die Fachrichtung dieses Abschlusses",
         "endDateIncomplete": "Bitte wähle Monat und Jahr, oder lasse beide leer",
-        "roleLookupFailed": "Dieser Beruf konnte nicht geladen werden. Bitte versuche einen anderen."
+        "catalogLookupFailed": "Dieser Eintrag konnte nicht geladen werden. Bitte versuche einen anderen."
       },
       "months": {
         "1": "Januar",
@@ -673,13 +835,65 @@
         "12": "Dezember"
       }
     },
+    "credentialDialog": {
+      "qualificationLabel": "Angestrebter Abschluss",
+      "fachabiturAddon": "Dieser Bildungsgang schließt das Fachabitur ein",
+      "fachabiturShort": "mit Fachabitur",
+      "fosDirect": "Die Ausbildung liegt in dieser Fachrichtung. Der Einstieg ist direkt in die höhere Jahrgangsstufe, ohne Praktikum.",
+      "fosDirectShort": "Direkteinstieg",
+      "fosInternship": "Die Fachrichtung weicht von der Ausbildung ab. Der Bildungsgang umfasst das fachbezogene Praktikum.",
+      "followingWarning_one": "Der Schritt nach dieser Schule wurde für den bisherigen Abschluss geplant. Beim Speichern wird er entfernt.",
+      "followingWarning_other": "Die {{count}} Schritte nach dieser Schule wurden für den bisherigen Abschluss geplant. Beim Speichern werden sie entfernt."
+    },
     "loadError": "Dein Karriere-Puzzle konnte nicht geladen werden.",
     "more": "Mehr",
+    "moreOptions": "Weiter",
+    "firstOptions": "Zurück",
+    "edit": "Bearbeiten",
     "addToPath": "Zum Pfad hinzufügen",
     "removeFromPath": "Vom Pfad entfernen",
     "pieceDetail": "Puzzleteil-Details",
     "closeDetail": "Details schließen",
     "pieceNotFound": "Dieses Puzzleteil wurde nicht gefunden.",
+    "catalogDetail": {
+      "notFound": "Zu diesem Eintrag liegen keine Details vor.",
+      "highlights": "Worum es geht",
+      "duration": "Dauer",
+      "years_one": "{{count}} Jahr",
+      "years_other": "{{count}} Jahre",
+      "months_one": "{{count}} Monat",
+      "months_other": "{{count}} Monate",
+      "semesters_one": "{{count}} Semester",
+      "semesters_other": "{{count}} Semester",
+      "durationWithOriginal": "{{duration}} ({{original}})",
+      "usualCourse": "Übliche Dauer",
+      "specialities": "Besonderheiten",
+      "entry": "Zugang mit",
+      "entryRequirement": "Weitere Voraussetzung",
+      "qualifications": "Abschlüsse",
+      "routes": "Zugangswege",
+      "checks": "Häufig zusätzlich",
+      "field": "Branche",
+      "schoolCategories": {
+        "allgemeinbildend": "Allgemeinbildend",
+        "beruflich": "Beruflich",
+        "zweiter_bildungsweg": "Zweiter Bildungsweg"
+      },
+      "entryLevels": {
+        "none": "Kein Schulabschluss",
+        "hauptschule": "Hauptschulabschluss",
+        "realschule": "Realschulabschluss",
+        "fachabitur": "Fachabitur",
+        "abitur": "Abitur"
+      },
+      "checksList": {
+        "university_specifics": "Hochschulspezifische Voraussetzungen",
+        "numerus_clausus": "Numerus clausus",
+        "aptitude": "Eignungsprüfung",
+        "internship": "Praktikum",
+        "central_allocation": "Zentrales Vergabeverfahren"
+      }
+    },
     "estimatedDuration": "Etwa {{months}} Monate",
     "escoLinked": "Verknüpfter Beruf",
     "coreSkills": "Kernskills: {{skills}}",

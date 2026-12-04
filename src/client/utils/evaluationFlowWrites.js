@@ -14,6 +14,8 @@ import {
   applyAutoRankingRevealWhenBothComplete,
   applyCombinedRankedReorder,
   resumeSimulationWizard,
+  getFlowRoles,
+  withFlowRoles,
 } from './simulationRoleRanking';
 
 /**
@@ -97,6 +99,59 @@ export function reorderEvaluationFlowCombined(flow, reorderedRows) {
  * @param {object[]} reorderedRows
  * @returns {object | null | undefined}
  */
+function roleMatchesOverviewTarget(role, { id, esco }) {
+  const roleId = String(role?.id || '');
+  const stepId = String(role?.stepId || '');
+  const roleEsco = String(role?.escoId || '').trim().toLowerCase();
+  if (id && (roleId === id || stepId === id)) return true;
+  return Boolean(esco) && roleEsco === esco;
+}
+
+/**
+ * Take one ranked occupation off the open overview.
+ * The rating stays on the role so this run's ranking stays complete.
+ * @param {object | null | undefined} flow
+ * @param {object | null | undefined} row
+ * @returns {object | null | undefined}
+ */
+export function hideRankedRoleOnOverview(flow, row) {
+  if (!flow || !row) return flow;
+  const id = String(row.id || row.step?.id || row.stepId || '').trim();
+  const esco = String(row.step?.escoId || row.escoId || '').trim().toLowerCase();
+  if (!id && !esco) return flow;
+  const normalized = normalizeEvaluationFlow(flow);
+  let changed = false;
+  const roles = getFlowRoles(normalized).map((role) => {
+    if (!roleMatchesOverviewTarget(role, { id, esco })) return role;
+    if (role.removedFromOverview === true) return role;
+    changed = true;
+    return { ...role, removedFromOverview: true };
+  });
+  if (!changed) return flow;
+  return withFlowRoles(normalized, roles);
+}
+
+/**
+ * Put a hidden occupation back on the overview after the person adds it again.
+ * @param {object | null | undefined} flow
+ * @param {string} escoId
+ * @returns {object | null | undefined}
+ */
+export function restoreRankedRoleOnOverview(flow, escoId) {
+  const esco = String(escoId || '').trim().toLowerCase();
+  if (!flow || !esco) return flow;
+  const normalized = normalizeEvaluationFlow(flow);
+  let changed = false;
+  const roles = getFlowRoles(normalized).map((role) => {
+    if (!roleMatchesOverviewTarget(role, { id: '', esco })) return role;
+    if (role.removedFromOverview !== true) return role;
+    changed = true;
+    return { ...role, removedFromOverview: false };
+  });
+  if (!changed) return flow;
+  return withFlowRoles(normalized, roles);
+}
+
 export function reorderEvaluationFlowRanked(flow, categoryKey, reorderedRows) {
   if (!flow || !Array.isArray(reorderedRows) || !reorderedRows.length) return flow;
   const orderedIds = reorderedRows.map((row) => String(row.id));

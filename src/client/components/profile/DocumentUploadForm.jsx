@@ -68,7 +68,7 @@ import {
   sanitizeCurrentEmploymentStatus,
   inferCurrentEmploymentStatusFromText,
 } from '../../../constants/currentEmploymentStatus';
-import { HIGHEST_DEGREE_OPTIONS, HIGHEST_DEGREE_ALLOWED, highestDegreeLabel, inferHighestDegreeFromText } from '../../../constants/highestDegree';
+import { HIGHEST_DEGREE_ALLOWED, highestDegreeLabel, highestDegreeOptionsForValue, inferHighestDegreeFromText } from '../../../constants/highestDegree';
 import {
   MOST_SENIOR_OPTIONS,
   MOST_SENIOR_ALLOWED,
@@ -5197,20 +5197,9 @@ const DocumentUploadForm = ({
                         SelectProps={{ native: true }}
                       >
                         <option value="">{t('documentUpload.review.selectPlaceholder')}</option>
-                        {(() => {
-                          const v = reviewProfile.seniority?.highestDegree || '';
-                          const inList = HIGHEST_DEGREE_OPTIONS.some((o) => o.value === v);
-                          return (
-                            <>
-                              {v && !inList && (
-                                <option value={v}>{highestDegreeLabelLocalized(v)}</option>
-                              )}
-                              {HIGHEST_DEGREE_OPTIONS.map((opt) => (
-                                <option key={opt.value} value={opt.value}>{highestDegreeLabelLocalized(opt.value)}</option>
-                              ))}
-                            </>
-                          );
-                        })()}
+                        {highestDegreeOptionsForValue(reviewProfile.seniority?.highestDegree).map((opt) => (
+                          <option key={opt.value} value={opt.value}>{highestDegreeLabelLocalized(opt.value)}</option>
+                        ))}
                       </TextField>
                     </Box>
                     <Box sx={REVIEW.rowLabeledField} {...reviewFieldAnchorProps('seniority.mostSeniorWorkExperience')}>

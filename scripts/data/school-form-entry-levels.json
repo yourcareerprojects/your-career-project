@@ -1,0 +1,122 @@
+[
+  {
+    "name": "Hauptschule",
+    "entryLevel": ["none"],
+    "entryRequirement": {
+      "de": "Übergang nach der Grundschule, in der Regel nach Klasse 4, oder nach Klasse 6, wo die Grundschule sechs Jahre dauert.",
+      "en": "Transfer after primary school, usually after grade 4, or after grade 6 where primary school lasts six years."
+    }
+  },
+  {
+    "name": "Realschule",
+    "entryLevel": ["none"],
+    "entryRequirement": {
+      "de": "Übergang nach der Grundschule. Mehrere Länder erwarten zusätzlich eine Grundschulempfehlung oder eine Notengrenze.",
+      "en": "Transfer after primary school. Several states also expect a primary-school recommendation or a grade threshold."
+    }
+  },
+  {
+    "name": "Gymnasium",
+    "entryLevel": ["none"],
+    "entryRequirement": {
+      "de": "Übergang nach der Grundschule, in der Regel mit einer Empfehlung oder einem bestimmten Notendurchschnitt.",
+      "en": "Transfer after primary school, usually with a recommendation or a qualifying grade average."
+    }
+  },
+  {
+    "name": "Gesamtschule",
+    "entryLevel": ["none"],
+    "entryRequirement": {
+      "de": "Übergang nach der Grundschule. Die Aufnahme steht in der Regel allen Kindern aus der Grundschule offen.",
+      "en": "Transfer after primary school. Admission is generally open to all pupils from primary school."
+    }
+  },
+  {
+    "name": "Förderschule",
+    "entryLevel": ["none"],
+    "entryRequirement": {
+      "de": "Ein förmlicher Bescheid, dass sonderpädagogische Förderung nötig ist. Der Besuch kann schon in der Grundschulzeit beginnen.",
+      "en": "A formal decision that special educational support is needed. Pupils can start during primary school."
+    }
+  },
+  {
+    "name": "Berufsschule",
+    "entryLevel": [],
+    "entryRequirement": {
+      "de": "Ein Ausbildungsvertrag. Den Schulabschluss legt der Ausbildungsberuf fest, und er ist bereits bei der Ausbildung hinterlegt.",
+      "en": "A training contract. The occupation sets the school certificate, and that is already stored on the apprenticeship."
+    }
+  },
+  {
+    "name": "Berufsfachschule",
+    "entryLevel": ["hauptschule", "realschule"],
+    "entryRequirement": {
+      "de": "Der Bildungsgang entscheidet, welcher Abschluss gilt. Grundbildung und berufliche Bildungsgänge setzen in der Regel einen Hauptschulabschluss voraus. Bildungsgänge zum Fachabitur setzen einen Realschulabschluss voraus. Manche Bildungsgänge der Grundbildung nehmen auch Jugendliche auf, die nur die Vollzeitschulpflicht erfüllt haben.",
+      "en": "The course decides which certificate applies. Basic and vocational courses usually take a Hauptschulabschluss. Courses leading to the Fachabitur take a Realschulabschluss. Some basic courses also admit pupils who only finished compulsory schooling."
+    }
+  },
+  {
+    "name": "Fachoberschule",
+    "entryLevel": ["realschule"],
+    "entryRequirement": {
+      "de": "Eine abgeschlossene Berufsausbildung kann den direkten Einstieg in das zweite Jahr ermöglichen, ohne das Praktikumjahr.",
+      "en": "A completed apprenticeship can allow entry directly into the second year, skipping the internship year."
+    }
+  },
+  {
+    "name": "Berufsoberschule",
+    "entryLevel": ["realschule"],
+    "entryRequirement": {
+      "de": "Zusätzlich eine abgeschlossene Berufsausbildung oder eine gleichwertige Berufstätigkeit im Berufsfeld.",
+      "en": "Also a completed vocational qualification, or equivalent work, in the occupational field."
+    }
+  },
+  {
+    "name": "Berufliches Gymnasium bzw. Fachgymnasium",
+    "entryLevel": ["realschule"],
+    "entryRequirement": {
+      "de": "Der Einstieg erfolgt nach Klasse 10. Häufig wird ein bestimmter Notendurchschnitt vorausgesetzt.",
+      "en": "Entry is after grade 10. A grade average is often required."
+    }
+  },
+  {
+    "name": "Fachschule",
+    "entryLevel": ["hauptschule", "realschule"],
+    "entryRequirement": {
+      "de": "Der Schulabschluss allein reicht nicht. Zusätzlich sind eine abgeschlossene einschlägige Berufsausbildung und in der Regel etwa ein Jahr einschlägige Berufspraxis nötig. Bildungsgänge zum Erzieher setzen meist ausdrücklich den Realschulabschluss voraus.",
+      "en": "The certificate alone is not enough. Entry also requires a completed relevant apprenticeship and, usually, about a year of related work. Educator courses usually ask for the Realschulabschluss specifically."
+    }
+  },
+  {
+    "name": "Berufsvorbereitungsjahr",
+    "entryLevel": ["none"],
+    "entryRequirement": {
+      "de": "Die Vollzeitschulpflicht ist erfüllt, und die Jugendlichen haben keinen Ausbildungsplatz.",
+      "en": "Full-time compulsory schooling is finished and the young person has no apprenticeship place."
+    }
+  },
+  {
+    "name": "Abendrealschule",
+    "entryLevel": ["none", "hauptschule"],
+    "entryRequirement": {
+      "de": "In der Regel mindestens 18 Jahre und eine aktuelle oder kurz zurückliegende Berufstätigkeit. Länder, die die erfüllte Schulpflicht allein nicht gelten lassen, verlangen den Hauptschulabschluss.",
+      "en": "Usually at least 18, and in work now or recently. States that do not accept compulsory schooling alone require the Hauptschulabschluss."
+    }
+  },
+  {
+    "name": "Abendgymnasium",
+    "entryLevel": ["hauptschule", "realschule"],
+    "entryRequirement": {
+      "de": "Der reguläre Bildungsgang setzt den Realschulabschluss voraus. Ein Vorkurs nimmt Personen mit Hauptschulabschluss auf. Hinzu kommen eine abgeschlossene Berufsausbildung oder etwa zwei Jahre Berufstätigkeit, ein Mindestalter von etwa 18 oder 19 Jahren und eine Berufstätigkeit während des größten Teils des Bildungsgangs.",
+      "en": "The standard course requires the Realschulabschluss. A preparatory course admits people who have the Hauptschulabschluss. Also a completed apprenticeship or about two years of work, a minimum age of about 18 or 19, and employment during most of the course."
+    }
+  },
+  {
+    "name": "Kolleg",
+    "entryLevel": ["hauptschule", "realschule"],
+    "entryRequirement": {
+      "de": "Dieselben Abschlüsse und dieselbe Voraussetzung einer Berufsausbildung oder Berufstätigkeit wie am Abendgymnasium. Der Bildungsgang ist in Vollzeit, eine Berufstätigkeit daneben ist nicht erforderlich.",
+      "en": "Same certificates and the same apprenticeship or work requirement as the Abendgymnasium. The course is full time, so employment during it is not required."
+    }
+  }
+]

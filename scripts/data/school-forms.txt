@@ -1,0 +1,15 @@
+Hauptschule
+Realschule
+Gymnasium
+Gesamtschule
+Förderschule
+Berufsschule
+Berufsfachschule
+Fachoberschule
+Berufsoberschule
+Berufliches Gymnasium bzw. Fachgymnasium
+Fachschule
+Berufsvorbereitungsjahr
+Abendrealschule
+Abendgymnasium
+Kolleg

@@ -106,6 +106,15 @@ const Layout = ({ children }) => {
     if (location.pathname === '/explore-roles') {
       return t('roleSearch.pageTitle', { ns: 'dashboard' });
     }
+    if (location.pathname.startsWith('/explore/schoolform/')) {
+      return t('roleSearch.typeSingular.schoolform', { ns: 'dashboard' });
+    }
+    if (location.pathname.startsWith('/explore/apprenticeship/')) {
+      return t('roleSearch.typeSingular.apprenticeship', { ns: 'dashboard' });
+    }
+    if (location.pathname.startsWith('/explore/study-program/')) {
+      return t('roleSearch.typeSingular.studyProgram', { ns: 'dashboard' });
+    }
     if (location.pathname.startsWith('/role/')) {
       return t('roleSearch.detailPageTitle', { ns: 'dashboard' });
     }

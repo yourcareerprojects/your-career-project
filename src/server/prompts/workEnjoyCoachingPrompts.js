@@ -22,16 +22,24 @@ const GERMAN_STATUS_LABELS = {
 
 const GERMAN_DEGREE_LABELS = {
   none: 'Kein Abschluss',
-  high_school: 'Abitur',
   hauptschulabschluss: 'Hauptschulabschluss',
   realschulabschluss: 'Realschulabschluss',
-  ausbildung: 'Ausbildung',
+  schulischer_berufsabschluss: 'Schulischer Berufsabschluss',
+  anerkannter_ausbildungsberuf: 'Anerkannter Ausbildungsberuf',
   fachabitur: 'Fachabitur',
-  associate: 'Associate-Abschluss',
+  fachgebundene_hochschulreife: 'Fachgebundene Hochschulreife',
+  abitur: 'Abitur',
+  techniker: 'Techniker',
+  meister: 'Meister',
+  staatlich_gepruefter_betriebswirt: 'Staatlich geprüfte*r Betriebswirt*in',
+  staatlich_anerkannter_erzieher: 'Staatlich anerkannte*r Erzieher*in',
   bachelors: 'Bachelor',
   masters: 'Master',
   phd: 'Promotion / Doktor',
   staatsexamen: 'Staatsexamen',
+  high_school: 'Abitur',
+  ausbildung: 'Ausbildung',
+  associate: 'Associate-Abschluss',
   professional: 'Berufsabschluss',
 };
 

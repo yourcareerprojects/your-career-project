@@ -1,0 +1,154 @@
+[
+  {
+    "escoId": "de-cleanup2026-grosshaendler",
+    "code": null,
+    "iscoGroup": "3324",
+    "domain": "Sales and Customer Service",
+    "title": { "en": "Wholesale Merchant", "de": "Großhändler*in" },
+    "description": {
+      "en": "Wholesale merchants buy goods in quantity and sell them on to shops, trades, and other businesses. They are responsible for analysing supply and demand, evaluating suppliers and prices, and developing the assortment they carry. They apply specialist knowledge of wholesale trade. Their expertise is this bulk trade.",
+      "de": "Großhändler*innen kaufen Waren in Menge und verkaufen sie an Läden, Gewerbe und andere Unternehmen. Sie beurteilen Angebot und Nachfrage, Lieferanten und Preise und stellen das Sortiment zusammen. Ihr Fachgebiet ist dieser Großhandel."
+    },
+    "altTitles": ["Wholesaler"],
+    "altTitlesDe": ["Großhändler", "Großhändlerin"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Wholesale Buying", "Assortment Planning", "Pricing", "Stock Planning", "Trade Customers", "Delivery Terms", "Account Management", "Budget Control"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-baustoffhaendler",
+    "code": null,
+    "iscoGroup": "3323",
+    "domain": "Sales and Customer Service",
+    "title": { "en": "Building Materials Merchant", "de": "Baustoffhändler*in" },
+    "description": {
+      "en": "Building-materials merchants buy and sell materials for construction. They are responsible for analysing what a site or trade needs, evaluating products and prices, and developing the stock they hold. They apply specialist knowledge of building materials. Their expertise is this materials trade.",
+      "de": "Baustoffhändler*innen kaufen und verkaufen Materialien für den Bau. Sie beurteilen, was eine Baustelle oder ein Gewerk braucht, vergleichen Produkte und Preise und halten den Bestand vor. Ihr Fachgebiet ist dieser Baustoffhandel."
+    },
+    "altTitles": ["Construction Materials Merchant"],
+    "altTitlesDe": ["Baustoffhändler", "Baustoffhändlerin"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Building Materials", "Site Supply", "Product Range", "Pricing", "Stock Planning", "Trade Customers", "Account Management", "Budget Control"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-franchisenehmer",
+    "code": null,
+    "iscoGroup": "5221",
+    "domain": "Retail",
+    "title": { "en": "Franchisee", "de": "Franchisenehmer*in" },
+    "description": {
+      "en": "Franchisees run a branded outlet under a franchise contract. They are responsible for analysing local demand, evaluating how the brand's concept fits that place, and developing the outlet's sales. They apply specialist knowledge of the franchise system. Their expertise is this franchised business.",
+      "de": "Franchisenehmer*innen führen einen markengebundenen Betrieb auf Grundlage eines Franchisevertrags. Sie beurteilen die lokale Nachfrage und den Umsatz des Betriebs und setzen das Konzept der Marke um. Ihr Fachgebiet ist dieser Franchisebetrieb."
+    },
+    "altTitles": ["Franchise Operator"],
+    "altTitlesDe": ["Franchisenehmer", "Franchisenehmerin"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Franchise Contract", "Brand Standards", "Local Sales", "Staff Rostering", "Outlet Operations", "Customer Service", "Account Management", "Budget Control"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-gastronom",
+    "code": null,
+    "iscoGroup": "1412",
+    "domain": "Hospitality",
+    "title": { "en": "Restaurateur", "de": "Gastronom*in" },
+    "description": {
+      "en": "Restaurateurs run their own food business, such as a restaurant, café, or catering service. They are responsible for analysing the offer, evaluating food, service, and cost, and developing the concept guests meet. They apply specialist knowledge of hospitality. Their expertise is this food business.",
+      "de": "Gastronom*innen führen ihren eigenen gastronomischen Betrieb, etwa ein Restaurant, ein Café oder einen Cateringservice. Sie gestalten Angebot, Speisen, Service und Kosten und entwickeln das Konzept, dem die Gäste begegnen. Ihr Fachgebiet ist dieser gastronomische Betrieb."
+    },
+    "altTitles": ["Food Business Proprietor"],
+    "altTitlesDe": ["Gastronom", "Gastronomin"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Menu Development", "Food Offer", "Guest Service", "Costing", "Purchasing", "Hospitality Concept", "Service Standards", "Outlet Operations"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-verlagsleiter",
+    "code": null,
+    "iscoGroup": "1349",
+    "domain": "Media & Entertainment",
+    "title": { "en": "Publishing Lead", "de": "Verlagsleiter*in" },
+    "description": {
+      "en": "Publishing leads lead a publishing house. They supervise the publishing programme, coordinate editorial, production, and sales, and manage the teams that bring titles to market. They plan and organise the list. The post is this lead of a publishing house.",
+      "de": "Verlagsleiter*innen führen einen Verlag. Sie verantworten das Programm, stimmen Lektorat, Herstellung und Vertrieb ab und führen die Teams, die Titel auf den Markt bringen. Das Amt ist diese Verlagsleitung."
+    },
+    "altTitles": ["Head of Publishing"],
+    "altTitlesDe": ["Verlagsleiter", "Verlagsleiterin", "Leiter*in Verlag"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Publishing Programme", "List Planning", "Rights and Contracts", "Title Portfolio", "Production Planning", "Sales Coordination", "Team Supervision", "Editorial Planning"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-kundenbetreuungsleitung",
+    "code": null,
+    "iscoGroup": "3341",
+    "domain": "Sales and Customer Service",
+    "title": { "en": "Customer Care Supervisor", "de": "Leiter*in Kundenbetreuung" },
+    "description": {
+      "en": "Customer care supervisors supervise a customer-care team. They coordinate enquiries and complaints, lead the daily service work, and manage the team's workload. They plan and organise how customers are looked after. The post is this lead of customer care.",
+      "de": "Leiter*innen der Kundenbetreuung führen ein Team der Kundenbetreuung. Sie stimmen Anfragen und Beschwerden ab und verantworten die tägliche Betreuung. Das Amt ist diese Leitung der Kundenbetreuung."
+    },
+    "altTitles": ["Customer Care Team Lead"],
+    "altTitlesDe": ["Kundenbetreuungsleitung", "Leiter Kundenbetreuung", "Leiterin Kundenbetreuung"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Customer Enquiries", "Complaint Handling", "Team Supervision", "Service Standards", "Workload Planning", "Case Handover", "Service Coordination", "Quality Checks"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-webanalyst",
+    "code": null,
+    "iscoGroup": "2511",
+    "domain": "Marketing",
+    "title": { "en": "Web Analytics Specialist", "de": "Webanalyst*in" },
+    "description": {
+      "en": "Web analytics specialists oversee how a website and its campaigns perform. They set the measurement strategy and work with stakeholders on high-level choices about traffic, conversion, and content. The work is this reading of web performance.",
+      "de": "Webanalyst*innen beobachten, wie eine Website und ihre Kampagnen wirken. Sie legen die Messung fest und bewerten Verkehr, Conversion und Inhalte. Ihr Fachgebiet ist diese Webanalyse."
+    },
+    "altTitles": ["Web Analyst"],
+    "altTitlesDe": ["Webanalyst", "Webanalystin", "Web-Analyst*in"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Web Measurement", "Traffic Reporting", "Conversion Tracking", "Campaign Measurement", "Tag Implementation", "Audience Segments", "Content Performance", "Dashboard Reporting"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-kuenstleragent",
+    "code": null,
+    "iscoGroup": "3339",
+    "domain": "Culture",
+    "title": { "en": "Artist Representation Specialist", "de": "Künstleragent*in" },
+    "description": {
+      "en": "Artist representation specialists oversee engagements and contracts for artists. They set the representation strategy and work with stakeholders on high-level choices about bookings and fees. The work is this representation of artists.",
+      "de": "Künstleragent*innen vertreten Künstler*innen bei Engagements und Verträgen. Sie verhandeln Auftritte, Buchungen und Honorare. Ihr Fachgebiet ist diese Künstlervermittlung."
+    },
+    "altTitles": ["Artist Agent"],
+    "altTitlesDe": ["Künstleragent", "Künstleragentin"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Artist Representation", "Engagement Planning", "Contract Review", "Fee Negotiation", "Booking Contacts", "Career Advice", "Venue Contacts", "Tour Planning"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  }
+]

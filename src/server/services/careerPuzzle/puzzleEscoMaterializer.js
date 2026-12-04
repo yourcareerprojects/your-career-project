@@ -56,6 +56,8 @@ async function ensurePieceFromCareerPath(careerPath) {
         localeScope: ['de', 'en'],
         careerPathId: careerPath._id,
         escoId: careerPath.escoId,
+        entityType: 'role',
+        entityId: careerPath.escoId,
         tags: ['esco', 'rule'],
         visual: {
           icon: isSenior ? 'groups' : 'work',

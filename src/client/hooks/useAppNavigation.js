@@ -69,6 +69,7 @@ export const SAVED_SEARCH_PATHS = [
 export const isSavedSearchPath = (pathname) =>
   SAVED_SEARCH_PATHS.includes(pathname) ||
   pathname.startsWith('/saved-paths/') ||
+  pathname.startsWith('/explore/') ||
   pathname.startsWith('/role/');
 
 export const isSimulationPath = (pathname) =>

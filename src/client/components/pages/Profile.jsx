@@ -28,6 +28,7 @@ import {
   getCompletionChipColor,
 } from '../profile/ProfileCompletion';
 import LoginSecuritySection from '../profile/LoginSecuritySection';
+import ProfileCareerPathSection from '../profile/ProfileCareerPathSection';
 import PersonIcon from '@mui/icons-material/Person';
 import PsychologyIcon from '@mui/icons-material/Psychology';
 import WorkHistoryIcon from '@mui/icons-material/WorkHistory';
@@ -96,7 +97,7 @@ import SkillPicker from '../profile/SkillPicker';
 import IndustrySectorChip from '../profile/IndustrySectorChip';
 import SkillChip from '../profile/SkillChip';
 import SkillDomainChip from '../profile/SkillDomainChip';
-import { HIGHEST_DEGREE_OPTIONS, highestDegreeLabel } from '../../../constants/highestDegree';
+import { highestDegreeLabel, highestDegreeOptionsForValue } from '../../../constants/highestDegree';
 import { fireProfileCreatedConfetti } from '../../utils/profileCreatedConfetti';
 import { shouldCelebrateProfileSave } from '../../utils/profileSaveCelebration';
 import { MOST_SENIOR_OPTIONS } from '../../../constants/senioritySelectOptions';
@@ -2705,6 +2706,8 @@ const Profile = ({
         )}
       </Paper>
 
+      <ProfileCareerPathSection canEdit={canEditProfileFields} />
+
       {/* Career Simulation Inputs */}
       {showCareerSimulationInputs && profile?.profile?.careerSimulationInputs && (
         <Paper ref={careerInputsSectionRef} sx={{ p: { xs: 2, sm: 3 }, mb: 4, ...profileSectionScrollMarginSx }} elevation={1}>
@@ -2806,7 +2809,7 @@ const Profile = ({
                     sx={{ minWidth: 140 }}
                   >
                     <MenuItem value="">—</MenuItem>
-                    {HIGHEST_DEGREE_OPTIONS.map((opt) => (
+                    {highestDegreeOptionsForValue(careerInputsDraft.seniority?.highestDegree).map((opt) => (
                       <MenuItem key={opt.value} value={opt.value}>
                         {formatHighestDegree(opt.value)}
                       </MenuItem>

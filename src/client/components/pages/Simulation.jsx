@@ -41,6 +41,9 @@ import Autocomplete from '@mui/material/Autocomplete';
 import { useNavigate, useLocation, Link as RouterLink } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import SimulationEvaluationFlow from '../common/SimulationEvaluationFlow';
+import SimulationCombinedRanking from '../common/SimulationCombinedRanking';
+import AddToPuzzleJob from '../common/AddToPuzzleJob';
+import { useCoolRankingSaveSync } from '../../hooks/useCoolRankingSaveSync';
 import SimulationStartWizard from '../common/SimulationStartWizard';
 import SimulationWizardPausedPrompt from '../common/SimulationWizardPausedPrompt';
 import {
@@ -238,6 +241,18 @@ const Simulation = () => {
     [persistSimResultsToSession]
   );
 
+  const coolSaveScopeId = selectedSimulation?.id || simResults?.simulationId || 'local';
+  const { noteCommittedFlow } = useCoolRankingSaveSync({
+    flow: simResults?.evaluationFlow,
+    scopeId: coolSaveScopeId,
+    simulationId: selectedSimulation?.id || null,
+  });
+
+  const commitEvaluationAndCoolSave = useCallback((next) => {
+    persistCommittedSimResults(next);
+    noteCommittedFlow(next?.evaluationFlow);
+  }, [noteCommittedFlow, persistCommittedSimResults]);
+
   const {
     handleEvaluationCommit,
     handleSeeRoleRanking,
@@ -247,11 +262,13 @@ const Simulation = () => {
     handleResumeWizard,
     handleReorderCombinedRankedRoles,
     handleReorderRankedRoles,
+    handleHideRankedRole,
+    handleRestoreRankedRole,
   } = useEvaluationFlowWrites({
     setState: setSimResults,
     getFlow: getSimResultsFlow,
     putFlow: putSimResultsFlow,
-    onCommitted: persistCommittedSimResults,
+    onCommitted: commitEvaluationAndCoolSave,
     onWrite: markSavedSimulationDraftDirty,
   });
 
@@ -471,6 +488,7 @@ const Simulation = () => {
       };
       simResultsRef.current = next;
       setSimResults(next);
+      noteCommittedFlow(next?.evaluationFlow);
       setSimulationState('modified');
       markLocalizationSyncedFromResults(next);
       markSavedSimulationDraftDirty();
@@ -493,6 +511,7 @@ const Simulation = () => {
       markSavedSimulationDraftDirty,
       markLocalizationSyncedFromResults,
       selectedSimulation?.id,
+      noteCommittedFlow,
     ]
   );
 
@@ -2024,6 +2043,19 @@ const Simulation = () => {
                 )}
                 </Box>
               )}
+              {location.pathname === '/puzzle-job' && !simResults && !(loadingLast || simLoading) ? (
+                <Box sx={{ order: 4, width: '100%' }}>
+                  <AddToPuzzleJob
+                    overviewVisible
+                    onRestoreRemovedRole={handleRestoreRankedRole}
+                  />
+                  <SimulationCombinedRanking
+                    evaluationFlow={null}
+                    guardedNavigate={guardedNavigate}
+                    onPlanPath={handlePlanPath}
+                  />
+                </Box>
+              ) : null}
               </Box>
 
               {/* Delete Simulation Confirmation Dialog */}
@@ -2111,6 +2143,14 @@ const Simulation = () => {
                 </Box>
               ) : simResults && (
                 <Box sx={{ mt: { xs: 0, sm: 6 } }}>
+                  {location.pathname === '/puzzle-job' ? (
+                    <AddToPuzzleJob
+                      evaluationFlow={safeSimResults.evaluationFlow}
+                      overviewVisible={areBothSimulationRankingsComplete(safeSimResults.evaluationFlow)}
+                      onMoveRankedToCool={handleReorderCombinedRankedRoles}
+                      onRestoreRemovedRole={handleRestoreRankedRole}
+                    />
+                  ) : null}
                   {selectedSimulation && (
                     <Box sx={{ display: 'flex', justifyContent: 'center', mb: 3 }}>
                       <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
@@ -2201,6 +2241,7 @@ const Simulation = () => {
                         onSeeRanking={handleSeeRoleRanking}
                         onReorderRankedRoles={handleReorderRankedRoles}
                         onReorderCombinedRankedRoles={handleReorderCombinedRankedRoles}
+                        onHideRankedRole={handleHideRankedRole}
                         guardedNavigate={guardedNavigate}
                         isViewingSavedSimulation={isViewingSavedSimulation}
                         savedSimulationId={selectedSimulation?.id}

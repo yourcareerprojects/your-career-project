@@ -547,6 +547,10 @@
       "backToManualEdit": "Back to manual edit"
     },
     "notProvided": "Not provided",
+    "careerPath": {
+      "description": "The same steps as on PuzzlePATH. A change in either place updates the other.",
+      "openPuzzle": "Open PuzzlePATH"
+    },
     "errors": {
       "fetchProfileFailed": "Error fetching profile",
       "saveChangesFailed": "Error saving changes",
@@ -629,7 +633,8 @@
     "sections": {
       "identity": "Who are you?",
       "goodAt": "What are you good at?",
-      "experience": "How experienced are you?"
+      "experience": "How experienced are you?",
+      "careerPath": "Your profile path"
     },
       "displayMode": {
       "bullets": "Your answers",
@@ -725,17 +730,26 @@
           "retired": "Retired"
         },
         "highestDegree": {
-          "none": "None",
-          "high_school": "High school",
+          "none": "No qualification",
           "hauptschulabschluss": "Hauptschulabschluss",
           "realschulabschluss": "Realschulabschluss",
-          "ausbildung": "Ausbildung",
+          "schulischer_berufsabschluss": "School-based vocational qualification",
+          "anerkannter_ausbildungsberuf": "Recognized vocational qualification",
           "fachabitur": "Fachabitur",
-          "associate": "Associate",
+          "fachgebundene_hochschulreife": "Subject-restricted university entrance qualification",
+          "abitur": "Abitur",
+          "techniker": "Techniker",
+          "meister": "Meister",
+          "fachwirt": "Fachwirt",
+          "staatlich_gepruefter_betriebswirt": "Staatlich geprüfte*r Betriebswirt*in",
+          "staatlich_anerkannter_erzieher": "Staatlich anerkannte*r Erzieher*in",
           "bachelors": "Bachelor's",
           "masters": "Master's",
           "phd": "PhD",
           "staatsexamen": "Staatsexamen",
+          "high_school": "High school",
+          "ausbildung": "Ausbildung",
+          "associate": "Associate",
           "professional": "Professional degree"
         },
         "mostSenior": {

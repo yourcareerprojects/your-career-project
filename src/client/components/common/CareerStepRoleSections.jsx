@@ -380,7 +380,7 @@ export function CareerStepRoleFitCard({
   );
 }
 
-const NESTED_SECTION_CARD_SX = {
+export const NESTED_SECTION_CARD_SX = {
   mb: 2,
   boxShadow: 'none',
   border: '1px solid',

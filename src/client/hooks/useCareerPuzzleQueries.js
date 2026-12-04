@@ -1,7 +1,8 @@
 import { useMutation, useQuery } from 'react-query';
 import { useMemo } from 'react';
 import { queryClient } from '../queryClient';
-import { baseUILanguage } from './useProfileQueries';
+import { baseUILanguage, patchLastSimulationQueryEvaluationFlow } from './useProfileQueries';
+import { puzzleSaveKey, puzzleWorkspaceWithSaves } from '../utils/puzzleJobSaves';
 
 export const careerPuzzleQueryKey = ['career-puzzle'];
 
@@ -22,7 +23,10 @@ function authHeaders() {
 async function parseJson(response) {
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(data.message || data.error || 'Request failed');
+    const error = new Error(data.message || data.error || 'Request failed');
+    error.status = response.status;
+    if (data.code) error.code = data.code;
+    throw error;
   }
   return data;
 }
@@ -36,9 +40,19 @@ export async function fetchCareerPuzzle() {
   return data.puzzle;
 }
 
-export async function fetchPuzzleNextSteps(pathId) {
+export function nextStepPagesKey(pages = {}) {
+  return Object.entries(pages)
+    .filter(([, offset]) => Number(offset) > 0)
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([category, offset]) => `${category}:${Math.floor(Number(offset))}`)
+    .join(',');
+}
+
+export async function fetchPuzzleNextSteps(pathId, pages = {}) {
   const params = new URLSearchParams();
   if (pathId) params.set('pathId', pathId);
+  const pagesKey = nextStepPagesKey(pages);
+  if (pagesKey) params.set('pages', pagesKey);
   const qs = params.toString();
   const response = await fetch(`/api/career-puzzle/next-steps${qs ? `?${qs}` : ''}`, {
     headers: authHeaders(),
@@ -46,11 +60,16 @@ export async function fetchPuzzleNextSteps(pathId) {
   return parseJson(response);
 }
 
-export async function appendPuzzlePiece({ pieceId, pathId }) {
+export async function appendPuzzlePiece({ pieceId, pathId, credential, placement }) {
   const response = await fetch('/api/career-puzzle/pieces', {
     method: 'POST',
     headers: authHeaders(),
-    body: JSON.stringify({ pieceId, pathId }),
+    body: JSON.stringify({
+      pieceId,
+      pathId,
+      credential,
+      ...(placement === 'gap' ? { placement: 'gap' } : {}),
+    }),
   });
   const data = await parseJson(response);
   return data.puzzle;
@@ -85,13 +104,24 @@ export async function updatePuzzlePathNode({
   title,
   shortDescription,
   endDate,
+  endpoint,
+  credential,
+  removeFollowing,
 }) {
   const response = await fetch(
     `/api/career-puzzle/paths/${encodeURIComponent(pathId)}/nodes/${encodeURIComponent(instanceId)}`,
     {
       method: 'PATCH',
       headers: authHeaders(),
-      body: JSON.stringify({ category, title, shortDescription, endDate }),
+      body: JSON.stringify({
+        category,
+        title,
+        shortDescription,
+        endDate,
+        endpoint,
+        credential,
+        removeFollowing,
+      }),
     }
   );
   const data = await parseJson(response);
@@ -104,13 +134,15 @@ export async function appendLockedPuzzleNode({
   title,
   shortDescription,
   endDate,
+  endpoint,
+  credential,
 }) {
   const response = await fetch(
     `/api/career-puzzle/paths/${encodeURIComponent(pathId)}/nodes/locked`,
     {
       method: 'POST',
       headers: authHeaders(),
-      body: JSON.stringify({ category, title, shortDescription, endDate }),
+      body: JSON.stringify({ category, title, shortDescription, endDate, endpoint, credential }),
     }
   );
   const data = await parseJson(response);
@@ -139,6 +171,42 @@ export async function savePuzzlePathAndReset({ pathId, title }) {
   return data.puzzle;
 }
 
+export async function beginPuzzleEditSession(pathId) {
+  const response = await fetch(
+    `/api/career-puzzle/paths/${encodeURIComponent(pathId)}/edit-session`,
+    {
+      method: 'POST',
+      headers: authHeaders(),
+    }
+  );
+  const data = await parseJson(response);
+  return data.puzzle;
+}
+
+export async function commitPuzzleEditSession({ pathId, mode, title }) {
+  const response = await fetch(
+    `/api/career-puzzle/paths/${encodeURIComponent(pathId)}/edit-session/commit`,
+    {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ mode, title }),
+    }
+  );
+  return parseJson(response);
+}
+
+export async function discardPuzzleEditSession(pathId) {
+  const response = await fetch(
+    `/api/career-puzzle/paths/${encodeURIComponent(pathId)}/edit-session`,
+    {
+      method: 'DELETE',
+      headers: authHeaders(),
+    }
+  );
+  const data = await parseJson(response);
+  return data.puzzle;
+}
+
 export async function ensurePuzzleDraftPath() {
   const response = await fetch('/api/career-puzzle/paths/ensure-draft', {
     method: 'POST',
@@ -146,6 +214,52 @@ export async function ensurePuzzleDraftPath() {
   });
   const data = await parseJson(response);
   return data.puzzle;
+}
+
+export async function fetchPuzzlePieceSearch({ pathId, q, category, domain, offset }) {
+  const params = new URLSearchParams();
+  params.set('q', q || '');
+  params.set('category', category);
+  params.set('lang', baseUILanguage());
+  if (pathId) params.set('pathId', pathId);
+  if (domain) params.set('domain', domain);
+  if (offset) params.set('offset', String(offset));
+  const response = await fetch(`/api/career-puzzle/piece-search?${params.toString()}`, {
+    headers: authHeaders(),
+  });
+  return parseJson(response);
+}
+
+export function usePuzzlePieceSearchQuery(pathId, options = {}) {
+  const {
+    q = '',
+    category = '',
+    domain = '',
+    offset = 0,
+    pathShape = '',
+    enabled = true,
+  } = options;
+  const query = String(q || '').trim();
+  const industry = String(domain || '').trim();
+  const page = Math.max(0, Number(offset) || 0);
+  return useQuery(
+    ['career-puzzle', 'piece-search', pathId || 'active', query, category, industry, page, pathShape],
+    () => fetchPuzzlePieceSearch({
+      pathId,
+      q: query,
+      category,
+      domain: industry,
+      offset: page,
+    }),
+    {
+      enabled: Boolean(
+        enabled && pathId && category && (query.length >= 2 || industry)
+      ),
+      staleTime: 15 * 1000,
+      retry: 1,
+      refetchOnWindowFocus: false,
+    }
+  );
 }
 
 export async function fetchPuzzlePieceDetail(pieceId) {
@@ -167,23 +281,29 @@ export function useCareerPuzzleQuery(options = {}) {
 }
 
 export function usePuzzleNextStepsQuery(pathId, options = {}) {
-  const { enabled = true } = options;
+  const { enabled = true, pages = {}, pathShape = '' } = options;
+  const pagesKey = nextStepPagesKey(pages);
   return useQuery(
-    ['career-puzzle', 'next-steps', pathId || 'active'],
-    () => fetchPuzzleNextSteps(pathId),
+    ['career-puzzle', 'next-steps', pathId || 'active', pagesKey, pathShape],
+    () => fetchPuzzleNextSteps(pathId, pages),
     {
       enabled,
       staleTime: 30 * 1000,
       retry: 1,
       refetchOnWindowFocus: false,
+      keepPreviousData: true,
     }
   );
 }
 
 function setPuzzleCache(puzzle) {
-  queryClient.setQueryData(getCareerPuzzleQueryKeyFull(), puzzle);
+  const storedSaves = queryClient.getQueryData(puzzleJobSavesQueryKey);
+  queryClient.setQueryData(getCareerPuzzleQueryKeyFull(), (current) => (
+    puzzleWorkspaceWithSaves(puzzle, current?.saves, storedSaves)
+  ));
   // Drop stale next-step options so category chips/options refetch against the new path tip.
   queryClient.removeQueries(['career-puzzle', 'next-steps']);
+  queryClient.removeQueries(['career-puzzle', 'piece-search']);
 }
 
 export function useAppendPuzzlePieceMutation() {
@@ -224,6 +344,24 @@ export function useDeleteLockedPuzzleNodeMutation() {
 
 export function useSavePuzzlePathAndResetMutation() {
   return useMutation(savePuzzlePathAndReset, {
+    onSuccess: (puzzle) => setPuzzleCache(puzzle),
+  });
+}
+
+export function useBeginPuzzleEditSessionMutation() {
+  return useMutation(beginPuzzleEditSession, {
+    onSuccess: (puzzle) => setPuzzleCache(puzzle),
+  });
+}
+
+export function useCommitPuzzleEditSessionMutation() {
+  return useMutation(commitPuzzleEditSession, {
+    onSuccess: (result) => setPuzzleCache(result.puzzle),
+  });
+}
+
+export function useDiscardPuzzleEditSessionMutation() {
+  return useMutation(discardPuzzleEditSession, {
     onSuccess: (puzzle) => setPuzzleCache(puzzle),
   });
 }
@@ -282,4 +420,107 @@ export function localizedPuzzleText(localized, lang) {
   if (!localized || typeof localized !== 'object') return '';
   const code = String(lang || 'en').toLowerCase().split('-')[0];
   return localized[code] || localized.en || localized.de || '';
+}
+
+export const puzzleJobSavesQueryKey = ['puzzle-job-saves'];
+
+function titleSnapshot(title) {
+  if (typeof title === 'string') return { en: title, de: null };
+  if (title && typeof title === 'object') {
+    return {
+      en: typeof title.en === 'string' ? title.en : '',
+      de: typeof title.de === 'string' ? title.de : null,
+    };
+  }
+  return { en: '', de: null };
+}
+
+export function writePuzzleJobSaves(saves) {
+  const next = Array.isArray(saves) ? saves : [];
+  queryClient.setQueryData(puzzleJobSavesQueryKey, next);
+  queryClient.setQueryData(getCareerPuzzleQueryKeyFull(), (current) => (
+    current ? { ...current, saves: next } : current
+  ));
+}
+
+function optimisticSaves(current, input) {
+  const list = Array.isArray(current) ? current : [];
+  const key = puzzleSaveKey(input.entityType, input.entityId);
+  const previous = list.find((row) => puzzleSaveKey(row?.entityType, row?.entityId) === key);
+  const without = list.filter((row) => puzzleSaveKey(row?.entityType, row?.entityId) !== key);
+  if (!input.saved) return without;
+  const origin = input.origin === 'manual' || previous?.origin === 'manual' ? 'manual' : undefined;
+  return [
+    ...without,
+    {
+      entityType: input.entityType,
+      entityId: input.entityId,
+      careerPathId: input.careerPathId || previous?.careerPathId || null,
+      title: titleSnapshot(input.title || previous?.title),
+      category: input.category || previous?.category || (input.entityType === 'role' ? 'occupation' : ''),
+      degreeLevel: input.degreeLevel || previous?.degreeLevel || null,
+      userEvaluation: input.userEvaluation || previous?.userEvaluation || 'keep',
+      savedAt: new Date().toISOString(),
+      ...(origin ? { origin } : {}),
+    },
+  ];
+}
+
+export async function fetchPuzzleJobSaves() {
+  const response = await fetch('/api/career-puzzle/saves', {
+    headers: authHeaders(),
+  });
+  const data = await parseJson(response);
+  return data.saves || [];
+}
+
+export async function putPuzzleJobSave(input) {
+  const response = await fetch('/api/career-puzzle/saves', {
+    method: 'PUT',
+    headers: authHeaders(),
+    body: JSON.stringify(input),
+  });
+  return parseJson(response);
+}
+
+export function usePuzzleJobSavesQuery(options = {}) {
+  const { enabled = true } = options;
+  return useQuery(puzzleJobSavesQueryKey, fetchPuzzleJobSaves, {
+    enabled,
+    staleTime: 30 * 1000,
+    retry: 1,
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function useSetPuzzleJobSaveMutation() {
+  return useMutation(putPuzzleJobSave, {
+    onMutate: async (input) => {
+      await queryClient.cancelQueries(puzzleJobSavesQueryKey);
+      const puzzleKey = getCareerPuzzleQueryKeyFull();
+      const previousSaves = queryClient.getQueryData(puzzleJobSavesQueryKey);
+      const previousPuzzle = queryClient.getQueryData(puzzleKey);
+      const base = Array.isArray(previousSaves) ? previousSaves : (previousPuzzle?.saves || []);
+      writePuzzleJobSaves(optimisticSaves(base, input));
+      return { previousSaves, previousPuzzle, puzzleKey };
+    },
+    onError: (_error, _input, context) => {
+      if (!context) return;
+      queryClient.setQueryData(puzzleJobSavesQueryKey, context.previousSaves);
+      if (context.puzzleKey) {
+        queryClient.setQueryData(context.puzzleKey, context.previousPuzzle);
+      }
+    },
+    onSuccess: (result, input) => {
+      let saves = result?.saves || [];
+      if (input?.saved === false) {
+        const key = puzzleSaveKey(input.entityType, input.entityId);
+        saves = saves.filter((row) => puzzleSaveKey(row?.entityType, row?.entityId) !== key);
+      }
+      writePuzzleJobSaves(saves);
+      if (result?.rankingSync?.patchedLast && result.rankingSync.evaluationFlow) {
+        patchLastSimulationQueryEvaluationFlow(result.rankingSync.evaluationFlow);
+      }
+    },
+  });
 }

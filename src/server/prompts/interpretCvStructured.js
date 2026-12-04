@@ -1,4 +1,5 @@
 const { CURRENT_EMPLOYMENT_STATUS_CANONICAL } = require('../../constants/currentEmploymentStatus');
+const { HIGHEST_DEGREE_OPTIONS } = require('../../constants/highestDegree');
 const { formatIndustryTaxonomyForPrompt } = require('../../constants/industries');
 
 function buildMessages(cvText, lang = 'en') {
@@ -86,7 +87,7 @@ SENIORITY INFERENCE AND DISPLAY LANGUAGE (${requested})
 - Write any human-readable seniority evidence in ${outputLangHuman} (same as the rest of the profile).
 - Machine-readable VALUE fields MUST stay parser-safe:
   - seniority.currentStatus.value must be exactly one of these English slugs (never localized tokens): ${CURRENT_EMPLOYMENT_STATUS_CANONICAL.join(', ')}, or "". Examples: Schüler/Schülerin→pupil; Student/Studierende/Werkstudent→student; Praktikum/Praktikant/Auszubildende→intern; Angestellt/Beschäftigt→employed; Teilzeit→part_time; Selbstständig→self-employed; arbeitslos→unemployed. Prefer student/pupil/intern over employed when education or training clearly dominates.
-  - highestDegree.value: prefer canonical slugs (none, high_school, hauptschulabschluss, realschulabschluss, ausbildung, fachabitur, associate, bachelors, masters, phd, staatsexamen, professional). Abitur→high_school; use German school slugs when the CV states them explicitly.
+  - highestDegree.value: prefer canonical slugs (${HIGHEST_DEGREE_OPTIONS.map((option) => option.value).join(', ')}). Abitur→abitur; Fachabitur or Fachhochschulreife→fachabitur; Ausbildung→anerkannter_ausbildungsberuf; use German school slugs when the CV states them explicitly.
   - mostSeniorRole.value: prefer canonical slugs (intern, entry_level, mid_level, senior, lead, manager, director, vp, c_suite) OR a job title string we can normalize. When ambiguous, choose the LOWER level (e.g. Product Manager / Project Manager→mid_level, not manager). Reserve manager/director/vp/c_suite for clear people/org leadership, not IC role names containing "manager".
 - yearsOfExperience: robust estimation from roles (not inflated).
 - highestDegree: highest completed qualification only.

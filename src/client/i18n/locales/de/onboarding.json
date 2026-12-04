@@ -549,6 +549,10 @@
       "backToManualEdit": "Zur manuellen Bearbeitung"
     },
     "notProvided": "Nicht angegeben",
+    "careerPath": {
+      "description": "Dieselben Schritte wie auf PuzzlePATH. Eine Änderung an einem der beiden Orte aktualisiert den anderen.",
+      "openPuzzle": "PuzzlePATH öffnen"
+    },
     "errors": {
       "fetchProfileFailed": "Fehler beim Laden des Profils",
       "saveChangesFailed": "Fehler beim Speichern der Änderungen",
@@ -631,7 +635,8 @@
     "sections": {
       "identity": "Wer bist du?",
       "goodAt": "Was kannst du gut?",
-      "experience": "Wie viel Erfahrung hast du?"
+      "experience": "Wie viel Erfahrung hast du?",
+      "careerPath": "Dein Profilpfad"
     },
       "displayMode": {
       "bullets": "Deine Antworten",
@@ -728,16 +733,25 @@
         },
         "highestDegree": {
           "none": "Kein Abschluss",
-          "high_school": "Abitur",
           "hauptschulabschluss": "Hauptschulabschluss",
           "realschulabschluss": "Realschulabschluss",
-          "ausbildung": "Berufliche Ausbildung",
+          "schulischer_berufsabschluss": "Schulischer Berufsabschluss",
+          "anerkannter_ausbildungsberuf": "Anerkannter Ausbildungsberuf",
           "fachabitur": "Fachabitur",
-          "associate": "Berufsfachschule",
+          "fachgebundene_hochschulreife": "Fachgebundene Hochschulreife",
+          "abitur": "Abitur",
+          "techniker": "Techniker",
+          "meister": "Meister",
+          "fachwirt": "Fachwirt",
+          "staatlich_gepruefter_betriebswirt": "Staatlich geprüfte*r Betriebswirt*in",
+          "staatlich_anerkannter_erzieher": "Staatlich anerkannte*r Erzieher*in",
           "bachelors": "Bachelor",
           "masters": "Master",
           "phd": "Promotion (PhD)",
           "staatsexamen": "Staatsexamen",
+          "high_school": "Abitur",
+          "ausbildung": "Berufliche Ausbildung",
+          "associate": "Berufsfachschule",
           "professional": "Berufliche Weiterbildung (Meister, Techniker, etc.)"
         },
         "mostSenior": {

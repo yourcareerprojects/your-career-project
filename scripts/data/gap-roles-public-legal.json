@@ -1,0 +1,402 @@
+[
+  {
+    "escoId": "de-cleanup2026-rechtspfleger",
+    "code": null,
+    "iscoGroup": "2619",
+    "domain": "Legal Services",
+    "title": {
+      "en": "Judicial Officer",
+      "de": "Rechtspfleger*in"
+    },
+    "description": {
+      "en": "Judicial officers in the Rechtspfleger service decide assigned non-contentious court matters on their own authority. They are responsible for entries in the land register, for guardianship and estate files, and for parts of civil enforcement. They analyse the file, evaluate the legal position, and design the decision that the statute assigns to this office. They work with professional independence inside the court and apply specialist knowledge of those procedures. Their expertise is this judicial function.",
+      "de": "Rechtspfleger*innen entscheiden kraft eigenen Rechts über zugewiesene Verfahren der freiwilligen Gerichtsbarkeit. Sie führen das Grundbuch, bearbeiten Betreuungs- und Nachlasssachen und Teile der Zwangsvollstreckung. Sie werten die Akte aus, beurteilen die Rechtslage und treffen die Entscheidung, die das Gesetz diesem Amt zuweist. Sie arbeiten eigenverantwortlich im Gericht. Ihr Amt ist diese Aufgabe in den zugewiesenen Verfahren."
+    },
+    "altTitles": [
+      "Rechtspfleger",
+      "Diplom-Rechtspfleger"
+    ],
+    "altTitlesDe": [
+      "Rechtspflegerin",
+      "Diplom-Rechtspfleger*in"
+    ],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": [
+      "Land Register Practice",
+      "Guardianship Files",
+      "Estate Files",
+      "Civil Enforcement Files",
+      "Case Analysis",
+      "Judicial Decision Making",
+      "Court Procedure",
+      "Legal File Review"
+    ],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-notarassessor",
+    "code": null,
+    "iscoGroup": "3411",
+    "domain": "Legal Services",
+    "title": {
+      "en": "Notarial Assessor",
+      "de": "Notarassessor*in"
+    },
+    "description": {
+      "en": "Notarial assessors are qualified lawyers in the preparatory notarial service. They analyse draft deeds, examine land-register and corporate files, and carry out the daily legal work of a notary office. They apply knowledge of notarial form, authentication, and the land register. The post is the professional stage before appointment as a notary.",
+      "de": "Notarassessor*innen sind Volljurist*innen im Vorbereitungsdienst des Notariats. Sie entwerfen Urkunden, prüfen Grundbuch- und Registervorgänge und erledigen die laufende juristische Arbeit einer Notarstelle. Sie wenden die Regeln der notariellen Form, der Beurkundung und des Grundbuchs an. Das Amt ist die berufliche Stufe vor der Bestellung zur Notarin oder zum Notar."
+    },
+    "altTitles": [
+      "Candidate Notary"
+    ],
+    "altTitlesDe": [
+      "Notarassessor",
+      "Notarassessorin"
+    ],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": [
+      "Deed Drafting",
+      "Authentication",
+      "Land Register Review",
+      "Corporate Register Practice",
+      "Notarial Form",
+      "Client File Preparation",
+      "Legal Research",
+      "Document Examination"
+    ],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-verfahrensbeistand",
+    "code": null,
+    "iscoGroup": "2619",
+    "domain": "Legal Services",
+    "title": {
+      "en": "Guardian ad Litem",
+      "de": "Verfahrensbeistand*in"
+    },
+    "description": {
+      "en": "Guardians ad litem represent a child in family-court proceedings. They are responsible for meeting the child, analysing the child's interests, and evaluating the options before the court. They design a recommendation from that professional view and state it in the proceeding. They apply specialist knowledge of the child's position in custody, contact, and protection cases. Their expertise is this court appointment for one proceeding.",
+      "de": "Verfahrensbeistände vertreten ein Kind in einem familiengerichtlichen Verfahren. Sie sprechen mit dem Kind, prüfen seine Interessen und bringen eine eigene Einschätzung in das Verfahren ein. Das Amt gilt für dieses eine Verfahren in Sorge-, Umgangs- und Kinderschutzsachen."
+    },
+    "altTitles": [
+      "Child Representative in Family Court"
+    ],
+    "altTitlesDe": [
+      "Verfahrensbeistand",
+      "Verfahrensbeiständin"
+    ],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": [
+      "Child Interviewing",
+      "Interest Assessment",
+      "Court Representation",
+      "Family Court Procedure",
+      "Custody Cases",
+      "Contact Arrangements",
+      "Child Protection Cases",
+      "Written Recommendations"
+    ],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-leiter-betreuungsverein",
+    "code": null,
+    "iscoGroup": "1344",
+    "domain": "Social Work",
+    "title": {
+      "en": "Guardianship Association Manager",
+      "de": "Leiter*in eines Betreuungsvereins"
+    },
+    "description": {
+      "en": "Guardianship association managers lead a nonprofit association that supports legal guardians and can itself be appointed in guardianship matters. They manage staff and volunteers, supervise case work, and coordinate the association's appointments. They mentor guardians, plan and organise training, and allocate resources across the caseload. The post is the leadership of that association.",
+      "de": "Leiter*innen eines Betreuungsvereins führen einen Verein, der rechtliche Betreuer*innen unterstützt und selbst als Betreuer bestellt werden kann. Sie führen Mitarbeitende und Ehrenamtliche, verantworten die Fallarbeit und stimmen die Bestellungen des Vereins ab. Das Amt ist die Leitung dieses Vereins."
+    },
+    "altTitles": [
+      "Head of a Guardianship Association"
+    ],
+    "altTitlesDe": [
+      "Betreuungsvereinsleiter*in",
+      "Leitung eines Betreuungsvereins"
+    ],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": [
+      "Association Management",
+      "Staff Supervision",
+      "Volunteer Coordination",
+      "Case Supervision",
+      "Guardian Mentoring",
+      "Training Planning",
+      "Resource Allocation",
+      "Guardianship Appointments"
+    ],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-justizfachwirt",
+    "code": null,
+    "iscoGroup": "3411",
+    "domain": "Legal Services",
+    "title": {
+      "en": "Court Administration Specialist",
+      "de": "Justizfachwirt*in"
+    },
+    "description": {
+      "en": "Court administration specialists run the higher registry work of a court. They are responsible for case files, cost orders, and the organisation of hearings and deadlines. They analyse incoming matters, evaluate which registry step applies, and design the administrative course of the file. They apply specialist knowledge of court procedure and costs. Their expertise is this qualified court administration.",
+      "de": "Justizfachwirt*innen erledigen die gehobene Servicearbeit eines Gerichts. Sie führen Akten, Kosten und Termine und gestalten den verwaltungsmäßigen Lauf eines Verfahrens. Sie wenden das Verfahrens- und Kostenrecht auf den einzelnen Vorgang an. Ihre Qualifikation ist diese Gerichtsverwaltung."
+    },
+    "altTitles": [
+      "Justice Administration Specialist"
+    ],
+    "altTitlesDe": [
+      "Justizfachwirt",
+      "Justizfachwirtin"
+    ],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": [
+      "Court Registry",
+      "Cost Orders",
+      "Hearing Schedules",
+      "Deadline Control",
+      "Case Filing",
+      "Court Procedure",
+      "File Routing",
+      "Service of Documents"
+    ],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-verwaltungswirt",
+    "code": null,
+    "iscoGroup": "2422",
+    "domain": "Public Sector",
+    "title": {
+      "en": "Public Administration Officer",
+      "de": "Verwaltungswirt*in"
+    },
+    "description": {
+      "en": "Public administration officers carry qualified administrative files in a municipality, a district, or a state authority. They are responsible for applying statutes and internal rules to a case, analysing the facts, and evaluating the decision the file needs. They design the administrative act and explain it to the people concerned. They apply specialist knowledge of public-administration procedure. Their expertise is this qualified casework in general administration.",
+      "de": "Verwaltungswirt*innen bearbeiten qualifizierte Verwaltungsverfahren in einer Kommune, einem Landkreis oder einer Landesbehörde. Sie wenden Gesetze und interne Regeln auf den Einzelfall an, klären den Sachverhalt und entwerfen den Verwaltungsakt. Ihre Qualifikation ist diese gehobene Sachbearbeitung in der allgemeinen Verwaltung."
+    },
+    "altTitles": [
+      "Qualified Public Administrator"
+    ],
+    "altTitlesDe": [
+      "Verwaltungswirt",
+      "Verwaltungswirtin",
+      "Diplom-Verwaltungswirt*in"
+    ],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": [
+      "Administrative Casework",
+      "Statute Application",
+      "Administrative Acts",
+      "File Analysis",
+      "Public Procedure",
+      "Decision Drafting",
+      "Record Keeping",
+      "Citizen Explanation"
+    ],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-wahlleiter",
+    "code": null,
+    "iscoGroup": "2422",
+    "domain": "Public Sector",
+    "title": {
+      "en": "Returning Officer",
+      "de": "Wahlleiter*in"
+    },
+    "description": {
+      "en": "Returning officers oversee the official conduct of an election. They direct the electoral board, govern admission to the poll, and carry regulatory compliance for the count and the declared result. The office is a high-level public function for that election. It belongs to the election authority.",
+      "de": "Wahlleiter*innen leiten die amtliche Durchführung einer Wahl. Sie bestellen den Wahlvorstand, verantworten die Abstimmung und stellen das Wahlergebnis fest. Das Amt gehört zur Wahlbehörde."
+    },
+    "altTitles": [
+      "Election Returning Officer"
+    ],
+    "altTitlesDe": [
+      "Wahlleiter",
+      "Wahlleiterin"
+    ],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": [
+      "Election Conduct",
+      "Electoral Board Appointment",
+      "Poll Administration",
+      "Count and Result",
+      "Ballot Admission",
+      "Election Rules",
+      "Electoral Roll",
+      "Result Declaration"
+    ],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-landrat",
+    "code": null,
+    "iscoGroup": "1111",
+    "domain": "Public Sector",
+    "title": {
+      "en": "District Administrator",
+      "de": "Landrat*in"
+    },
+    "description": {
+      "en": "District administrators carry the executive responsibility for a rural district and represent that district. They oversee district policy, direct the authority, and govern its departments. They work with stakeholders on strategic choices and on the district budget. The office is the high-level elected post of the district authority.",
+      "de": "Landrät*innen leiten die Verwaltung eines Landkreises und vertreten den Kreis. Sie führen die Kreisbehörde, stimmen die Linie mit den Gemeinden des Kreises ab und tragen die Verantwortung des Wahlamts. Das Amt ist die gewählte Spitze der Kreisverwaltung."
+    },
+    "altTitles": [
+      "Landrat",
+      "Rural District Administrator"
+    ],
+    "altTitlesDe": [
+      "Landrätin",
+      "Landrat"
+    ],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": [
+      "District Administration",
+      "Municipal Coordination",
+      "District Policy",
+      "Budget Planning",
+      "Department Supervision",
+      "Public Representation",
+      "Council Relations",
+      "Executive Decision Making"
+    ],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-forderungsmanager",
+    "code": null,
+    "iscoGroup": "2411",
+    "domain": "Finance",
+    "title": {
+      "en": "Receivables Manager",
+      "de": "Forderungsmanager*in"
+    },
+    "description": {
+      "en": "Receivables managers direct the collection of commercial claims for a company. They oversee open invoices, set the policy for reminders and escalation, and work with stakeholders on larger arrears. They carry executive responsibility for the cash that the company is owed. The work is the management of those receivables.",
+      "de": "Forderungsmanager*innen steuern den Einzug offener Forderungen eines Unternehmens. Sie behalten Rechnungen im Blick, legen den Weg von der Mahnung bis zur Eskalation fest und klären größere Rückstände mit den Beteiligten. Die Arbeit ist das Forderungsmanagement dieser Ansprüche."
+    },
+    "altTitles": [
+      "Commercial Receivables Manager"
+    ],
+    "altTitlesDe": [
+      "Forderungsmanager",
+      "Forderungsmanagerin",
+      "Leiter*in Forderungsmanagement"
+    ],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": [
+      "Receivables Management",
+      "Invoice Control",
+      "Reminder Policy",
+      "Escalation Decisions",
+      "Arrears Review",
+      "Cash Collection",
+      "Stakeholder Negotiation",
+      "Commercial Claims"
+    ],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-erziehungsberater",
+    "code": null,
+    "iscoGroup": "3412",
+    "domain": "Social Work",
+    "title": {
+      "en": "Parenting Counsellor",
+      "de": "Erziehungsberater*in"
+    },
+    "description": {
+      "en": "Parenting counsellors support parents and other caregivers when the upbringing of a child is under strain. They are responsible for analysing the situation around the child, evaluating what the child and the caregivers need, and designing practical steps for everyday care and conflict. They apply specialist knowledge of child development and of counselling in a public child-guidance service. Their expertise is this counselling on upbringing.",
+      "de": "Erziehungsberater*innen unterstützen Eltern und andere Sorgeberechtigte, wenn die Erziehung eines Kindes belastet ist. Sie klären die Lage des Kindes, beraten zu Alltag, Konflikten und Entwicklung und arbeiten in einer Erziehungsberatungsstelle. Die Beratung gilt der Erziehung."
+    },
+    "altTitles": [
+      "Child Guidance Counsellor"
+    ],
+    "altTitlesDe": [
+      "Erziehungsberater",
+      "Erziehungsberaterin"
+    ],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": [
+      "Parent Counselling",
+      "Child Development",
+      "Family Situation Assessment",
+      "Everyday Care Guidance",
+      "Conflict Counselling",
+      "Child Guidance Service",
+      "Caregiver Support",
+      "Counselling Interviews"
+    ],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-kommunalpolitiker",
+    "code": null,
+    "iscoGroup": "1111",
+    "domain": "Public Sector",
+    "title": {
+      "en": "Local Politician",
+      "de": "Kommunalpolitiker*in"
+    },
+    "description": {
+      "en": "Local politicians represent a party and its voters in municipal politics. They oversee local policy, direct the political case in the municipality, and carry executive responsibility for the line they stand for. They work with stakeholders on strategic choices for the town or district. The office is this local political mandate.",
+      "de": "Kommunalpolitiker*innen vertreten eine Partei und ihre Wähler*innen in der Kommunalpolitik. Sie bringen politische Anliegen in die Gemeinde oder den Landkreis ein, führen den lokalen Wahlkampf und vertreten eine politische Linie gegenüber Rat und Verwaltung. Das Amt ist dieses kommunalpolitische Mandat."
+    },
+    "altTitles": [
+      "Municipal Politician"
+    ],
+    "altTitlesDe": [
+      "Kommunalpolitiker",
+      "Kommunalpolitikerin"
+    ],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": [
+      "Local Campaigning",
+      "Municipal Policy",
+      "Voter Representation",
+      "Party Work",
+      "Council Politics",
+      "Stakeholder Dialogue",
+      "Political Casework",
+      "Local Election Work"
+    ],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  }
+]

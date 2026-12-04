@@ -1,0 +1,230 @@
+[
+  {
+    "escoId": "de-cleanup2026-supervisor-soziale-arbeit",
+    "code": null,
+    "iscoGroup": "2635",
+    "domain": "Social Work",
+    "title": { "en": "Professional Supervisor in Social Work", "de": "Supervisor*in in der Sozialen Arbeit" },
+    "description": {
+      "en": "Professional supervisors in social work give social workers a structured space to reflect on their cases and their practice. They are responsible for analysing a professional question, evaluating options in the work, and developing the practitioner's judgement. They apply specialist knowledge of supervision. Their expertise is this reflective supervision.",
+      "de": "Supervisor*innen in der Sozialen Arbeit geben Fachkräften einen strukturierten Raum, um Fälle und die eigene Praxis zu reflektieren. Sie bearbeiten fachliche Fragen und stärken das berufliche Urteil. Ihr Fachgebiet ist diese Supervision."
+    },
+    "altTitles": ["Social Work Supervision Practitioner"],
+    "altTitlesDe": ["Supervisor in der Sozialen Arbeit", "Supervisorin in der Sozialen Arbeit"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Reflective Practice", "Case Reflection", "Professional Ethics", "Practice Consultation", "Learning Agreements", "Group Reflection", "Boundary Questions", "Session Records"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-kriminalanalyst",
+    "code": null,
+    "iscoGroup": "2632",
+    "domain": "Public Sector",
+    "title": { "en": "Crime Analyst", "de": "Kriminalanalyst*in" },
+    "description": {
+      "en": "Crime analysts study patterns in offences and investigations. They are responsible for analysing incident data, evaluating links between cases, and developing a picture of where and how crime concentrates. They apply specialist knowledge of crime analysis. Their expertise is this analysis for investigation and prevention.",
+      "de": "Kriminalanalyst*innen untersuchen Muster in Straftaten und Ermittlungen. Sie werten Vorgangsdaten aus, beurteilen Zusammenhänge zwischen Fällen und zeigen, wo und wie sich Kriminalität konzentriert. Ihr Fachgebiet ist diese Analyse für Ermittlung und Prävention."
+    },
+    "altTitles": ["Offence Pattern Analyst"],
+    "altTitlesDe": ["Kriminalanalyst", "Kriminalanalystin"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Crime Patterns", "Incident Data", "Link Charts", "Geographic Concentration", "Offence Trends", "Intelligence Briefing", "Data Cleaning", "Investigative Support"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-praeventionsleitung",
+    "code": null,
+    "iscoGroup": "2422",
+    "domain": "Public Sector",
+    "title": { "en": "Crime Prevention Lead", "de": "Leiter*in Kriminalprävention" },
+    "description": {
+      "en": "Crime prevention leads lead programmes that reduce the chance of offences. They supervise prevention projects, coordinate partners in a city or district, and manage the prevention plan. They plan and organise the prevention work. The post is this lead of crime prevention.",
+      "de": "Leiter*innen der Kriminalprävention führen Programme, die die Wahrscheinlichkeit von Straftaten senken. Sie verantworten Präventionsprojekte und die Zusammenarbeit mit Partnern in einer Stadt oder einem Bezirk. Das Amt ist diese Leitung der Kriminalprävention."
+    },
+    "altTitles": ["Head of Crime Prevention"],
+    "altTitlesDe": ["Präventionsleitung", "Leiter Kriminalprävention", "Leiterin Kriminalprävention"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Prevention Programmes", "Local Partnerships", "Offence Patterns", "Project Supervision", "Plan Coordination", "Community Safety", "Situation Reports", "Measure Review"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-kriminologischer-sachverstaendiger",
+    "code": null,
+    "iscoGroup": "2632",
+    "domain": "Social Work",
+    "title": { "en": "Criminological Expert", "de": "Kriminologische*r Sachverständige*r" },
+    "description": {
+      "en": "Criminological experts oversee assessments for courts and public authorities. They set the assessment strategy and work with stakeholders on high-level opinions about offences, risk, and sentencing. The work is this expert opinion in criminology.",
+      "de": "Kriminologische Sachverständige erstellen Bewertungen für Gerichte und Behörden. Sie begründen fachliche Stellungnahmen zu Taten, Risiko und Sanktionen. Ihr Fachgebiet ist dieses kriminologische Gutachten."
+    },
+    "altTitles": ["Criminology Expert Witness"],
+    "altTitlesDe": ["Kriminologischer Sachverständiger", "Kriminologische Sachverständige"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Court Opinions", "Offence Assessment", "Risk Opinion", "Sentencing Context", "Case Review", "Expert Reporting", "Research Literature", "Hearing Preparation"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-qualitaetsleitung-sozialwesen",
+    "code": null,
+    "iscoGroup": "2635",
+    "domain": "Social Work",
+    "title": { "en": "Social Services Quality Lead", "de": "Leiter*in Qualitätsmanagement im Sozialwesen" },
+    "description": {
+      "en": "Social services quality leads lead how a social organisation assures the quality of its services. They supervise quality routines, coordinate audits and improvements, and manage the quality programme. They plan and organise reviews of practice. The post is this lead of quality in social services.",
+      "de": "Leiter*innen des Qualitätsmanagements im Sozialwesen führen die Sicherung der Qualität in einer sozialen Organisation. Sie verantworten Qualitätsroutinen, Prüfungen und Verbesserungen der Praxis. Das Amt ist diese Qualitätsleitung im Sozialwesen."
+    },
+    "altTitles": ["Social Care Quality Lead"],
+    "altTitlesDe": ["Qualitätsleitung im Sozialwesen", "Leiter Qualitätsmanagement im Sozialwesen", "Leiterin Qualitätsmanagement im Sozialwesen"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Quality Programme", "Practice Standards", "Audit Preparation", "Improvement Plans", "Service Reviews", "Team Supervision", "Review Coordination", "Documentation"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-kommunaler-sozialplaner",
+    "code": null,
+    "iscoGroup": "2422",
+    "domain": "Public Sector",
+    "title": { "en": "Municipal Social Planner", "de": "Kommunale*r Sozialplaner*in" },
+    "description": {
+      "en": "Municipal social planners plan how a municipality provides social services and social infrastructure. They are responsible for analysing local needs, evaluating gaps in provision, and developing plans for housing support, care, and inclusion. They apply specialist knowledge of municipal social planning. Their expertise is this social planning.",
+      "de": "Kommunale Sozialplaner*innen planen, wie eine Kommune soziale Dienste und soziale Infrastruktur bereitstellt. Sie untersuchen den lokalen Bedarf und erarbeiten Planungen für Wohnen, Pflege und Teilhabe. Ihr Fachgebiet ist diese Sozialplanung."
+    },
+    "altTitles": ["Local Social Planner"],
+    "altTitlesDe": ["Kommunaler Sozialplaner", "Kommunale Sozialplanerin", "Sozialplaner*in"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Needs Assessment", "Social Infrastructure", "Care Planning", "Inclusion Planning", "Local Data", "Service Gaps", "Municipal Plans", "Planning Documents"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-stiftungsvorstand",
+    "code": null,
+    "iscoGroup": "1120",
+    "domain": "Nonprofit",
+    "title": { "en": "Foundation Executive", "de": "Stiftungsvorstand*in" },
+    "description": {
+      "en": "Foundation executives carry the executive responsibility for a foundation. They oversee the foundation's purpose, govern its grants and assets, and work with stakeholders on strategic choices. The office is this board of a foundation.",
+      "de": "Stiftungsvorstände tragen die Verantwortung für eine Stiftung. Sie führen den Stiftungszweck, die Förderung und das Vermögen. Das Amt ist dieser Stiftungsvorstand."
+    },
+    "altTitles": ["Foundation Board Member"],
+    "altTitlesDe": ["Stiftungsvorstand", "Stiftungsvorständin", "Vorstand*in einer Stiftung"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Foundation Purpose", "Grant Decisions", "Asset Stewardship", "Board Work", "Stakeholder Relations", "Strategic Choices", "Foundation Governance", "Board Reporting"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-impact-investor",
+    "code": null,
+    "iscoGroup": "2412",
+    "domain": "Finance",
+    "title": { "en": "Impact Investor", "de": "Impact Investor*in" },
+    "description": {
+      "en": "Impact investors finance ventures for a social or environmental effect as well as a return. They are responsible for analysing a venture, evaluating its effect and its finances, and developing an investment decision. They apply specialist knowledge of impact investment. Their expertise is this impact-led investing.",
+      "de": "Impact Investor*innen finanzieren Vorhaben für eine soziale oder ökologische Wirkung und für eine Rendite. Sie prüfen ein Vorhaben, seine Wirkung und seine Finanzen und treffen die Investitionsentscheidung. Ihr Fachgebiet ist dieses wirkungsorientierte Investieren."
+    },
+    "altTitles": ["Social Impact Investor"],
+    "altTitlesDe": ["Impact Investor", "Impact Investorin", "Wirkungsinvestor*in"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Impact Investment", "Social Effect", "Environmental Effect", "Venture Finance", "Due Diligence", "Portfolio Construction", "Impact Measurement", "Investment Decision"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-startup-gruender",
+    "code": null,
+    "iscoGroup": "1120",
+    "domain": "Economy",
+    "title": { "en": "Startup Founder", "de": "Start Up Gründer*in" },
+    "description": {
+      "en": "Startup founders build a new commercial company. They are responsible for analysing the offer and the market, evaluating how the company can start, and developing the first operation. They apply specialist knowledge of company formation. Their expertise is this commercial founding.",
+      "de": "Start-up-Gründer*innen bauen ein neues kommerzielles Unternehmen auf. Sie prüfen Angebot und Markt und entwickeln den ersten Betrieb. Ihr Fachgebiet ist diese Unternehmensgründung."
+    },
+    "altTitles": ["Startup Entrepreneur"],
+    "altTitlesDe": ["Start-up-Gründer*in", "Startup-Gründer*in", "Start Up Gründer", "Start Up Gründerin"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Company Formation", "Market Offer", "First Customers", "Product Start", "Funding Preparation", "Team Building", "Business Model", "Launch Planning"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-spielerberater",
+    "code": null,
+    "iscoGroup": "3339",
+    "domain": "Sports",
+    "title": { "en": "Player Representation Specialist", "de": "Spielerberater*in" },
+    "description": {
+      "en": "Player representation specialists oversee contracts and engagements for professional athletes. They set the representation strategy and work with stakeholders on high-level choices about clubs, terms, and fees. The work is this representation of players.",
+      "de": "Spielerberater*innen vertreten Berufssportler*innen bei Verträgen und Engagements. Sie verhandeln Vereine, Konditionen und Honorare. Ihr Fachgebiet ist diese Spielervermittlung."
+    },
+    "altTitles": ["Players' Agent"],
+    "altTitlesDe": ["Spielerberater", "Spielerberaterin", "Spieleragent*in"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Player Representation", "Contract Review", "Club Contacts", "Fee Terms", "Career Planning", "Transfer Windows", "Mandate Review", "Engagement Planning"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-sportpsychologe",
+    "code": null,
+    "iscoGroup": "2634",
+    "domain": "Sports",
+    "title": { "en": "Sport Psychologist", "de": "Sportpsycholog*in" },
+    "description": {
+      "en": "Sport psychologists support athletes and teams in training and competition. They are responsible for analysing performance situations, evaluating mental demands, and developing routines for focus, recovery, and confidence. They apply specialist knowledge of sport psychology. Their expertise is this applied psychology in sport.",
+      "de": "Sportpsycholog*innen begleiten Athlet*innen und Teams in Training und Wettkampf. Sie bearbeiten Leistungssituationen und mentale Anforderungen und erarbeiten Routinen für Fokus, Erholung und Selbstvertrauen. Ihr Fachgebiet ist diese Psychologie im Sport."
+    },
+    "altTitles": ["Sports Psychologist"],
+    "altTitlesDe": ["Sportpsychologe", "Sportpsychologin"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Performance Situations", "Mental Skills", "Focus Routines", "Recovery Support", "Team Consultation", "Competition Preparation", "Confidence Work", "Session Records"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-museumspaedagoge",
+    "code": null,
+    "iscoGroup": "2355",
+    "domain": "Culture",
+    "title": { "en": "Museum Educator", "de": "Museumspädagog*in" },
+    "description": {
+      "en": "Museum educators design learning in a museum for children, schools, and adult visitors. They are responsible for analysing a collection's themes, evaluating how visitors learn, and developing tours, workshops, and materials. They apply specialist knowledge of museum education. Their expertise is this learning in the museum.",
+      "de": "Museumspädagog*innen gestalten das Lernen im Museum für Kinder, Schulen und erwachsene Besucher*innen. Sie erschließen Themen einer Sammlung und entwickeln Führungen, Workshops und Materialien. Ihr Fachgebiet ist diese Bildungsarbeit im Museum."
+    },
+    "altTitles": ["Museum Pedagogue"],
+    "altTitlesDe": ["Museumspädagoge", "Museumspädagogin"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Museum Learning", "Guided Tours", "Workshop Design", "School Programmes", "Collection Themes", "Visitor Groups", "Learning Materials", "Exhibition Interpretation"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  }
+]

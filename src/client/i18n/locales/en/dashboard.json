@@ -7,6 +7,27 @@
       "hasResults": "Review your latest generated career recommendations and explore each role in detail.",
       "empty": "Start a simulation to receive personalized career recommendations and next steps based on your profile and goals."
     },
+    "addToPuzzleJob": {
+      "open": "Your idea",
+      "close": "Close search",
+      "add": "Add",
+      "adding": "Adding...",
+      "moveToCool": "Move to Cool",
+      "inGroup": "In {{group}}",
+      "addedPending": "Added to Cool. It will be in your overview.",
+      "remove": "Remove",
+      "removeTooltip": "Remove this from your overview",
+      "removeDialog": {
+        "title": "Remove from your overview?",
+        "message": "Do you really want to remove “{{title}}” from your overview?",
+        "messageFallback": "Do you really want to remove this item from your overview?",
+        "confirm": "Remove",
+        "cancel": "Cancel"
+      },
+      "searchFailed": "Search failed. Try again.",
+      "loadMore": "Load more",
+      "limitReached": "Your overview already has {{limit}} items across Cool, don't know, and Uncool. Remove one before adding another."
+    },
     "navigationGuard": {
       "loadingTitle": "Simulation In Progress",
       "unsavedTitle": "Unsaved Changes Detected",
@@ -74,11 +95,10 @@
       "rolesEvaluated": "{{evaluated}}/{{total}} roles evaluated",
       "noRolesInCategory": "No roles in this category.",
       "dropHere": "Drop here",
+      "newItem": "New",
       "finalRankingDescription": "Final ranking for {{category}}. Groups reflect your Cool, don't know, and Uncool choices.",
       "startMobile": "Rate each role one at a time. Swipe right for Cool or left for Uncool, or use the buttons. After you finish all roles you can see your ranking.",
       "continueMobile": "Rate the next role. Swipe right for Cool or left for Uncool, or use the buttons. After you finish all roles you can see your ranking.",
-      "combinedRankingTitle": "Your ranking",
-      "combinedFinalRankingDescription": "Your rated roles from our suggestions.",
       "reEditDescription": "Update your ratings below. All roles from both suggestion lists are shown so you can change them in one place.",
       "reEditCategoryHint": "Change Cool, don't know, or Uncool for any role.",
       "finishReEdit": "Save ranking",
@@ -107,7 +127,7 @@
         "keepStrongFit": "Cool - strong fit",
         "skipNotSure": "don't know - not sure",
         "dislikePoorFit": "Uncool - poor fit",
-        "dragToReorder": "Drag to reorder or move group",
+        "dragToReorder": "Drag to another group",
         "moreDetails": "View details for this role",
         "planPath": "Explore how to reach this role",
         "savedRemove": "Saved - click to remove from your saved list",
@@ -167,7 +187,20 @@
       "invalidSimulationData": "Invalid simulation data"
     },
     "defaultName": "Simulation",
-    "defaultNameWithIndex": "Simulation {{index}}"
+    "defaultNameWithIndex": "Simulation {{index}}",
+    "puzzleJobSaves": {
+      "title": "Saved",
+      "description": "Roles, study programs, apprenticeships, and school forms you marked Cool.",
+      "descriptionRoles": "Roles you marked Cool.",
+      "groups": {
+        "role": "Roles",
+        "studyProgram": "Study programs",
+        "apprenticeship": "Apprenticeships",
+        "schoolform": "School forms"
+      },
+      "open": "Open",
+      "remove": "Remove"
+    }
   },
   "details": {
     "resultNotFound": "Result details not found",
@@ -259,11 +292,11 @@
   },
   "savedSearch": {
     "pageTitle": "Saved & Search",
-    "subtitle": "Explore roles, review your history, or open saved simulations and career paths.",
+    "subtitle": "Explore roles and education paths, review your history, or open saved simulations and career paths.",
     "menuLabel": "Saved & Search",
     "searchRoles": {
-      "title": "Explore Roles",
-      "description": "Browse and explore career roles that match your interests."
+      "title": "Explore",
+      "description": "Browse roles, school forms, apprenticeships, and study programs."
     },
     "savedCareerPaths": {
       "title": "Saved Career Paths",
@@ -371,7 +404,7 @@
         "unsaved": "Career path removed from saved"
       },
       "editTitle": "Edit career path",
-      "editSubtitle": "Changes are saved as you edit. Return to Saved Career Paths when you are done.",
+      "editSubtitle": "Changes stay on this page until you save them. The saved career path is left as it is.",
       "backToList": "Back to saved career paths",
       "unsaveDialog": {
         "title": "Remove saved career path?",
@@ -382,23 +415,48 @@
     }
   },
   "roleSearch": {
-    "menuLabel": "Explore Roles",
-    "pageTitle": "Explore Roles",
+    "menuLabel": "Explore",
+    "pageTitle": "Explore",
     "detailPageTitle": "Role Details",
-    "subtitle": "Search for a role you have in mind. We will suggest matching occupations from our database, including alternative titles you may have meant.",
-    "searchPlaceholder": "Search roles by title or synonym…",
+    "subtitle": "Search roles, school forms, apprenticeships, and study programs by name.",
+    "searchPlaceholder": "Search by title or synonym…",
     "domainFilterLabel": "Domain",
     "domainFilterPlaceholder": "All domains",
+    "typeFilterLabel": "Type",
+    "types": {
+      "all": "All",
+      "role": "Roles",
+      "schoolform": "School forms",
+      "apprenticeship": "Apprenticeships",
+      "studyProgram": "Study programs"
+    },
+    "typeSingular": {
+      "role": "Role",
+      "schoolform": "School form",
+      "apprenticeship": "Apprenticeship",
+      "studyProgram": "Study program"
+    },
     "minLengthHint": "Type at least 2 characters to search.",
     "resultsFound": "{{count}} possible role found",
     "resultsFound_other": "{{count}} possible roles found",
+    "resultsFoundAll": "{{count}} match",
+    "resultsFoundAll_other": "{{count}} matches",
     "emptyTitle": "No matching roles found",
     "emptySubtitle": "Try a different spelling, a shorter keyword, or an alternative job title.",
+    "emptyAllTitle": "No matches found",
+    "emptyAllSubtitle": "Try a different spelling, a shorter keyword, or another name.",
+    "emptySchoolTitle": "No matching school forms found",
+    "emptySchoolSubtitle": "Try a different spelling or a shorter keyword.",
+    "emptyApprenticeshipTitle": "No matching apprenticeships found",
+    "emptyApprenticeshipSubtitle": "Try a different spelling, a shorter keyword, or another domain.",
+    "emptyStudyTitle": "No matching study programs found",
+    "emptyStudySubtitle": "Try a different spelling, a shorter keyword, or another domain.",
     "matchedVia": "Matched via {{field}}: {{value}}",
     "matchedFields": {
       "title": "title",
       "altTitles": "alternative title",
-      "hiddenTitles": "related title"
+      "hiddenTitles": "related title",
+      "synonym": "synonym"
     },
     "labels": {
       "iscoGroup": "ISCO group",
@@ -406,12 +464,33 @@
     },
     "actions": {
       "backToSearch": "Back to role search",
+      "backToExplore": "Back to search",
       "clearSearch": "Clear search"
     },
     "errors": {
       "searchFailed": "Role search failed. Please try again.",
+      "exploreFailed": "Search failed. Please try again.",
       "roleNotFound": "Role not found.",
-      "loadFailed": "Failed to load role details. Please try again."
+      "loadFailed": "Failed to load role details. Please try again.",
+      "itemNotFound": "This item could not be found.",
+      "itemLoadFailed": "Failed to load this item. Please try again."
+    },
+    "missingRole": {
+      "reportAction": "Report a missing role",
+      "cantFind": "Can't find the role you meant?",
+      "formTitle": "Report a missing role",
+      "roleNameLabel": "Role name",
+      "domainLabel": "Domain, optional",
+      "noteLabel": "Anything we should know?",
+      "notePlaceholder": "For example, a German apprenticeship title, or another name for a role you expected to see.",
+      "send": "Send",
+      "cancel": "Cancel",
+      "sentTitle": "Sent.",
+      "errors": {
+        "sendFailed": "The email could not be sent. Please try again.",
+        "tooMany": "You just sent a report. Please wait a moment and try again.",
+        "dailyLimit": "You have already reported several missing roles today. Please try again tomorrow."
+      }
     }
   },
   "careerPathPlanning": {
@@ -601,6 +680,46 @@
     "dropToRemove": "Drop here to remove",
     "dropToRemoveHint": "Release to remove the last piece from your path.",
     "chooseNext": "Your next step",
+    "findStep": "Find a step",
+    "findStepPlaceholder": "Apprenticeship, degree, or job",
+    "searchMinLength": "Type at least 2 characters to search.",
+    "searchEmpty": "No matching steps in this category.",
+    "searchFailed": "Could not search steps. Please try again.",
+    "searchReasons": {
+      "already_on_path": "Already on this path",
+      "step_limit": "This path already has its three planned steps",
+      "needs_room": "Only one planned step is still free, and this piece needs something between here and there",
+      "no_route": "Nothing from the current step reaches this inside the steps left to plan",
+      "closed": "This step is no longer in the catalog",
+      "qualification": "This step needs a certificate the path cannot add from here"
+    },
+    "missingLink": {
+      "prompt": "Know a step that should follow {{from}}?",
+      "reportAction": "Report a missing link",
+      "reportThis": "Report this link",
+      "formTitle": "Report a missing link",
+      "formHint": "This sends us a note. Your path stays as it is.",
+      "fromLabel": "From",
+      "toLabel": "To",
+      "toPlaceholder": "The step that should follow",
+      "noteLabel": "Why should these connect?",
+      "notePlaceholder": "For example, this degree qualifies you for this role.",
+      "send": "Send",
+      "cancel": "Cancel",
+      "sentTitle": "Sent.",
+      "errors": {
+        "sendFailed": "The email could not be sent. Please try again.",
+        "tooMany": "You just sent a report. Please wait a moment and try again.",
+        "dailyLimit": "You have already reported several missing links today. Please try again tomorrow."
+      }
+    },
+    "coolSaveTooltip": "Save this on PuzzleJOB",
+    "coolSavedTooltip": "Saved on PuzzleJOB. Select again to remove it.",
+    "coolSaveFailed": "Could not update Cool. Please try again.",
+    "gapTitle": "Connect {{from}} with {{to}}",
+    "gapHint": "Choose a step that leads from {{from}} to {{to}}.",
+    "gapEmpty": "Nothing here reaches {{to}}. Remove {{to}} to plan forward from {{from}}.",
+    "gapPlaceholder": "Choices are listed beside the path.",
     "selectCategoryHint": "Choose a category to see matching next steps.",
     "noNextSteps": "No further pieces from here yet — try undoing a step.",
     "pathCompleteTitle": "Path complete",
@@ -610,6 +729,26 @@
     "undo": "Undo",
     "favorite": "Save",
     "unfavorite": "Saved",
+    "saveChanges": "Save changes",
+    "saveAsCopy": "Save as copy",
+    "unsavedEditsHint": "These edits are not on the saved path yet. Save them, save a copy, or leave and keep the original.",
+    "savedEditsHint": "Nothing is written to the saved path until you press Save changes.",
+    "saveCopyDialog": {
+      "title": "Save a copy",
+      "nameLabel": "Name for the copy",
+      "defaultName": "{{title}} (copy)",
+      "hint": "The original path stays as it is. This name is used only for the copy.",
+      "pageHint": "The copy keeps your edits. The career path you opened stays as it was.",
+      "nameRequired": "Enter a name for the copy"
+    },
+    "leaveDialog": {
+      "title": "Save these edits?",
+      "message": "You changed this career path. Choose what to do with the edits before leaving.",
+      "keepEditing": "Keep editing",
+      "keepOriginal": "Keep the original",
+      "saveChanges": "Save changes",
+      "saveAsCopy": "Save as copy"
+    },
     "saveDialog": {
       "title": "Save Career Path",
       "nameLabel": "Path Name",
@@ -617,6 +756,10 @@
     },
     "messages": {
       "savedSuccessfully": "Career path saved — you can start a new path now",
+      "changesSaved": "Changes saved to this career path",
+      "copySaved": "Saved a copy of this career path",
+      "openCopy": "Open the copy",
+      "editSessionFailed": "Could not open this career path for editing",
       "saveFailed": "Could not save this career path",
       "unsavedSuccessfully": "Career path removed from saved",
       "openSavedPaths": "Open saved career paths",
@@ -624,6 +767,7 @@
       "pieceUpdateFailed": "Could not update this puzzle piece",
       "pieceCreated": "Profile step added",
       "pieceCreateFailed": "Could not add this profile step",
+      "pieceAlreadyOnPath": "This item is already on your path.",
       "pieceDeleted": "Profile step removed",
       "pieceDeleteFailed": "Could not remove this profile step",
       "stepRemoved": "Step removed from path",
@@ -638,25 +782,43 @@
       "delete": "Delete",
       "deleteDialog": {
         "title": "Delete profile step?",
-        "message": "Remove this profile step from your path? You must keep at least two profile steps.",
+        "message": "Remove this profile step from your path?",
         "confirm": "Delete"
       },
       "categoryLabel": "Category",
-      "titleLabel": "Title",
+      "catalogKinds": {
+        "schoolform": "School",
+        "apprenticeship": "Apprenticeship",
+        "studyProgram": "Study program",
+        "role": "Role"
+      },
+      "degreeLevels": {
+        "bachelor": "Bachelor",
+        "master": "Master",
+        "staatsexamen": "State examination",
+        "staatsexamen-2": "Second state examination",
+        "staatsexamen-3": "Third state examination",
+        "diplom": "Diplom"
+      },
+      "catalogSearchLabel": "Your next step",
+      "catalogSearchPlaceholder": "Type a name, then choose a match…",
+      "catalogSearchMinLength": "Type at least 2 characters to search.",
+      "catalogSearchEmpty": "No matching items found",
       "descriptionLabel": "Description",
-      "roleSearchLabel": "Search role",
-      "roleSearchPlaceholder": "Search roles by title or synonym…",
-      "roleSearchHint": "Selecting a role fills the title and description.",
+      "previousTitleHint": "This step was “{{title}}”. Choose the matching item.",
+      "qualificationLabel": "Certificate",
+      "orientationLabel": "Specialisation",
+      "credentialDisplay": "{{qualification}} · {{orientation}}",
       "endDateLabel": "End date",
       "endDateHint": "Optional",
       "endDateDisplay": "Until {{date}}",
-      "monthPlaceholder": "Month",
-      "yearPlaceholder": "Year",
       "errors": {
-        "categoryRequired": "Please select a category",
-        "titleRequired": "Please enter a title",
+        "categoryRequired": "Please select an item type",
+        "catalogRequired": "Please choose a matching item from the list",
+        "qualificationRequired": "Please select the certificate this step ends with",
+        "orientationRequired": "Please select the specialisation of this certificate",
         "endDateIncomplete": "Please select both month and year, or leave both empty",
-        "roleLookupFailed": "Could not load this role. Please try another one."
+        "catalogLookupFailed": "Could not load this item. Please try another one."
       },
       "months": {
         "1": "January",
@@ -673,13 +835,65 @@
         "12": "December"
       }
     },
+    "credentialDialog": {
+      "qualificationLabel": "Intended certificate",
+      "fachabiturAddon": "This course includes the Fachabitur",
+      "fachabiturShort": "with Fachabitur",
+      "fosDirect": "The apprenticeship matches this field. Entry is directly into the higher year, without the internship.",
+      "fosDirectShort": "Direct entry",
+      "fosInternship": "This field differs from the apprenticeship. The course includes the field internship.",
+      "followingWarning_one": "The step planned after this school was chosen for the previous certificate. Saving removes it.",
+      "followingWarning_other": "The {{count}} steps planned after this school were chosen for the previous certificate. Saving removes them."
+    },
     "loadError": "Could not load your Career Puzzle.",
     "more": "More",
+    "moreOptions": "Next",
+    "firstOptions": "Back",
+    "edit": "Edit",
     "addToPath": "Add to path",
     "removeFromPath": "Remove from path",
     "pieceDetail": "Piece details",
     "closeDetail": "Close details",
     "pieceNotFound": "This piece could not be found.",
+    "catalogDetail": {
+      "notFound": "Details for this item are not available.",
+      "highlights": "What this covers",
+      "duration": "Duration",
+      "years_one": "{{count}} year",
+      "years_other": "{{count}} years",
+      "months_one": "{{count}} month",
+      "months_other": "{{count}} months",
+      "semesters_one": "{{count}} semester",
+      "semesters_other": "{{count}} semesters",
+      "durationWithOriginal": "{{duration}} ({{original}})",
+      "usualCourse": "Usual length",
+      "specialities": "Exceptions",
+      "entry": "You can start with",
+      "entryRequirement": "Further requirement",
+      "qualifications": "Certificates",
+      "routes": "Ways to start",
+      "checks": "Often also required",
+      "field": "Field",
+      "schoolCategories": {
+        "allgemeinbildend": "General education",
+        "beruflich": "Vocational",
+        "zweiter_bildungsweg": "Second-chance education"
+      },
+      "entryLevels": {
+        "none": "No school certificate",
+        "hauptschule": "Hauptschulabschluss",
+        "realschule": "Realschulabschluss",
+        "fachabitur": "Fachabitur",
+        "abitur": "Abitur"
+      },
+      "checksList": {
+        "university_specifics": "University-specific requirements",
+        "numerus_clausus": "Numerus clausus",
+        "aptitude": "Aptitude test",
+        "internship": "Internship",
+        "central_allocation": "Central allocation"
+      }
+    },
     "estimatedDuration": "About {{months}} months",
     "escoLinked": "Linked occupation",
     "coreSkills": "Core skills: {{skills}}",

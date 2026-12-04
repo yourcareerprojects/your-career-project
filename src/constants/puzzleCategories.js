@@ -44,20 +44,6 @@ const NEXT_CATEGORIES_BY_TIP = {
   occupation: ['occupation', 'further_education', 'university'],
 };
 
-/**
- * Catalog piece keys used as graph roots when the path tip's display category
- * no longer matches its catalog piece (e.g. locked seed edited to Realschule
- * while pieceId is still edu.bachelors).
- * @type {Record<string, string>}
- */
-const STAGE_GRAPH_PROXY_KEYS = {
-  school: 'edu.realschulabschluss',
-  apprenticeship: 'edu.ausbildung',
-  university: 'edu.bachelors',
-  further_education: 'edu.professional',
-  occupation: 'occ.electrician',
-};
-
 const PUZZLE_CATEGORY_SET = new Set(PUZZLE_CATEGORIES);
 
 /**
@@ -188,7 +174,6 @@ module.exports = {
   PUZZLE_CATEGORY_SET,
   LEGACY_PUZZLE_CATEGORY_MAP,
   NEXT_CATEGORIES_BY_TIP,
-  STAGE_GRAPH_PROXY_KEYS,
   normalizePuzzleCategory,
   isPuzzleCategory,
   getNodeDisplayCategory,

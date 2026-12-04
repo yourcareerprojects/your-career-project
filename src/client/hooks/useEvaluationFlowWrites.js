@@ -8,6 +8,8 @@ import {
   resumeEvaluationFlowWizard,
   reorderEvaluationFlowCombined,
   reorderEvaluationFlowRanked,
+  hideRankedRoleOnOverview,
+  restoreRankedRoleOnOverview,
 } from '../utils/evaluationFlowWrites';
 
 /**
@@ -87,6 +89,20 @@ export function useEvaluationFlowWrites({
     [applyFlowWrite]
   );
 
+  const handleHideRankedRole = useCallback(
+    (row) => {
+      applyFlowWrite((flow) => hideRankedRoleOnOverview(flow, row));
+    },
+    [applyFlowWrite]
+  );
+
+  const handleRestoreRankedRole = useCallback(
+    (escoId) => {
+      applyFlowWrite((flow) => restoreRankedRoleOnOverview(flow, escoId));
+    },
+    [applyFlowWrite]
+  );
+
   return {
     handleEvaluationCommit,
     handleSeeRoleRanking,
@@ -96,5 +112,7 @@ export function useEvaluationFlowWrites({
     handleResumeWizard,
     handleReorderCombinedRankedRoles,
     handleReorderRankedRoles,
+    handleHideRankedRole,
+    handleRestoreRankedRole,
   };
 }

@@ -25,16 +25,19 @@ export default function CareerPuzzlePage() {
   const puzzleEnabled = !needsEmailVerification && profileGate.isReady;
   const puzzleQuery = useCareerPuzzleQuery({ enabled: puzzleEnabled });
   const ensureDraftMutation = useEnsurePuzzleDraftMutation();
-  const activeIsFavorite = Boolean(puzzleQuery.data?.activePath?.isFavorite);
+  const activeNeedsDraft = Boolean(
+    puzzleQuery.data?.activePath?.isFavorite
+    || puzzleQuery.data?.activePath?.editSourcePathId
+  );
 
   useEffect(() => {
     if (!puzzleEnabled) return undefined;
-    if (!puzzleQuery.isSuccess || !activeIsFavorite) return undefined;
+    if (!puzzleQuery.isSuccess || !activeNeedsDraft) return undefined;
     if (ensureDraftMutation.isLoading || ensureDraftMutation.isError) return undefined;
     ensureDraftMutation.mutate();
     return undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when active favorite path changes
-  }, [puzzleEnabled, puzzleQuery.isSuccess, activeIsFavorite, puzzleQuery.data?.activePath?.pathId]);
+  }, [puzzleEnabled, puzzleQuery.isSuccess, activeNeedsDraft, puzzleQuery.data?.activePath?.pathId]);
 
   if (needsEmailVerification) {
     return (
@@ -75,7 +78,7 @@ export default function CareerPuzzlePage() {
   const showSpinner =
     puzzleQuery.isLoading ||
     ensureDraftMutation.isLoading ||
-    (puzzleQuery.isSuccess && activeIsFavorite && !ensureDraftMutation.isError);
+    (puzzleQuery.isSuccess && activeNeedsDraft && !ensureDraftMutation.isError);
 
   return (
     <Container maxWidth="lg" disableGutters>

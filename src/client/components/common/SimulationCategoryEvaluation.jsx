@@ -4,6 +4,7 @@ import {
   Button,
   Card,
   CardContent,
+  Chip,
   Typography,
   Grid,
   LinearProgress,
@@ -22,19 +23,13 @@ import {
   DragOverlay,
   KeyboardSensor,
   PointerSensor,
-  closestCorners,
+  pointerWithin,
+  rectIntersection,
+  useDraggable,
   useDroppable,
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
-import {
-  SortableContext,
-  arrayMove,
-  sortableKeyboardCoordinates,
-  useSortable,
-  verticalListSortingStrategy,
-} from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -45,11 +40,18 @@ import {
 import {
   buildCombinedRankingSeenRolesKey,
   getCombinedRankingRowId,
+  getCombinedRankingVisitBaseline,
+  resolveCombinedRankingAccentCategoryKey,
   trackCombinedRankingRolesForVisit,
 } from '../../utils/combinedRankingRoleAccent';
+import { getCategoryColors, rankingPuzzleCategory } from '../careerPuzzle/puzzleVisuals';
 import { getCareerStepMatchScorePercent } from '../../utils/careerStepMatchScore';
 import { getRoleTitleForLocale, getRoleTitleEnglishForMatch } from '../../utils/roleTitleDisplay';
 import { storeSimulationResultDetails } from '../../utils/simulationResultSessionStore';
+import { localizedPuzzleText } from '../../hooks/useCareerPuzzleQueries';
+import { baseUILanguage } from '../../hooks/useProfileQueries';
+import { degreeLevelLabel, titleWithDegree } from '../careerPuzzle/studyProgramTitle';
+import { catalogRankingEvaluation, puzzleSaveKey } from '../../utils/puzzleJobSaves';
 import RoleEvaluationActionButtons from './RoleEvaluationActionButtons';
 import localizedContentService from '../../utils/localizedContentService';
 import { CareerStepRoleInlineBody, RoleFitPreparingPlaceholder } from './CareerStepRoleSections';
@@ -807,7 +809,9 @@ const getRankRowId = (row, fallbackIndex) => {
 };
 
 const getContainerId = (groupKey) => `container:${groupKey}`;
-const getItemId = (groupKey, rowId) => `item:${groupKey}:${rowId}`;
+// The id stays the same when a card changes column. The drop animation measures
+// this node, so a group prefix would send the overlay back to the old column.
+const getItemId = (rowId) => `item:${rowId}`;
 
 const parseContainerId = (id) => {
   if (typeof id !== 'string') return null;
@@ -818,64 +822,72 @@ const parseContainerId = (id) => {
 const parseItemId = (id) => {
   if (typeof id !== 'string') return null;
   if (!id.startsWith('item:')) return null;
-  const parts = id.split(':');
-  if (parts.length < 3) return null;
-  return {
-    groupKey: parts[1],
-    rowId: parts.slice(2).join(':'),
-  };
+  const rowId = id.slice('item:'.length);
+  return rowId ? { rowId } : null;
 };
 
-const SortableRankedRoleCard = React.memo(function SortableRankedRoleCard({
+/** Columns are the only drop targets, so cards in the same group do not shift apart. */
+function categoryContainerCollision(args) {
+  const pointerCollisions = pointerWithin(args);
+  if (pointerCollisions.length > 0) return pointerCollisions;
+  return rectIntersection(args);
+}
+
+function RankingNewChip() {
+  const { t } = useTranslation('dashboard');
+  return (
+    <Chip
+      size="small"
+      label={t('simulation.evaluationFlow.newItem')}
+      sx={{
+        height: 22,
+        mr: 1,
+        fontWeight: 700,
+        color: '#fff',
+        bgcolor: 'var(--color-ootb-action)',
+        verticalAlign: 'middle',
+        '& .MuiChip-label': { px: 0.75 },
+      }}
+    />
+  );
+}
+
+const RankedRoleCard = React.memo(function RankedRoleCard({
   id,
   row,
   groupKey,
-  isOver,
-  onMoveToGroup: _onMoveToGroup,
   onOpenStepDetails,
   onPlanPath,
+  onRemove,
   categoryKey,
+  borderColor = '',
+  isNew = false,
 }) {
   const { t, i18n } = useTranslation('dashboard');
   const {
     attributes,
     listeners,
     setNodeRef,
-    transform,
-    transition,
     isDragging,
-  } = useSortable({
+  } = useDraggable({
     id,
     data: { type: 'item', groupKey, rowId: getRankRowId(row, 0) },
   });
   const role = row.step;
   const displayTitle = getRoleTitleForLocale(row.title, i18n.language);
 
-  const style = useMemo(
-    () => ({
-      transform: CSS.Transform.toString(transform),
-      transition,
-      opacity: isDragging ? 0.4 : 1,
-      willChange: 'transform',
-    }),
-    [transform, transition, isDragging]
-  );
-
   return (
     <Card
       ref={setNodeRef}
-      style={style}
       variant="outlined"
       sx={{
         borderLeft: '4px solid',
-        borderColor: isOver
-          ? 'primary.main'
-          : categoryKey === 'outsideTheBox'
+        borderColor: borderColor
+          || (categoryKey === 'outsideTheBox'
             ? 'var(--color-ootb-action)'
-            : 'var(--color-primary)',
-        backgroundColor: isOver ? 'action.selected' : 'background.paper',
-        boxShadow: isOver ? 3 : 0,
-        transition: 'background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease',
+            : 'var(--color-primary)'),
+        backgroundColor: 'background.paper',
+        opacity: isDragging ? 0.4 : 1,
       }}
     >
       <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
@@ -927,9 +939,7 @@ const SortableRankedRoleCard = React.memo(function SortableRankedRoleCard({
                 overflowWrap: 'anywhere',
               }}
             >
-              <Box component="span" sx={{ color: 'text.secondary', fontWeight: 600, mr: 1 }}>
-                #{row.finalRank}
-              </Box>
+              {isNew ? <RankingNewChip /> : null}
               {displayTitle}
             </Typography>
           </Box>
@@ -988,6 +998,26 @@ const SortableRankedRoleCard = React.memo(function SortableRankedRoleCard({
                 </Tooltip>
               </Box>
             ) : null}
+            {typeof onRemove === 'function' ? (
+              <Box sx={{ flex: { xs: 1, md: 'initial' }, minWidth: 0, width: { md: 'auto' } }}>
+                <Tooltip title={t('simulation.addToPuzzleJob.removeTooltip')} arrow>
+                  <span style={{ display: 'block', width: '100%' }}>
+                    <Button
+                      variant="outlined"
+                      color="inherit"
+                      size="small"
+                      onClick={() => onRemove(row)}
+                      sx={(theme) => ({
+                        ...rankedRowActionSx(theme),
+                        whiteSpace: 'nowrap !important',
+                      })}
+                    >
+                      {t('simulation.addToPuzzleJob.remove')}
+                    </Button>
+                  </span>
+                </Tooltip>
+              </Box>
+            ) : null}
           </Box>
         </Box>
       </CardContent>
@@ -995,16 +1025,230 @@ const SortableRankedRoleCard = React.memo(function SortableRankedRoleCard({
   );
 });
 
-function RankColumn({ groupKey, title, rows, itemIds, overMeta, children, collapsible = false, defaultCollapsed = false }) {
+function catalogCoolCardTitle(row, lang, t) {
+  const raw = typeof row?.title === 'string'
+    ? row.title
+    : localizedPuzzleText(row?.title, lang);
+  const title = raw || row?.entityId || '';
+  if (row?.entityType !== 'studyProgram') return title;
+  return titleWithDegree(title, degreeLevelLabel(t, row.degreeLevel));
+}
+
+/** Catalog item in the ranking. Drag it between Cool, don't know, and Uncool. */
+function CatalogCoolRankCard({
+  id,
+  row,
+  groupKey,
+  onMore,
+  onPlanPath,
+  onRemove,
+  isNew = false,
+}) {
+  const { t } = useTranslation('dashboard');
+  const lang = baseUILanguage();
+  const title = catalogCoolCardTitle(row, lang, t);
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    isDragging,
+  } = useDraggable({
+    id,
+    data: {
+      type: 'item',
+      groupKey,
+      rowId: puzzleSaveKey(row.entityType, row.entityId),
+    },
+  });
+
+  return (
+    <Card
+      ref={setNodeRef}
+      variant="outlined"
+      sx={{
+        borderLeft: '4px solid',
+        borderColor: getCategoryColors(rankingPuzzleCategory(row)).border,
+        backgroundColor: 'background.paper',
+        opacity: isDragging ? 0.4 : 1,
+      }}
+    >
+      <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: { xs: 'stretch', md: 'center' },
+            justifyContent: 'space-between',
+            gap: 1.5,
+            flexDirection: { xs: 'column', md: 'row' },
+          }}
+        >
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: 1.5,
+              flex: 1,
+              minWidth: 0,
+              width: { xs: '100%', md: 'auto' },
+            }}
+          >
+            <Tooltip title={t('simulation.evaluationFlow.tooltips.dragToReorder')} arrow>
+              <Box
+                {...attributes}
+                {...listeners}
+                sx={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  alignSelf: 'center',
+                  color: 'text.secondary',
+                  cursor: 'grab',
+                  pr: 0.5,
+                  flexShrink: 0,
+                  touchAction: 'none',
+                }}
+              >
+                <DragIndicatorIcon fontSize="small" />
+              </Box>
+            </Tooltip>
+            <Typography
+              variant="body1"
+              component="div"
+              sx={{
+                fontWeight: 600,
+                minWidth: 0,
+                flex: 1,
+                wordBreak: 'break-word',
+                overflowWrap: 'anywhere',
+              }}
+            >
+              {isNew ? <RankingNewChip /> : null}
+              {title}
+            </Typography>
+          </Box>
+          <Box
+            sx={{
+              display: 'flex',
+              flexDirection: 'row',
+              alignItems: 'stretch',
+              gap: 1,
+              width: { xs: '100%', md: 'auto' },
+              flexShrink: { md: 0 },
+            }}
+          >
+            <Box sx={{ flex: { xs: 1, md: 'initial' }, minWidth: 0, width: { md: 'auto' } }}>
+              <Tooltip title={t('simulation.evaluationFlow.tooltips.moreDetails')} arrow>
+                <span style={{ display: 'block', width: '100%' }}>
+                  <Button
+                    variant="contained"
+                    color="primary"
+                    size="small"
+                    endIcon={<ArrowForwardIcon sx={{ fontSize: '0.9rem' }} />}
+                    onClick={() => onMore?.(row)}
+                    sx={(theme) => ({
+                      ...rankedRowActionSx(theme),
+                      whiteSpace: 'nowrap !important',
+                    })}
+                  >
+                    {t('simulation.evaluationFlow.actions.more')}
+                  </Button>
+                </span>
+              </Tooltip>
+            </Box>
+            {typeof onPlanPath === 'function' ? (
+              <Box sx={{ flex: { xs: 1, md: 'initial' }, minWidth: 0, width: { md: 'auto' } }}>
+                <Tooltip title={t('simulation.evaluationFlow.tooltips.planPath')} arrow>
+                  <span style={{ display: 'block', width: '100%' }}>
+                    <Button
+                      variant="outlined"
+                      color="primary"
+                      size="small"
+                      endIcon={<RouteIcon sx={{ fontSize: '0.9rem' }} />}
+                      onClick={() => onPlanPath(row)}
+                      sx={(theme) => ({
+                        ...rankedRowActionSx(theme),
+                        whiteSpace: 'nowrap !important',
+                        minWidth: { xs: 0, md: '132px !important' },
+                        flexShrink: 0,
+                      })}
+                    >
+                      {t('simulation.evaluationFlow.actions.planPath')}
+                    </Button>
+                  </span>
+                </Tooltip>
+              </Box>
+            ) : null}
+            {typeof onRemove === 'function' ? (
+              <Box sx={{ flex: { xs: 1, md: 'initial' }, minWidth: 0, width: { md: 'auto' } }}>
+                <Tooltip title={t('simulation.addToPuzzleJob.removeTooltip')} arrow>
+                  <span style={{ display: 'block', width: '100%' }}>
+                    <Button
+                      variant="outlined"
+                      color="inherit"
+                      size="small"
+                      onClick={() => onRemove(row)}
+                      sx={(theme) => ({
+                        ...rankedRowActionSx(theme),
+                        whiteSpace: 'nowrap !important',
+                      })}
+                    >
+                      {t('simulation.addToPuzzleJob.remove')}
+                    </Button>
+                  </span>
+                </Tooltip>
+              </Box>
+            ) : null}
+          </Box>
+        </Box>
+      </CardContent>
+    </Card>
+  );
+}
+
+function RankColumn({
+  groupKey,
+  title,
+  rows,
+  overGroupKey,
+  forceOpen = false,
+  children,
+  collapsible = false,
+  defaultCollapsed = false,
+  showWhenEmpty = false,
+  expandToken = 0,
+  expandTokenReady = true,
+}) {
   const { t } = useTranslation('dashboard');
   const [collapsed, setCollapsed] = useState(defaultCollapsed);
+  const expandTokenRef = useRef(expandToken);
+  const expandBaselineSetRef = useRef(expandTokenReady);
+  useEffect(() => {
+    // The first count after data is ready is the page-entry baseline. Growing past
+    // that still opens the group; arriving with existing items does not.
+    if (!expandTokenReady) {
+      expandTokenRef.current = expandToken;
+      return;
+    }
+    if (!expandBaselineSetRef.current) {
+      expandBaselineSetRef.current = true;
+      expandTokenRef.current = expandToken;
+      return;
+    }
+    if (expandToken > expandTokenRef.current) setCollapsed(false);
+    expandTokenRef.current = expandToken;
+  }, [expandToken, expandTokenReady]);
   const containerId = getContainerId(groupKey);
   const { setNodeRef } = useDroppable({
     id: containerId,
     data: { type: 'container', groupKey },
   });
-  const isOverContainer = overMeta?.groupKey === groupKey && overMeta?.overType === 'container';
-  const showRoleList = !collapsible || !collapsed;
+  const isOverContainer = overGroupKey === groupKey;
+  // Open before paint so a card dropped into a collapsed column is measurable
+  // and the overlay can land on it instead of the column it left.
+  if (collapsible && forceOpen && collapsed) {
+    setCollapsed(false);
+  }
+  const showRoleList = !collapsible || isOverContainer || forceOpen || !collapsed;
+  const hasContent = rows.length > 0 || showWhenEmpty;
 
   return (
     <Box
@@ -1052,31 +1296,29 @@ function RankColumn({ groupKey, title, rows, itemIds, overMeta, children, collap
         </Typography>
       </Box>
       {showRoleList ? (
-        <SortableContext items={itemIds} strategy={verticalListSortingStrategy}>
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-            {rows.length ? (
-              children
-            ) : (
-              <Box
-                sx={{
-                  minHeight: 56,
-                  borderRadius: 1,
-                  border: '1px dashed',
-                  borderColor: isOverContainer ? 'primary.main' : 'divider',
-                  backgroundColor: isOverContainer ? 'primary.50' : 'action.hover',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  transition: 'all 140ms ease',
-                }}
-              >
-                <Typography variant="caption" color="text.secondary">
-                  {t('simulation.evaluationFlow.dropHere')}
-                </Typography>
-              </Box>
-            )}
-          </Box>
-        </SortableContext>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+          {hasContent ? (
+            children
+          ) : (
+            <Box
+              sx={{
+                minHeight: 56,
+                borderRadius: 1,
+                border: '1px dashed',
+                borderColor: isOverContainer ? 'primary.main' : 'divider',
+                backgroundColor: isOverContainer ? 'primary.50' : 'action.hover',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                transition: 'all 140ms ease',
+              }}
+            >
+              <Typography variant="caption" color="text.secondary">
+                {t('simulation.evaluationFlow.dropHere')}
+              </Typography>
+            </Box>
+          )}
+        </Box>
       ) : null}
     </Box>
   );
@@ -1096,11 +1338,22 @@ export function RankedGroupsView({
   onReorderRankedRoles,
   onPlanPath,
   onOpenStepDetails = null,
+  catalogCoolRows = [],
+  onOpenCatalogCool,
+  onPlanCatalogCool,
+  onMoveCatalogItem,
+  onRemoveCatalogItem,
+  onRemoveRankedRole,
+  puzzleCategoryColors = false,
+  catalogSeenReady = true,
 }) {
   const navigate = useNavigate();
   const { t, i18n } = useTranslation('dashboard');
   const [activeId, setActiveId] = useState(null);
-  const [overMeta, setOverMeta] = useState(null);
+  const [overGroupKey, setOverGroupKey] = useState(null);
+  // Column chosen on drop, applied before saved data catches up so the overlay
+  // animates into the new column instead of back to the old one.
+  const [placedGroup, setPlacedGroup] = useState({});
   const getRowCategoryKey = resolveRowCategoryKey || (() => categoryKey);
   const seenRolesStorageKey = useMemo(
     () =>
@@ -1112,13 +1365,18 @@ export function RankedGroupsView({
     [isViewingSavedSimulation, savedSimulationId, simulationIdForCards]
   );
 
-  // Track ranked roles for this tab visit so later inserts stay "new" (red) until a full reload.
-  // Do not write localStorage here — that would clear the red state on SPA navigate-away/back.
+  // Track items shown this visit so later inserts keep the New label until a full reload.
+  // Wait for catalog saves before the first baseline, so a slow load is not marked new.
+  // Do not write localStorage here — that would clear the New label on SPA navigate-away/back.
   useEffect(() => {
-    const ids = (rankedRows || []).map(getCombinedRankingRowId).filter(Boolean);
+    if (puzzleCategoryColors && !catalogSeenReady) return;
+    const ids = [
+      ...(rankedRows || []).map(getCombinedRankingRowId),
+      ...(catalogCoolRows || []).map((row) => puzzleSaveKey(row.entityType, row.entityId)),
+    ].filter(Boolean);
     if (!ids.length) return;
     trackCombinedRankingRolesForVisit(seenRolesStorageKey, ids);
-  }, [rankedRows, seenRolesStorageKey]);
+  }, [rankedRows, catalogCoolRows, catalogSeenReady, puzzleCategoryColors, seenRolesStorageKey]);
 
   const openStepDetails = (role) => {
     if (typeof onOpenStepDetails === 'function') {
@@ -1144,21 +1402,62 @@ export function RankedGroupsView({
     useSensor(PointerSensor, {
       activationConstraint: { distance: 6 },
     }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    })
+    useSensor(KeyboardSensor)
   );
+
+  const actualGroupFor = useCallback((rowId) => {
+    const ranked = (rankedRows || []).find((row, index) => getRankRowId(row, index) === rowId);
+    if (ranked) return GROUP_KEYS.includes(ranked.userEvaluation) ? ranked.userEvaluation : null;
+    const catalog = (catalogCoolRows || []).find((row) => (
+      puzzleSaveKey(row.entityType, row.entityId) === rowId
+    ));
+    return catalog ? catalogRankingEvaluation(catalog) : null;
+  }, [rankedRows, catalogCoolRows]);
+
+  useEffect(() => {
+    setPlacedGroup((current) => {
+      const ids = Object.keys(current);
+      if (!ids.length) return current;
+      let changed = false;
+      const next = {};
+      ids.forEach((rowId) => {
+        const actual = actualGroupFor(rowId);
+        if (actual == null || actual === current[rowId]) {
+          changed = true;
+          return;
+        }
+        next[rowId] = current[rowId];
+      });
+      return changed ? next : current;
+    });
+  }, [actualGroupFor]);
 
   // Columns = rankedRows grouped by userEvaluation (roles[] SoT via getRankedBoard). No localStorage overlay.
   const groups = useMemo(() => {
     const grouped = { keep: [], skip: [], dislike: [] };
     (rankedRows || []).forEach((row, index) => {
-      if (grouped[row.userEvaluation]) {
-        grouped[row.userEvaluation].push({ ...row, _dndId: getRankRowId(row, index) });
+      const dndId = getRankRowId(row, index);
+      const groupKey = placedGroup[dndId] || row.userEvaluation;
+      if (grouped[groupKey]) {
+        grouped[groupKey].push({ ...row, _dndId: dndId, userEvaluation: groupKey });
       }
     });
     return grouped;
-  }, [rankedRows]);
+  }, [rankedRows, placedGroup]);
+
+  const catalogByGroup = useMemo(() => {
+    const grouped = { keep: [], skip: [], dislike: [] };
+    (catalogCoolRows || []).forEach((row) => {
+      const dndId = puzzleSaveKey(row.entityType, row.entityId);
+      const groupKey = placedGroup[dndId] || catalogRankingEvaluation(row);
+      grouped[groupKey].push({
+        ...row,
+        _dndId: dndId,
+        userEvaluation: groupKey,
+      });
+    });
+    return grouped;
+  }, [catalogCoolRows, placedGroup]);
 
   const idToLocation = useMemo(() => {
     const map = new Map();
@@ -1169,6 +1468,16 @@ export function RankedGroupsView({
     });
     return map;
   }, [groups]);
+
+  const catalogLocations = useMemo(() => {
+    const map = new Map();
+    GROUP_KEYS.forEach((groupKey) => {
+      catalogByGroup[groupKey].forEach((row, index) => {
+        map.set(row._dndId, { groupKey, index, row });
+      });
+    });
+    return map;
+  }, [catalogByGroup]);
 
   const applyMoveAndPersist = (nextGroups) => {
     if (typeof onReorderRankedRoles !== 'function') return;
@@ -1181,7 +1490,8 @@ export function RankedGroupsView({
     onReorderRankedRoles(flattened);
   };
 
-  const moveRoleById = (rowId, sourceGroup, targetGroup, targetIndex) => {
+  const moveRoleById = (rowId, sourceGroup, targetGroup) => {
+    if (!targetGroup || sourceGroup === targetGroup) return;
     const nextGroups = {
       keep: [...groups.keep],
       skip: [...groups.skip],
@@ -1190,21 +1500,13 @@ export function RankedGroupsView({
     const sourceIdx = nextGroups[sourceGroup].findIndex((row) => row._dndId === rowId);
     if (sourceIdx < 0) return;
 
-    if (sourceGroup === targetGroup) {
-      nextGroups[sourceGroup] = arrayMove(nextGroups[sourceGroup], sourceIdx, targetIndex);
-      applyMoveAndPersist(nextGroups);
-      return;
-    }
-
     const [picked] = nextGroups[sourceGroup].splice(sourceIdx, 1);
     if (!picked) return;
-    const withNewCategory = {
+    nextGroups[targetGroup].push({
       ...picked,
       userEvaluation: targetGroup,
       step: { ...picked.step, userEvaluation: targetGroup },
-    };
-    const clampedIndex = Math.max(0, Math.min(targetIndex, nextGroups[targetGroup].length));
-    nextGroups[targetGroup].splice(clampedIndex, 0, withNewCategory);
+    });
     applyMoveAndPersist(nextGroups);
   };
 
@@ -1213,75 +1515,80 @@ export function RankedGroupsView({
   };
 
   const handleDragOver = (event) => {
-    const overId = event.over?.id;
-    if (!overId) {
-      setOverMeta(null);
+    const sourceGroup = event.active?.data?.current?.groupKey;
+    const targetGroup = parseContainerId(event.over?.id);
+    if (!sourceGroup || !targetGroup || targetGroup === sourceGroup) {
+      setOverGroupKey(null);
       return;
     }
-    const parsedContainer = parseContainerId(overId);
-    if (parsedContainer) {
-      setOverMeta({ groupKey: parsedContainer, overType: 'container' });
-      return;
-    }
-    const parsedItem = parseItemId(overId);
-    if (parsedItem) {
-      setOverMeta({ groupKey: parsedItem.groupKey, overType: 'item', overId });
-      return;
-    }
-    setOverMeta(null);
+    setOverGroupKey(targetGroup);
   };
 
   const handleDragCancel = () => {
     setActiveId(null);
-    setOverMeta(null);
+    setOverGroupKey(null);
   };
 
   const handleDragEnd = (event) => {
     const { active, over } = event;
     setActiveId(null);
-    setOverMeta(null);
+    setOverGroupKey(null);
     if (!over) return;
 
     const activeMeta = parseItemId(active.id);
-    if (!activeMeta) return;
+    const sourceGroup = active.data?.current?.groupKey;
+    const targetGroup = parseContainerId(over.id);
+    if (!activeMeta || !sourceGroup || !targetGroup || targetGroup === sourceGroup) return;
 
-    const overContainer = parseContainerId(over.id);
-    if (overContainer) {
-      const targetIndex = groups[overContainer]?.length ?? 0;
-      moveRoleById(activeMeta.rowId, activeMeta.groupKey, overContainer, targetIndex);
+    setPlacedGroup((current) => (
+      current[activeMeta.rowId] === targetGroup
+        ? current
+        : { ...current, [activeMeta.rowId]: targetGroup }
+    ));
+
+    const catalogHit = catalogLocations.get(activeMeta.rowId);
+    if (catalogHit) {
+      onMoveCatalogItem?.(catalogHit.row, targetGroup);
       return;
     }
-
-    const overMetaItem = parseItemId(over.id);
-    if (!overMetaItem) return;
-    const targetLocation = idToLocation.get(overMetaItem.rowId);
-    if (!targetLocation) return;
-    moveRoleById(activeMeta.rowId, activeMeta.groupKey, targetLocation.groupKey, targetLocation.index);
+    moveRoleById(activeMeta.rowId, sourceGroup, targetGroup);
   };
-
-  const handleMoveToGroup = (sourceGroup, rowId, targetGroup) => {
-    const targetIndex = groups[targetGroup]?.length ?? 0;
-    moveRoleById(rowId, sourceGroup, targetGroup, targetIndex);
-  };
-
-  const itemIdsByGroup = useMemo(
-    () => ({
-      keep: groups.keep.map((row) => getItemId('keep', row._dndId)),
-      skip: groups.skip.map((row) => getItemId('skip', row._dndId)),
-      dislike: groups.dislike.map((row) => getItemId('dislike', row._dndId)),
-    }),
-    [groups]
-  );
 
   const activeCard = useMemo(() => {
     const parsed = parseItemId(activeId);
     if (!parsed) return null;
     const location = idToLocation.get(parsed.rowId);
-    if (!location) return null;
-    const row = groups[location.groupKey][location.index];
-    if (!row) return null;
-    return { row, groupKey: location.groupKey };
-  }, [activeId, idToLocation, groups]);
+    if (location) {
+      const row = groups[location.groupKey][location.index];
+      if (!row) return null;
+      return { row, groupKey: location.groupKey, catalog: false };
+    }
+    const catalogHit = catalogLocations.get(parsed.rowId);
+    if (!catalogHit) return null;
+    return { row: catalogHit.row, groupKey: catalogHit.groupKey, catalog: true };
+  }, [activeId, idToLocation, groups, catalogLocations]);
+
+  const renderCatalogCards = (groupKey) => catalogByGroup[groupKey].map((row) => {
+    const id = getItemId(row._dndId);
+    return (
+      <CatalogCoolRankCard
+        key={id}
+        id={id}
+        row={row}
+        groupKey={groupKey}
+        onMore={onOpenCatalogCool}
+        onPlanPath={onPlanCatalogCool}
+        onRemove={onRemoveCatalogItem}
+        isNew={
+          puzzleCategoryColors
+          && resolveCombinedRankingAccentCategoryKey(
+            { id: row._dndId },
+            getCombinedRankingVisitBaseline(seenRolesStorageKey)
+          ) === 'outsideTheBox'
+        }
+      />
+    );
+  });
 
   return (
     <Box>
@@ -1294,7 +1601,7 @@ export function RankedGroupsView({
 
       <DndContext
         sensors={sensors}
-        collisionDetection={closestCorners}
+        collisionDetection={categoryContainerCollision}
         onDragStart={handleDragStart}
         onDragOver={handleDragOver}
         onDragEnd={handleDragEnd}
@@ -1303,78 +1610,99 @@ export function RankedGroupsView({
         <RankColumn
           groupKey="keep"
           title={t('simulation.evaluationFlow.actions.keep')}
-          rows={groups.keep}
-          itemIds={itemIdsByGroup.keep}
-          overMeta={overMeta}
+          rows={[...groups.keep, ...catalogByGroup.keep]}
+          overGroupKey={overGroupKey}
+          forceOpen={Object.values(placedGroup).includes('keep')}
         >
           {groups.keep.map((row) => {
-            const id = getItemId('keep', row._dndId);
+            const id = getItemId(row._dndId);
             return (
-              <SortableRankedRoleCard
+              <RankedRoleCard
                 key={id}
                 id={id}
                 row={row}
                 groupKey="keep"
-                isOver={overMeta?.overType === 'item' && overMeta?.overId === id}
-                onMoveToGroup={handleMoveToGroup}
                 onOpenStepDetails={openStepDetails}
                 onPlanPath={onPlanPath}
+                onRemove={onRemoveRankedRole}
                 categoryKey={getRowCategoryKey(row)}
+                borderColor={
+                  puzzleCategoryColors
+                    ? getCategoryColors(rankingPuzzleCategory(row)).border
+                    : ''
+                }
+                isNew={puzzleCategoryColors && getRowCategoryKey(row) === 'outsideTheBox'}
               />
             );
           })}
+          {renderCatalogCards('keep')}
         </RankColumn>
         <RankColumn
           groupKey="skip"
           title={t('simulation.evaluationFlow.actions.skip')}
-          rows={groups.skip}
-          itemIds={itemIdsByGroup.skip}
-          overMeta={overMeta}
+          rows={[...groups.skip, ...catalogByGroup.skip]}
+          overGroupKey={overGroupKey}
+          forceOpen={Object.values(placedGroup).includes('skip')}
           collapsible
           defaultCollapsed
+          expandToken={catalogByGroup.skip.length}
+          expandTokenReady={catalogSeenReady}
         >
           {groups.skip.map((row) => {
-            const id = getItemId('skip', row._dndId);
+            const id = getItemId(row._dndId);
             return (
-              <SortableRankedRoleCard
+              <RankedRoleCard
                 key={id}
                 id={id}
                 row={row}
                 groupKey="skip"
-                isOver={overMeta?.overType === 'item' && overMeta?.overId === id}
-                onMoveToGroup={handleMoveToGroup}
                 onOpenStepDetails={openStepDetails}
                 onPlanPath={onPlanPath}
+                onRemove={onRemoveRankedRole}
                 categoryKey={getRowCategoryKey(row)}
+                borderColor={
+                  puzzleCategoryColors
+                    ? getCategoryColors(rankingPuzzleCategory(row)).border
+                    : ''
+                }
+                isNew={puzzleCategoryColors && getRowCategoryKey(row) === 'outsideTheBox'}
               />
             );
           })}
+          {renderCatalogCards('skip')}
         </RankColumn>
         <RankColumn
           groupKey="dislike"
           title={t('simulation.evaluationFlow.actions.dislike')}
-          rows={groups.dislike}
-          itemIds={itemIdsByGroup.dislike}
-          overMeta={overMeta}
+          rows={[...groups.dislike, ...catalogByGroup.dislike]}
+          overGroupKey={overGroupKey}
+          forceOpen={Object.values(placedGroup).includes('dislike')}
           collapsible
-          defaultCollapsed
+          defaultCollapsed={catalogByGroup.dislike.length === 0}
+          expandToken={catalogByGroup.dislike.length}
         >
           {groups.dislike.map((row) => {
-            const id = getItemId('dislike', row._dndId);
+            const id = getItemId(row._dndId);
             return (
-              <SortableRankedRoleCard
+              <RankedRoleCard
                 key={id}
                 id={id}
                 row={row}
                 groupKey="dislike"
-                isOver={overMeta?.overType === 'item' && overMeta?.overId === id}
-                onMoveToGroup={handleMoveToGroup}
                 onOpenStepDetails={openStepDetails}
                 onPlanPath={onPlanPath}
+                onRemove={onRemoveRankedRole}
                 categoryKey={getRowCategoryKey(row)}
+                borderColor={
+                  puzzleCategoryColors
+                    ? getCategoryColors(rankingPuzzleCategory(row)).border
+                    : ''
+                }
+                isNew={puzzleCategoryColors && getRowCategoryKey(row) === 'outsideTheBox'}
               />
             );
           })}
+          {renderCatalogCards('dislike')}
         </RankColumn>
 
         <DragOverlay dropAnimation={{ duration: 180, easing: 'ease-out' }}>
@@ -1386,15 +1714,27 @@ export function RankedGroupsView({
                 borderRadius: 1,
               }}
             >
-              <Card variant="outlined">
+              <Card
+                variant="outlined"
+                sx={{
+                  borderLeft: '4px solid',
+                  borderColor: puzzleCategoryColors
+                    ? getCategoryColors(rankingPuzzleCategory(activeCard.row)).border
+                    : (getRowCategoryKey(activeCard.row) === 'outsideTheBox'
+                      ? 'var(--color-ootb-action)'
+                      : 'var(--color-primary)'),
+                }}
+              >
                 <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                     <DragIndicatorIcon fontSize="small" color="action" />
                     <Typography variant="body1" sx={{ fontWeight: 600 }}>
-                      <Box component="span" sx={{ color: 'text.secondary', fontWeight: 600, mr: 1 }}>
-                        #{activeCard.row.finalRank}
-                      </Box>
-                      {getRoleTitleForLocale(activeCard.row.title, i18n.language)}
+                      {puzzleCategoryColors && !activeCard.catalog && getRowCategoryKey(activeCard.row) === 'outsideTheBox' ? (
+                        <RankingNewChip />
+                      ) : null}
+                      {activeCard.catalog
+                        ? catalogCoolCardTitle(activeCard.row, baseUILanguage(), t)
+                        : getRoleTitleForLocale(activeCard.row.title, i18n.language)}
                     </Typography>
                   </Box>
                 </CardContent>

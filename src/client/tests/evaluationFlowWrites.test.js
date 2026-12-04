@@ -2,6 +2,9 @@ const {
   createInitialEvaluationFlow,
   promoteCategoryToRanked,
   getRankedBoard,
+  buildCombinedRankedRows,
+  areBothSimulationRankingsComplete,
+  patchFlowRoleFromSource,
 } = require('../utils/simulationRoleRanking');
 const {
   commitEvaluationFlowRole,
@@ -9,6 +12,8 @@ const {
   reorderEvaluationFlowRanked,
   reorderEvaluationFlowCombined,
   skipEvaluationFlowOutsideTheBox,
+  hideRankedRoleOnOverview,
+  restoreRankedRoleOnOverview,
 } = require('../utils/evaluationFlowWrites');
 
 function makeFlow() {
@@ -71,5 +76,36 @@ describe('evaluationFlowWrites', () => {
     const skipped = skipEvaluationFlowOutsideTheBox(flow);
     expect(skipped.outsideTheBoxDeferred).toBe(true);
     expect(skipEvaluationFlowOutsideTheBox(skipped)).toBe(skipped);
+  });
+
+  it('hides a ranked role from the overview and keeps the ranking complete', () => {
+    let flow = makeFlow();
+    flow = commitEvaluationFlowRole(flow, 'nextSteps', 'a', 'keep');
+    flow = commitEvaluationFlowRole(flow, 'nextSteps', 'b', 'skip');
+    flow = commitEvaluationFlowRole(flow, 'outsideTheBox', 'c', 'dislike');
+    expect(areBothSimulationRankingsComplete(flow)).toBe(true);
+
+    const hidden = hideRankedRoleOnOverview(flow, { id: 'a', step: { escoId: 'e1' } });
+    const role = hidden.roles.find((item) => item.id === 'a');
+    expect(role.userEvaluation).toBe('keep');
+    expect(role.removedFromOverview).toBe(true);
+    expect(areBothSimulationRankingsComplete(hidden)).toBe(true);
+    expect(getRankedBoard(hidden, 'nextSteps').map((row) => row.id)).toEqual(
+      expect.arrayContaining(['a', 'b'])
+    );
+    expect(buildCombinedRankedRows(hidden).map((row) => row.id)).toEqual(
+      expect.arrayContaining(['b', 'c'])
+    );
+    expect(buildCombinedRankedRows(hidden).some((row) => row.id === 'a')).toBe(false);
+
+    const patched = patchFlowRoleFromSource(role, { title: 'A localized' }, 'nextSteps');
+    expect(patched.removedFromOverview).toBe(true);
+    expect(patched.userEvaluation).toBe('keep');
+
+    const restored = restoreRankedRoleOnOverview(hidden, 'e1');
+    expect(restored.roles.find((item) => item.id === 'a').removedFromOverview).toBe(false);
+    expect(restored.roles.find((item) => item.id === 'a').userEvaluation).toBe('keep');
+    expect(buildCombinedRankedRows(restored).some((row) => row.id === 'a')).toBe(true);
+    expect(hideRankedRoleOnOverview(hidden, { id: 'a', step: { escoId: 'e1' } })).toBe(hidden);
   });
 });

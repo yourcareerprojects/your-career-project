@@ -9,6 +9,9 @@ const { corsOptions } = require('./config/corsOptions');
 
 const authRoutes = require('./routes/auth');
 const occupationsRoutes = require('./routes/occupations');
+const careerPuzzleRoutes = require('./routes/careerPuzzle');
+const catalogRoutes = require('./routes/catalog');
+const exploreRoutes = require('./routes/explore');
 const languageResolutionMiddleware = require('./middleware/languageResolution');
 
 const app = express();
@@ -20,6 +23,9 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use('/api', languageResolutionMiddleware);
 app.use('/api/auth', authRoutes);
 app.use('/api/occupations', occupationsRoutes);
+app.use('/api/career-puzzle', careerPuzzleRoutes);
+app.use('/api/catalog', catalogRoutes);
+app.use('/api/explore', exploreRoutes);
 
 module.exports = app;
 

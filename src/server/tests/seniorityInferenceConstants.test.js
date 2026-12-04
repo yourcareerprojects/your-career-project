@@ -30,8 +30,17 @@ describe('inferHighestDegreeFromText', () => {
   });
 
   test('maps Abitur without matching fachabitur', () => {
-    expect(inferHighestDegreeFromText('Abitur 2018')).toBe('high_school');
+    expect(inferHighestDegreeFromText('Abitur 2018')).toBe('abitur');
     expect(inferHighestDegreeFromText('Fachabitur')).toBe('fachabitur');
+    expect(inferHighestDegreeFromText('Fachgebundene Hochschulreife')).toBe('fachgebundene_hochschulreife');
+  });
+
+  test('maps vocational school qualifications', () => {
+    expect(inferHighestDegreeFromText('Abgeschlossene Ausbildung')).toBe('anerkannter_ausbildungsberuf');
+    expect(inferHighestDegreeFromText('Staatlich geprüfter Techniker')).toBe('techniker');
+    expect(inferHighestDegreeFromText('Meisterbrief')).toBe('meister');
+    expect(inferHighestDegreeFromText('Staatlich geprüfter Betriebswirt')).toBe('staatlich_gepruefter_betriebswirt');
+    expect(inferHighestDegreeFromText('Staatlich anerkannter Erzieher')).toBe('staatlich_anerkannter_erzieher');
   });
 });
 

@@ -16,6 +16,7 @@ import SavedCareerPaths from './pages/SavedCareerPaths';
 import SavedCareerPathEditPage from './pages/SavedCareerPathEditPage';
 import RoleSearch from './pages/RoleSearch';
 import RoleDetails from './pages/RoleDetails';
+import ExploreCatalogDetail from './pages/ExploreCatalogDetail';
 import SavedSearchHub from './pages/SavedSearchHub';
 import HistoryPage from './pages/HistoryPage';
 import Settings from './pages/Settings';
@@ -229,6 +230,9 @@ const App = () => {
                   <Route path="/saved-search" element={<SavedSearchHub />} />
                   <Route path="/history" element={<HistoryPage />} />
                   <Route path="/explore-roles" element={<RoleSearch />} />
+                  <Route path="/explore/schoolform/:entityId" element={<ExploreCatalogDetail entityType="schoolform" />} />
+                  <Route path="/explore/apprenticeship/:entityId" element={<ExploreCatalogDetail entityType="apprenticeship" />} />
+                  <Route path="/explore/study-program/:entityId" element={<ExploreCatalogDetail entityType="studyProgram" />} />
                   <Route path="/role/:escoId" element={<RoleDetails />} />
                 </Route>
               </Route>

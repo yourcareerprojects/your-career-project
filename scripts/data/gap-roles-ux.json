@@ -1,0 +1,78 @@
+[
+  {
+    "escoId": "de-cleanup2026-user-researcher",
+    "code": null,
+    "iscoGroup": "2511",
+    "domain": "Software",
+    "title": { "en": "User Researcher", "de": "User Researcher*in" },
+    "description": {
+      "en": "User researchers study how people use a product. They are responsible for analysing behaviour, evaluating friction in a journey, and developing findings a team can use. They apply specialist knowledge of user research. Their expertise is this research with users.",
+      "de": "User Researcher*innen untersuchen, wie Menschen ein Produkt nutzen. Sie beobachten Verhalten, bewerten Reibung in der Nutzung und erarbeiten Befunde, die ein Team verwenden kann. Ihr Fachgebiet ist diese Forschung mit Nutzer*innen."
+    },
+    "altTitles": ["UX Researcher"],
+    "altTitlesDe": ["User Researcher", "Nutzerforscher*in", "UX-Researcher*in"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Interview Studies", "Usability Observation", "Research Planning", "Participant Recruitment", "Insight Synthesis", "Journey Mapping", "Research Reporting", "Product Questions"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-accessibility-lead",
+    "code": null,
+    "iscoGroup": "2421",
+    "domain": "Software",
+    "title": { "en": "Accessibility Lead", "de": "Leiter*in Barrierefreiheit" },
+    "description": {
+      "en": "Accessibility leads lead how a product or service is made usable for more people. They supervise accessibility work, coordinate design and engineering, and manage the accessibility programme. They plan and organise reviews against accessibility criteria. The post is this lead of accessibility.",
+      "de": "Leiter*innen für Barrierefreiheit führen, wie ein Produkt oder ein Dienst für mehr Menschen nutzbar wird. Sie verantworten Prüfungen, Gestaltung und technische Umsetzung. Das Amt ist diese Leitung der Barrierefreiheit."
+    },
+    "altTitles": ["Head of Accessibility"],
+    "altTitlesDe": ["Accessibility Lead", "Leiter Barrierefreiheit", "Leiterin Barrierefreiheit"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Accessibility Criteria", "Inclusive Design", "Audit Reviews", "Team Supervision", "Assistive Technology", "Review Planning", "Barrier Removal", "Coordinate Reviews"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-games-support",
+    "code": null,
+    "iscoGroup": "3512",
+    "domain": "Software",
+    "title": { "en": "Games Support Agent", "de": "Games-Support*in" },
+    "description": {
+      "en": "Games support agents help players with a game. They carry out the routine of tickets, account questions, and technical faults. They follow instructions for known issues and player requests. Their work is this player support.",
+      "de": "Games-Support*innen helfen Spieler*innen bei einem Spiel. Sie bearbeiten Tickets, Kontenfragen und technische Störungen und folgen den bekannten Lösungen. Ihre Arbeit ist dieser Spielersupport."
+    },
+    "altTitles": ["Games Customer Support"],
+    "altTitlesDe": ["Games Support", "Spielesupport*in", "Games-Support-Mitarbeiter*in"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Player Tickets", "Account Questions", "Known Issues", "Game Faults", "Player Requests", "Support Records", "Platform Knowledge", "Response Templates"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-design-thinking-coach",
+    "code": null,
+    "iscoGroup": "2421",
+    "domain": "Economy",
+    "title": { "en": "Design Thinking Coach", "de": "Design-Thinking-Coach*in" },
+    "description": {
+      "en": "Design thinking coaches guide teams through understanding a problem and trying solutions. They are responsible for analysing a challenge with a team, evaluating ideas, and developing a next experiment. They apply specialist knowledge of design thinking. Their expertise is this facilitation.",
+      "de": "Design-Thinking-Coaches begleiten Teams dabei, ein Problem zu verstehen und Lösungen auszuprobieren. Sie arbeiten eine Herausforderung mit dem Team durch, bewerten Ideen und planen den nächsten Versuch. Ihr Fachgebiet ist diese Moderation."
+    },
+    "altTitles": ["Design-Thinking Coach"],
+    "altTitlesDe": ["Design Thinking Coach", "Design-Thinking Coach"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Problem Framing", "Team Workshops", "Idea Trials", "Prototype Reviews", "Facilitation", "Insight Notes", "Workshop Design", "Experiment Planning"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  }
+]

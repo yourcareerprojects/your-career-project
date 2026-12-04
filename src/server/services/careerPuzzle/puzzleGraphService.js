@@ -6,8 +6,14 @@ const {
   normalizePuzzleCategory,
 } = require('../../../constants/puzzleCategories');
 
-/** Max next steps shown per category in the Career Puzzle picker. */
+/** Max next steps shown at once per category in the Career Puzzle picker. */
 const NEXT_STEPS_PER_CATEGORY = 3;
+
+/**
+ * Ranked ordinary next steps kept per category.
+ * The picker loads NEXT_STEPS_PER_CATEGORY at a time and can move through this pool.
+ */
+const NEXT_STEPS_POOL_PER_CATEGORY = 99;
 
 /** Max candidates fetched before per-category merge (categories × per-category cap). */
 const NEXT_STEPS_FETCH_CEILING = PUZZLE_CATEGORIES.length * NEXT_STEPS_PER_CATEGORY;
@@ -19,7 +25,7 @@ const NEXT_STEPS_HARD_CAP = NEXT_STEPS_FETCH_CEILING;
 const MAX_USER_PATH_STEPS = 3;
 
 /** Max locked profile / "from your profile" pieces per path. */
-const MAX_LOCKED_PROFILE_STEPS = 5;
+const MAX_LOCKED_PROFILE_STEPS = 10;
 
 /** Minimum locked profile pieces that must remain on a path. */
 const MIN_LOCKED_PROFILE_STEPS = 2;
@@ -30,6 +36,19 @@ const MIN_LOCKED_PROFILE_STEPS = 2;
  */
 function countUserAddedSteps(path) {
   return (path?.nodes || []).filter((n) => !n.locked).length;
+}
+
+/**
+ * Unlocked steps that use the three-step plan.
+ * A searched goal beyond an open gap does not use a slot, so the hole in
+ * front of it can hold three steps and the goal is the fourth.
+ * @param {{ nodes?: Array<{ locked?: boolean, instanceId?: string }>, gapBeforeInstanceId?: string|null }} path
+ */
+function countPlanningSteps(path) {
+  const goalId = String(path?.gapBeforeInstanceId || '');
+  return (path?.nodes || []).filter((node) => (
+    !node.locked && (!goalId || node.instanceId !== goalId)
+  )).length;
 }
 
 /**
@@ -44,7 +63,7 @@ function countLockedProfileSteps(path) {
  * @param {{ nodes?: Array<{ locked?: boolean }> }} path
  */
 function isAtUserStepLimit(path, limit = MAX_USER_PATH_STEPS) {
-  return countUserAddedSteps(path) >= limit;
+  return countPlanningSteps(path) >= limit;
 }
 
 /**
@@ -227,14 +246,6 @@ async function hasActiveEdge(fromPieceId, toPieceId) {
   return Boolean(edge);
 }
 
-/**
- * Count outgoing active edges (used to decide education fallback for exp.* tips).
- */
-async function countOutgoingEdges(fromPieceId) {
-  if (!fromPieceId) return 0;
-  return PuzzleEdge.countDocuments({ fromPieceId, status: 'active' });
-}
-
 function serializePiece(piece) {
   if (!piece) return null;
   return {
@@ -246,6 +257,8 @@ function serializePiece(piece) {
     localeScope: piece.localeScope,
     careerPathId: piece.careerPathId ? String(piece.careerPathId) : null,
     escoId: piece.escoId || null,
+    entityType: piece.entityType || null,
+    entityId: piece.entityId || null,
     tags: piece.tags || [],
     visual: piece.visual || {},
     status: piece.status,
@@ -259,12 +272,14 @@ function newId() {
 
 module.exports = {
   NEXT_STEPS_PER_CATEGORY,
+  NEXT_STEPS_POOL_PER_CATEGORY,
   NEXT_STEPS_FETCH_CEILING,
   NEXT_STEPS_HARD_CAP,
   MAX_USER_PATH_STEPS,
   MAX_LOCKED_PROFILE_STEPS,
   MIN_LOCKED_PROFILE_STEPS,
   countUserAddedSteps,
+  countPlanningSteps,
   countLockedProfileSteps,
   isAtUserStepLimit,
   isAtLockedProfileStepLimit,
@@ -274,7 +289,6 @@ module.exports = {
   mergeNextSteps,
   mergeNextStepsByCategory,
   hasActiveEdge,
-  countOutgoingEdges,
   serializePiece,
   newId,
 };

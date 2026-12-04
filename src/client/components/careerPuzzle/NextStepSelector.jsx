@@ -1,22 +1,34 @@
 ﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Autocomplete,
   Box,
   Button,
   Chip,
   CircularProgress,
+  InputAdornment,
   Stack,
+  TextField,
   Typography,
   keyframes,
 } from '@mui/material';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import AddIcon from '@mui/icons-material/Add';
+import SearchIcon from '@mui/icons-material/Search';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { useTranslation } from 'react-i18next';
-import { getAllowedNextCategories, getPreferredNextCategory } from '../../../constants/puzzleCategories';
+import {
+  getAllowedNextCategories,
+  getPreferredNextCategory,
+} from '../../../constants/puzzleCategories';
 import { getCategoryColors } from './puzzleVisuals';
+import { IndustrySectorOptionLabel } from '../profile/IndustrySectorChip';
 import { nextStepDragId, PUZZLE_REMOVE_DROPPABLE_ID } from './puzzleDnD';
 import PuzzlePieceDetailDialog from './PuzzlePieceDetailDialog';
+import PuzzleCoolButton, { PATH_ACTION_BTN_SX } from './PuzzleCoolButton';
+import MissingLinkReport from './MissingLinkReport';
 import { localizedPuzzleText } from '../../hooks/useCareerPuzzleQueries';
+import { puzzleSaveKey, puzzleSaveTarget } from '../../utils/puzzleJobSaves';
+import { degreeLevelLabel, titleWithDegree } from './studyProgramTitle';
 import { baseUILanguage } from '../../hooks/useProfileQueries';
 import { useEvalActionNudge } from '../../hooks/useEvalActionNudge';
 
@@ -27,10 +39,16 @@ const cardEnter = keyframes`
   to { opacity: 1; transform: translateY(0); }
 `;
 
-const ACTION_BTN_SX = { flex: 1, minWidth: 0 };
+const ACTION_BTN_SX = PATH_ACTION_BTN_SX;
 
 function stopDragPropagation(event) {
   event.stopPropagation();
+}
+
+function pieceDisplayTitle(piece, lang, t) {
+  const title = localizedPuzzleText(piece?.title, lang);
+  if (piece?.entityType !== 'studyProgram') return title;
+  return titleWithDegree(title, degreeLevelLabel(t, piece.degreeLevel));
 }
 
 function NextStepCardContent({ title, description, colors, categoryLabel }) {
@@ -75,16 +93,27 @@ function NextStepCard({
   step,
   onSelect,
   onMore,
+  onToggleCool,
+  coolSelected = false,
+  coolPending = false,
   index,
   nudgeSx,
   nudgeInteractionHandlers,
   dragDisabled = false,
+  statusText = '',
+  actionLabel = '',
+  hideAdd = false,
+  placement = 'direct',
+  linkFrom = null,
+  pathId = '',
+  searchQuery = '',
+  reportMissingLink = false,
 }) {
   const { t } = useTranslation('dashboard');
   const lang = baseUILanguage();
   const piece = step.piece;
   const colors = getCategoryColors(piece.category);
-  const title = localizedPuzzleText(piece.title, lang);
+  const title = pieceDisplayTitle(piece, lang, t);
   const description = localizedPuzzleText(piece.shortDescription, lang);
   const categoryLabel = t(`careerPuzzle.categories.${piece.category}`, {
     defaultValue: String(piece.category || '').replace(/_/g, ' '),
@@ -92,12 +121,12 @@ function NextStepCard({
   const enterDelaySec = Math.min(index, 8) * 0.04;
   const [enterComplete, setEnterComplete] = useState(false);
   const suppressClickRef = useRef(false);
-  const dragId = nextStepDragId(piece.id);
+  const dragId = nextStepDragId(`${placement}:${piece.id}`);
 
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: dragId,
-    data: { type: 'next-step', piece },
-    disabled: dragDisabled,
+    data: { type: 'next-step', piece, placement },
+    disabled: dragDisabled || hideAdd,
   });
 
   useEffect(() => {
@@ -131,7 +160,7 @@ function NextStepCard({
         boxSizing: 'border-box',
         display: 'block',
         width: '100%',
-        cursor: dragDisabled ? 'default' : isDragging ? 'grabbing' : 'grab',
+        cursor: dragDisabled || hideAdd ? 'default' : isDragging ? 'grabbing' : 'grab',
         borderRadius: 3,
         border: '2px solid',
         borderColor: colors.border,
@@ -159,15 +188,27 @@ function NextStepCard({
         colors={colors}
         categoryLabel={categoryLabel}
       />
+      {statusText ? (
+        <Typography variant="body2" sx={{ mt: 1, fontWeight: 600 }}>
+          {statusText}
+        </Typography>
+      ) : null}
       <Stack
         direction="row"
-        spacing={1}
-        sx={{ mt: 1.5 }}
+        spacing={0.75}
+        sx={{ mt: 1.5, flexWrap: 'nowrap', alignItems: 'stretch', width: '100%' }}
         onPointerDown={stopDragPropagation}
         onMouseDown={stopDragPropagation}
         onTouchStart={stopDragPropagation}
         {...nudgeInteractionHandlers}
       >
+        {onToggleCool ? (
+          <PuzzleCoolButton
+            selected={coolSelected}
+            disabled={coolPending}
+            onClick={() => onToggleCool(piece)}
+          />
+        ) : null}
         <Button
           variant="outlined"
           size="small"
@@ -178,17 +219,42 @@ function NextStepCard({
         >
           {t('careerPuzzle.more')}
         </Button>
-        <Button
-          variant="contained"
-          size="small"
-          color="primary"
-          startIcon={<AddIcon sx={{ fontSize: '1rem' }} />}
-          onClick={handleAdd}
-          sx={ACTION_BTN_SX}
-        >
-          {t('careerPuzzle.addToPath')}
-        </Button>
+        {hideAdd ? null : (
+          <Button
+            variant="contained"
+            size="small"
+            color="primary"
+            startIcon={<AddIcon sx={{ fontSize: '1rem' }} />}
+            onClick={handleAdd}
+            sx={ACTION_BTN_SX}
+          >
+            {actionLabel || t('careerPuzzle.addToPath')}
+          </Button>
+        )}
       </Stack>
+      {reportMissingLink && linkFrom?.title ? (
+        <Box
+          sx={{ mt: 0.5 }}
+          onPointerDown={stopDragPropagation}
+          onMouseDown={stopDragPropagation}
+          onTouchStart={stopDragPropagation}
+        >
+          <MissingLinkReport
+            placement="blocked"
+            fromStep={linkFrom}
+            toStep={{
+              title,
+              category: piece.category || '',
+              pieceId: piece.id || '',
+              entityType: piece.entityType || '',
+              entityId: piece.entityId || '',
+            }}
+            pathId={pathId}
+            searchQuery={searchQuery}
+            reason="no_route"
+          />
+        </Box>
+      ) : null}
     </Box>
   );
 }
@@ -199,7 +265,7 @@ export function NextStepDragPreview({ piece }) {
   const lang = baseUILanguage();
   if (!piece) return null;
   const colors = getCategoryColors(piece.category);
-  const title = localizedPuzzleText(piece.title, lang);
+  const title = pieceDisplayTitle(piece, lang, t);
   const description = localizedPuzzleText(piece.shortDescription, lang);
   const categoryLabel = t(`careerPuzzle.categories.${piece.category}`, {
     defaultValue: String(piece.category || '').replace(/_/g, ' '),
@@ -235,6 +301,10 @@ export function NextStepDragPreview({ piece }) {
  */
 export default function NextStepSelector({
   steps = [],
+  optionCounts = {},
+  pages = {},
+  onPageChange,
+  pageLoading = false,
   tipCategory = '',
   loading = false,
   onSelect,
@@ -242,19 +312,31 @@ export default function NextStepSelector({
   removeDropEnabled = false,
   atStepLimit = false,
   maxUserSteps = 3,
+  gap = null,
+  isCool,
+  onToggleCool,
+  coolPendingKey = '',
+  searchQuery = '',
+  onSearchQueryChange,
+  searchCategory = '',
+  onSearchCategoryChange,
+  searchDomain = '',
+  onSearchDomainChange,
+  domainOptions = [],
+  searchResults = [],
+  searchTotal = 0,
+  searchOffset = 0,
+  onSearchPageChange,
+  searchMatchCategories = [],
+  searchLoading = false,
+  searchError = '',
+  linkFrom = null,
+  pathId = '',
 }) {
   const { t } = useTranslation('dashboard');
   const [detailPiece, setDetailPiece] = useState(null);
+  const [detailPlacement, setDetailPlacement] = useState('direct');
   const [selectedCategory, setSelectedCategory] = useState(null);
-
-  const stepsFingerprint = useMemo(
-    () =>
-      steps
-        .map((step) => String(step.piece?.id ?? ''))
-        .filter(Boolean)
-        .join('|'),
-    [steps]
-  );
 
   const availableCategories = useMemo(() => {
     const present = new Set(
@@ -262,21 +344,36 @@ export default function NextStepSelector({
         .map((step) => String(step.piece?.category || '').trim())
         .filter(Boolean)
     );
-    const allowed = getAllowedNextCategories(tipCategory);
-    return allowed.filter((category) => present.has(category));
-  }, [steps, tipCategory]);
+    for (const [category, count] of Object.entries(optionCounts)) {
+      if (Number(count) > 0 && category) present.add(category);
+    }
+    const stageOrder = getAllowedNextCategories(tipCategory);
+    const ordered = stageOrder.filter((category) => present.has(category));
+    for (const category of present) {
+      if (!ordered.includes(category)) ordered.push(category);
+    }
+    return ordered;
+  }, [steps, optionCounts, tipCategory]);
 
-  // Preselect the most suitable category whenever the tip or next-step set changes.
+  const categoryKey = availableCategories.join('|');
+
+  // Preselect a category when the tip or the set of categories changes.
+  // Paging the same categories keeps the chip the user already chose.
   useEffect(() => {
     setSelectedCategory(getPreferredNextCategory(tipCategory, availableCategories));
-  }, [tipCategory, stepsFingerprint, availableCategories]);
+    // categoryKey is the stable identity of availableCategories.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tipCategory, categoryKey]);
 
   const visibleSteps = useMemo(() => {
     if (!selectedCategory) return [];
-    return steps
-      .filter((step) => step.piece?.category === selectedCategory)
-      .slice(0, MAX_STEPS_PER_CATEGORY);
+    return steps.filter((step) => step.piece?.category === selectedCategory);
   }, [steps, selectedCategory]);
+
+  const pageOffset = Math.max(0, Number(pages[selectedCategory]) || 0);
+  const optionTotal = Number(optionCounts[selectedCategory]) || 0;
+  const hasMoreOptions = pageOffset + MAX_STEPS_PER_CATEGORY < optionTotal;
+  const hasPreviousOptions = pageOffset > 0;
 
   const buttonKeys = useMemo(
     () => visibleSteps.map((step) => String(step.piece?.id ?? '')).filter(Boolean),
@@ -302,29 +399,157 @@ export default function NextStepSelector({
   };
 
   const handleAddFromDetail = async (piece) => {
-    if (!piece || selecting) return;
+    if (!piece || selecting || detailPlacement === 'blocked') return;
     try {
-      await onSelect?.(piece);
+      await onSelect?.(piece, detailPlacement === 'gap' ? 'gap' : 'direct');
       setDetailPiece(null);
     } catch {
       // Keep dialog open; parent surfaces the mutation error.
     }
   };
 
+  const openPieceDetail = (piece, placement = 'direct') => {
+    setDetailPlacement(placement);
+    setDetailPiece(piece);
+  };
+
+  const detailTarget = puzzleSaveTarget(detailPiece);
+  const detailSaveKey = detailTarget
+    ? puzzleSaveKey(detailTarget.entityType, detailTarget.entityId)
+    : '';
+
   const handleCategoryClick = (category) => {
     setSelectedCategory(category);
   };
 
-  if (loading) {
+  const showMoreOptions = () => {
+    if (!selectedCategory || pageLoading) return;
+    onPageChange?.(selectedCategory, pageOffset + MAX_STEPS_PER_CATEGORY);
+  };
+
+  const showPreviousOptions = () => {
+    if (!selectedCategory || pageLoading) return;
+    onPageChange?.(
+      selectedCategory,
+      Math.max(0, pageOffset - MAX_STEPS_PER_CATEGORY)
+    );
+  };
+
+  const queryText = searchQuery.trim();
+  const domainActive = Boolean(searchDomain);
+  const searching = queryText.length > 0 || domainActive;
+  const searchReady = queryText.length >= 2 || (domainActive && queryText.length !== 1);
+  const domainOption = domainOptions.find((option) => option.value === searchDomain) || null;
+  const searchPageSize = MAX_STEPS_PER_CATEGORY;
+  const hasMoreSearchResults = searchOffset + searchPageSize < searchTotal;
+  const hasPreviousSearchResults = searchOffset > 0;
+  const chipCategories = searching
+    ? (searchReady ? searchMatchCategories : [])
+    : availableCategories;
+  const activeSearchCategory = chipCategories.includes(searchCategory)
+    ? searchCategory
+    : (chipCategories[0] || '');
+
+  const searchStatusText = (result) => {
+    if (result.placement === 'blocked' && result.reason === 'no_route') {
+      return t('careerPuzzle.searchReasons.no_route');
+    }
+    return '';
+  };
+
+  const showGeneralLinkReport = Boolean(linkFrom?.title)
+    && !removeDropEnabled
+    && !isOver
+    && !atStepLimit
+    && !(loading && !searching);
+  const searchSettledEmpty = searching
+    && searchReady
+    && !searchLoading
+    && !searchError
+    && searchResults.length === 0;
+  const browseWithoutSteps = !searching && !steps.length;
+  const inlineLinkReport = showGeneralLinkReport && (searchSettledEmpty || browseWithoutSteps);
+  const footerLinkReport = showGeneralLinkReport && !inlineLinkReport && !searchLoading;
+  const linkReport = (placement, reportReason) => (
+    <MissingLinkReport
+      placement={placement}
+      fromStep={linkFrom}
+      suggestedTitle={queryText}
+      searchQuery={queryText}
+      pathId={pathId}
+      reason={reportReason}
+    />
+  );
+
+  const searchField = onSearchQueryChange ? (
+    <Box sx={{ mb: 1.5 }}>
+      <TextField
+        fullWidth
+        size="small"
+        value={searchQuery}
+        onChange={(event) => onSearchQueryChange(event.target.value)}
+        placeholder={t('careerPuzzle.findStepPlaceholder')}
+        inputProps={{ 'aria-label': t('careerPuzzle.findStep') }}
+        InputProps={{
+          startAdornment: (
+            <InputAdornment position="start">
+              <SearchIcon fontSize="small" />
+            </InputAdornment>
+          ),
+        }}
+        disabled={removeDropEnabled}
+      />
+      {onSearchDomainChange ? (
+        <Autocomplete
+          sx={{ mt: 1 }}
+          size="small"
+          options={domainOptions}
+          value={domainOption}
+          onChange={(_event, next) => onSearchDomainChange(next?.value || '')}
+          getOptionLabel={(option) => option?.label || ''}
+          isOptionEqualToValue={(option, value) => option?.value === value?.value}
+          clearOnEscape
+          disabled={removeDropEnabled}
+          renderOption={(props, option) => (
+            <li {...props} key={option.id}>
+              <IndustrySectorOptionLabel industryId={option.id} label={option.label} />
+            </li>
+          )}
+          renderInput={(params) => (
+            <TextField
+              {...params}
+              label={t('roleSearch.domainFilterLabel')}
+              placeholder={t('roleSearch.domainFilterPlaceholder')}
+            />
+          )}
+        />
+      ) : null}
+    </Box>
+  ) : null;
+
+  if (loading && !searching) {
     return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-        <CircularProgress size={28} />
+      <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', py: 2 }}>
+        {gap ? (
+          <Typography variant="h6" fontWeight={700} sx={{ mb: 1.5, textAlign: 'center' }}>
+            {t('careerPuzzle.gapTitle', { from: gap.fromTitle, to: gap.toTitle })}
+          </Typography>
+        ) : (
+          <Typography variant="h6" fontWeight={700} sx={{ mb: 1.5 }}>
+            {t('careerPuzzle.chooseNext')}
+          </Typography>
+        )}
+        {searchField}
+        <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
+          <CircularProgress size={28} />
+        </Box>
       </Box>
     );
   }
 
-  const showCategoryPicker =
-    !atStepLimit && steps.length > 0 && availableCategories.length > 0;
+  const showCategoryPicker = chipCategories.length > 0 && (
+    searching || (!atStepLimit && steps.length > 0)
+  );
 
   return (
     <Box
@@ -343,10 +568,22 @@ export default function NextStepSelector({
       <Typography variant="h6" fontWeight={700} sx={{ mb: 1.5 }}>
         {isOver
           ? t('careerPuzzle.dropToRemove')
-          : atStepLimit
-            ? t('careerPuzzle.pathCompleteTitle')
-            : t('careerPuzzle.chooseNext')}
+          : gap
+            ? t('careerPuzzle.gapTitle', { from: gap.fromTitle, to: gap.toTitle })
+            : atStepLimit
+              ? t('careerPuzzle.pathCompleteTitle')
+              : t('careerPuzzle.chooseNext')}
       </Typography>
+
+      {searchField}
+
+      {gap && !isOver ? (
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+          {steps.length
+            ? t('careerPuzzle.gapHint', { from: gap.fromTitle, to: gap.toTitle })
+            : t('careerPuzzle.gapEmpty', { from: gap.fromTitle, to: gap.toTitle })}
+        </Typography>
+      ) : null}
 
       {showCategoryPicker ? (
         <Stack
@@ -360,9 +597,11 @@ export default function NextStepSelector({
             pointerEvents: removeDropEnabled ? 'none' : 'auto',
           }}
         >
-          {availableCategories.map((category) => {
+          {chipCategories.map((category) => {
             const colors = getCategoryColors(category);
-            const selected = selectedCategory === category;
+            const selected = searching
+              ? category === activeSearchCategory
+              : selectedCategory === category;
             return (
               <Chip
                 key={category}
@@ -372,7 +611,10 @@ export default function NextStepSelector({
                 label={t(`careerPuzzle.categories.${category}`, {
                   defaultValue: category.replace(/_/g, ' '),
                 })}
-                onClick={() => handleCategoryClick(category)}
+                onClick={() => {
+                  if (searching) onSearchCategoryChange?.(category);
+                  else handleCategoryClick(category);
+                }}
                 sx={{
                   fontWeight: 600,
                   borderColor: colors.border,
@@ -397,14 +639,100 @@ export default function NextStepSelector({
         </Stack>
       ) : null}
 
-      {!steps.length ? (
-        <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', py: 3 }}>
-          {removeDropEnabled
-            ? t('careerPuzzle.dropToRemoveHint')
-            : atStepLimit
-              ? t('careerPuzzle.pathCompleteHint', { count: maxUserSteps })
-              : t('careerPuzzle.noNextSteps')}
-        </Typography>
+      {searching ? (
+        <Stack spacing={1.5} sx={{ opacity: selecting || isOver ? 0.55 : 1 }}>
+          {!searchReady ? (
+            <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', py: 3 }}>
+              {t('careerPuzzle.searchMinLength')}
+            </Typography>
+          ) : searchLoading ? (
+            <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}>
+              <CircularProgress size={28} />
+            </Box>
+          ) : searchError ? (
+            <Typography variant="body2" color="error" sx={{ textAlign: 'center', py: 3 }}>
+              {t('careerPuzzle.searchFailed')}
+            </Typography>
+          ) : !searchResults.length ? (
+            <Box>
+              <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', py: 3 }}>
+                {t('careerPuzzle.searchEmpty')}
+              </Typography>
+              {inlineLinkReport ? linkReport('empty', 'not_found') : null}
+            </Box>
+          ) : (
+            searchResults.map((result, index) => {
+              const piece = result.piece;
+              const pieceKey = String(piece?.id || index);
+              const target = puzzleSaveTarget(piece);
+              const saveKey = target ? puzzleSaveKey(target.entityType, target.entityId) : '';
+              const blocked = result.placement === 'blocked';
+              return (
+                <NextStepCard
+                  key={pieceKey}
+                  step={{ piece }}
+                  index={index}
+                  onSelect={(selected) => onSelect?.(selected, result.placement)}
+                  onMore={(selected) => openPieceDetail(selected, result.placement)}
+                  onToggleCool={target ? onToggleCool : undefined}
+                  coolSelected={Boolean(isCool?.(piece))}
+                  coolPending={Boolean(saveKey) && coolPendingKey === saveKey}
+                  dragDisabled={selecting || removeDropEnabled || blocked}
+                  hideAdd={blocked}
+                  placement={result.placement === 'gap' ? 'gap' : 'direct'}
+                  statusText={searchStatusText(result)}
+                  linkFrom={linkFrom}
+                  pathId={pathId}
+                  searchQuery={queryText}
+                  reportMissingLink={result.reason === 'no_route'}
+                />
+              );
+            })
+          )}
+          {searchReady && !searchLoading && !searchError && (hasMoreSearchResults || hasPreviousSearchResults) ? (
+            <Stack
+              direction="row"
+              spacing={1}
+              justifyContent="center"
+              alignItems="center"
+              sx={{ pt: 0.5 }}
+            >
+              {hasPreviousSearchResults ? (
+                <Button
+                  variant="text"
+                  size="small"
+                  onClick={() => onSearchPageChange?.(Math.max(0, searchOffset - searchPageSize))}
+                >
+                  {t('careerPuzzle.firstOptions')}
+                </Button>
+              ) : null}
+              {hasMoreSearchResults ? (
+                <Button
+                  variant="outlined"
+                  size="small"
+                  onClick={() => onSearchPageChange?.(searchOffset + searchPageSize)}
+                >
+                  {t('careerPuzzle.moreOptions')}
+                </Button>
+              ) : null}
+            </Stack>
+          ) : null}
+        </Stack>
+      ) : !steps.length ? (
+        gap ? (
+          inlineLinkReport ? linkReport('empty', 'not_offered') : null
+        ) : (
+        <>
+          <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', py: 3 }}>
+            {removeDropEnabled
+              ? t('careerPuzzle.dropToRemoveHint')
+              : atStepLimit
+                ? t('careerPuzzle.pathCompleteHint', { count: maxUserSteps })
+                : t('careerPuzzle.noNextSteps')}
+          </Typography>
+          {inlineLinkReport ? linkReport('empty', 'not_offered') : null}
+        </>
+        )
       ) : !selectedCategory ? (
         <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', py: 3 }}>
           {isOver
@@ -421,21 +749,59 @@ export default function NextStepSelector({
         >
           {visibleSteps.map((step, index) => {
             const pieceKey = String(step.piece.id);
+            const target = puzzleSaveTarget(step.piece);
+            const saveKey = target ? puzzleSaveKey(target.entityType, target.entityId) : '';
             return (
               <NextStepCard
                 key={pieceKey}
                 step={step}
                 index={index}
                 onSelect={onSelect}
-                onMore={setDetailPiece}
+                onMore={(selected) => openPieceDetail(selected, 'direct')}
+                onToggleCool={target ? onToggleCool : undefined}
+                coolSelected={Boolean(isCool?.(step.piece))}
+                coolPending={Boolean(saveKey) && coolPendingKey === saveKey}
                 dragDisabled={selecting || removeDropEnabled}
                 nudgeSx={getButtonNudgeSx(pieceKey)}
                 nudgeInteractionHandlers={interactionHandlers}
               />
             );
           })}
+          {hasMoreOptions || hasPreviousOptions ? (
+            <Stack
+              direction="row"
+              spacing={1}
+              justifyContent="center"
+              alignItems="center"
+              sx={{ pt: 0.5 }}
+            >
+              {pageLoading ? <CircularProgress size={16} /> : null}
+              {hasPreviousOptions ? (
+                <Button
+                  variant="text"
+                  size="small"
+                  onClick={showPreviousOptions}
+                  disabled={pageLoading}
+                >
+                  {t('careerPuzzle.firstOptions')}
+                </Button>
+              ) : null}
+              {hasMoreOptions ? (
+                <Button
+                  variant="outlined"
+                  size="small"
+                  onClick={showMoreOptions}
+                  disabled={pageLoading}
+                >
+                  {t('careerPuzzle.moreOptions')}
+                </Button>
+              ) : null}
+            </Stack>
+          ) : null}
         </Stack>
       )}
+
+      {footerLinkReport ? linkReport('prompt', 'not_offered') : null}
 
       <PuzzlePieceDetailDialog
         pieceId={detailPiece?.id || null}
@@ -444,6 +810,10 @@ export default function NextStepSelector({
         onClose={handleCloseDetail}
         onAdd={handleAddFromDetail}
         adding={selecting}
+        showAdd={detailPlacement !== 'blocked'}
+        coolSelected={Boolean(detailPiece && isCool?.(detailPiece))}
+        coolPending={Boolean(detailSaveKey) && coolPendingKey === detailSaveKey}
+        onToggleCool={onToggleCool && detailTarget ? () => onToggleCool(detailPiece) : undefined}
       />
     </Box>
   );

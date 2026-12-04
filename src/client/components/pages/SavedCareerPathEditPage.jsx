@@ -2,7 +2,8 @@ import React, { useMemo } from 'react';
 import { Alert, Box, Button, CircularProgress, Container } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import { useTranslation } from 'react-i18next';
-import { Link as RouterLink, Navigate, useParams } from 'react-router-dom';
+import { Navigate, useParams } from 'react-router-dom';
+import { useNavigationGuardContext } from '../../contexts/NavigationGuardContext';
 import PageHeader from '../common/PageHeader';
 import CareerPuzzle from '../careerPuzzle/CareerPuzzle';
 import {
@@ -17,6 +18,7 @@ import { baseUILanguage } from '../../hooks/useProfileQueries';
 export default function SavedCareerPathEditPage() {
   const { t } = useTranslation('dashboard');
   const { pathId } = useParams();
+  const { guardedNavigate } = useNavigationGuardContext();
   const lang = baseUILanguage();
   const puzzleQuery = useCareerPuzzleQuery();
 
@@ -61,10 +63,9 @@ export default function SavedCareerPathEditPage() {
       />
       <Box sx={{ mb: 2 }}>
         <Button
-          component={RouterLink}
-          to="/saved-paths"
           startIcon={<ArrowBackIcon />}
           size="small"
+          onClick={() => guardedNavigate('/saved-paths')}
         >
           {t('savedLists.savedCareerPaths.backToList')}
         </Button>

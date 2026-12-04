@@ -17,7 +17,7 @@ import { Save as SaveIcon, Cancel as CancelIcon } from '@mui/icons-material';
 import { hasChanges } from '../../utils/changeDetection';
 import { RequiredTextFieldWrapper, RequiredSelectWrapper } from '../common/ValidationComponents';
 import { CURRENT_EMPLOYMENT_STATUS_OPTIONS } from '../../../constants/currentEmploymentStatus';
-import { HIGHEST_DEGREE_OPTIONS } from '../../../constants/highestDegree';
+import { highestDegreeOptionsForValue } from '../../../constants/highestDegree';
 import { MOST_SENIOR_OPTIONS, YEARS_OPTIONS } from '../../../constants/senioritySelectOptions';
 
 const SeniorityForm = ({ initialData = {}, onSubmit, onCancel, loading, error }) => {
@@ -189,7 +189,7 @@ const SeniorityForm = ({ initialData = {}, onSubmit, onCancel, loading, error })
               displayEmpty
               variant="outlined"
             >
-              {HIGHEST_DEGREE_OPTIONS.map(opt => (
+              {highestDegreeOptionsForValue(formData.highestDegree).map(opt => (
                 <MenuItem key={opt.value} value={opt.value}>{highestDegreeLabel(opt.value)}</MenuItem>
               ))}
             </Select>

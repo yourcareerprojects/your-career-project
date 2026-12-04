@@ -1,48 +1,24 @@
 import React from 'react';
 import { Box } from '@mui/material';
 
-/** Vertical connector between spine pieces. */
+/** Solid green spine between planned steps. Profile pieces lock together without it. */
 export default function PuzzleConnector() {
   return (
     <Box
       aria-hidden
       sx={{
         display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        py: 0.5,
+        justifyContent: 'center',
         width: '100%',
+        py: 0.75,
       }}
     >
       <Box
         sx={{
-          width: 3,
-          height: 18,
-          borderRadius: 2,
-          bgcolor: 'divider',
-          background: (theme) =>
-            `linear-gradient(180deg, ${theme.palette.divider}, ${theme.palette.primary.light})`,
-        }}
-      />
-      <Box
-        sx={{
-          width: 10,
-          height: 10,
-          borderRadius: '50%',
-          border: '2px solid',
-          borderColor: 'primary.main',
-          bgcolor: 'background.paper',
-          my: 0.25,
-        }}
-      />
-      <Box
-        sx={{
-          width: 3,
-          height: 18,
-          borderRadius: 2,
-          bgcolor: 'divider',
-          background: (theme) =>
-            `linear-gradient(180deg, ${theme.palette.primary.light}, ${theme.palette.divider})`,
+          width: 4,
+          height: 28,
+          borderRadius: 99,
+          bgcolor: 'primary.main',
         }}
       />
     </Box>

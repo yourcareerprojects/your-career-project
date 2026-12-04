@@ -1,6 +1,8 @@
 /**
- * Combined ranking accents: green = already-seen roles, red = newly appeared roles.
- * NEXT vs OOTB category colors stay on the evaluation / per-category ranking UI only.
+ * Combined ranking "new" marker: outsideTheBox = appeared this visit, nextSteps = already seen.
+ * The ranking overview paints PuzzlePATH category colors on the card border.
+ * This flag only drives the red New label. NEXT vs OOTB colors stay on the
+ * evaluation and per-category ranking screens.
  *
  * Visit model (mirrors identityTraitChangeHighlights):
  * - Freeze the "seen" baseline for the whole tab session so SPA navigate-away/back
@@ -100,9 +102,9 @@ export function getCombinedRankingRowId(row) {
 }
 
 /**
- * Map a combined-ranking row to the accent used by RankedGroupsView cards:
- * - `nextSteps` → green (existing)
- * - `outsideTheBox` → red (new this open)
+ * Map a combined-ranking row to the New label:
+ * - `nextSteps` → already seen, no label
+ * - `outsideTheBox` → new this open
  *
  * @param {object} row
  * @param {Set<string> | null | undefined} seenAtOpen — ids known before this page open; null = first baseline (all existing)

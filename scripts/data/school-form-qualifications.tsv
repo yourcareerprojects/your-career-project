@@ -1,0 +1,16 @@
+name	qualifications	note
+Hauptschule	hauptschulabschluss	
+Realschule	realschulabschluss	
+Gymnasium	realschulabschluss,fachabitur,abitur	Realschulabschluss when leaving after lower secondary. Fachabitur when leaving during the upper secondary.
+Gesamtschule	hauptschulabschluss,realschulabschluss,fachabitur,abitur	
+Förderschule	none,hauptschulabschluss,realschulabschluss	Depends on the special-needs focus. A Förderschule that follows a Gymnasium curriculum is not given the Abitur here.
+Berufsschule	hauptschulabschluss,realschulabschluss,anerkannter_ausbildungsberuf	The general certificates apply when the trainee did not hold them already.
+Berufsfachschule	hauptschulabschluss,realschulabschluss,schulischer_berufsabschluss,fachabitur	
+Fachoberschule	fachabitur,fachgebundene_hochschulreife,abitur	Class 13 and the second foreign language depend on the state.
+Berufsoberschule	fachgebundene_hochschulreife,abitur	Abitur requires a second foreign language.
+Berufliches Gymnasium bzw. Fachgymnasium	fachabitur,abitur	
+Fachschule	fachabitur,techniker,meister,fachwirt,staatlich_gepruefter_betriebswirt,staatlich_anerkannter_erzieher	The professional title depends on the Fachschule's field.
+Berufsvorbereitungsjahr	none,hauptschulabschluss	
+Abendrealschule	realschulabschluss	
+Abendgymnasium	fachabitur,abitur	
+Kolleg	fachabitur,abitur	

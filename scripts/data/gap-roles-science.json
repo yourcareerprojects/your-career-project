@@ -1,0 +1,192 @@
+[
+  {
+    "escoId": "de-cleanup2026-zoologe",
+    "code": null,
+    "iscoGroup": "2131",
+    "domain": "Natural Sciences",
+    "title": { "en": "Zoologist", "de": "Zoolog*in" },
+    "description": {
+      "en": "Zoologists study animals, their behaviour, evolution, and distribution. They are responsible for observing species in the field, analysing specimens, and evaluating how animal populations change. They develop accounts of taxonomy, life history, and ecological relationships. They apply specialist knowledge of animal life. Their expertise is this zoological science.",
+      "de": "Zoolog*innen untersuchen Tiere, ihr Verhalten, ihre Evolution und ihre Verbreitung. Sie beobachten Arten im Feld, analysieren Belege und bewerten, wie sich Tierpopulationen verändern. Sie erarbeiten Darstellungen zu Systematik, Lebensweise und ökologischen Beziehungen. Ihr Fachgebiet ist die Zoologie."
+    },
+    "altTitles": ["Marine Zoologist"],
+    "altTitlesDe": ["Zoologe", "Zoologin", "Zoologe*in", "Meereszoologe*in"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Animal Taxonomy", "Behavioral Observation", "Field Survey", "Species Distribution", "Evolutionary Biology", "Specimen Identification", "Ecological Analysis", "Scientific Reporting"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-mineraloge",
+    "code": null,
+    "iscoGroup": "2114",
+    "domain": "Natural Sciences",
+    "title": { "en": "Mineralogist", "de": "Mineralog*in" },
+    "description": {
+      "en": "Mineralogists study minerals, their composition, crystal structure, and occurrence. They are responsible for identifying specimens, analysing chemical and physical properties, and evaluating how minerals form. They develop accounts of mineral assemblages and the conditions that produced them. They apply specialist knowledge of minerals. Their expertise is this mineral science.",
+      "de": "Mineralog*innen untersuchen Minerale, ihre Zusammensetzung, ihre Kristallstruktur und ihr Vorkommen. Sie bestimmen Proben, analysieren chemische und physikalische Eigenschaften und bewerten, wie Minerale entstehen. Sie erarbeiten Darstellungen von Mineralgesellschaften und den Bedingungen ihrer Bildung. Ihr Fachgebiet ist die Mineralogie."
+    },
+    "altTitles": ["Mineral Scientist"],
+    "altTitlesDe": ["Mineraloge", "Mineralogin"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Mineral Identification", "Crystal Structure", "Chemical Composition", "Sample Analysis", "Field Sampling", "Laboratory Analysis", "Mineral Occurrence", "Scientific Reporting"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-dokumentar",
+    "code": null,
+    "iscoGroup": "2622",
+    "domain": "Culture",
+    "title": { "en": "Documentalist", "de": "Dokumentar*in" },
+    "description": {
+      "en": "Documentalists describe, index, and retrieve documents and media in a documentation centre or specialist information service. They are responsible for analysing a source, evaluating how it should be described, and designing the metadata that makes it findable. They apply specialist knowledge of indexing and information retrieval. Their expertise is this documentation work.",
+      "de": "Dokumentar*innen erschließen, indexieren und weisen Dokumente und Medien in einer Dokumentationsstelle oder einem Fachinformationsdienst nach. Sie analysieren eine Quelle, bewerten ihre Erschließung und gestalten die Metadaten, mit denen sie auffindbar wird. Ihr Fachgebiet ist diese Dokumentationsarbeit."
+    },
+    "altTitles": ["Information Documentalist"],
+    "altTitlesDe": ["Dokumentar", "Dokumentarin", "Dokumentationsfachkraft"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Document Description", "Indexing", "Information Retrieval", "Metadata", "Collection Description", "Search Systems", "Source Appraisal", "User Enquiry"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-umweltdatenanalyst",
+    "code": null,
+    "iscoGroup": "2133",
+    "domain": "Environmental Science",
+    "title": { "en": "Environmental Data Analyst", "de": "Umweltdatenanalyst*in" },
+    "description": {
+      "en": "Environmental data analysts analyse measurements and datasets about the environment. They are responsible for evaluating emissions, water, soil, biodiversity, and climate records, and for developing comparisons that show how those conditions change. They apply specialist knowledge of environmental data. Their expertise is this analysis of environmental measurements.",
+      "de": "Umweltdatenanalyst*innen werten Messungen und Datensätze zur Umwelt aus. Sie beurteilen Angaben zu Emissionen, Wasser, Boden, Biodiversität und Klima und erarbeiten Vergleiche, die zeigen, wie sich diese Zustände verändern. Ihr Fachgebiet ist diese Analyse von Umweltdaten."
+    },
+    "altTitles": ["Environmental Data Scientist"],
+    "altTitlesDe": ["Umweltdatenanalyst", "Umweltdatenanalystin"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Environmental Data Analysis", "Data Cleaning", "Spatial Data", "Emission Data", "Water and Soil Data", "Statistical Analysis", "Data Visualization", "Scientific Reporting"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-leiter-bevoelkerungsstatistik",
+    "code": null,
+    "iscoGroup": "1213",
+    "domain": "Public Sector",
+    "title": { "en": "Population Statistics Lead", "de": "Leiter*in Bevölkerungsstatistik" },
+    "description": {
+      "en": "Population statistics leads lead the production of official population figures for a statistical office. They manage census and estimate programmes, supervise the statistical work of the unit, and coordinate publication of the results. They allocate resources across the population-statistics programme and plan and organise its releases. The post is this leadership of population statistics.",
+      "de": "Leiter*innen der Bevölkerungsstatistik führen die Erstellung amtlicher Bevölkerungszahlen in einem statistischen Amt. Sie verantworten Volkszählung und Schätzprogramme, führen die statistische Arbeit der Einheit und stimmen die Veröffentlichung der Ergebnisse ab. Das Amt ist diese Leitung der Bevölkerungsstatistik."
+    },
+    "altTitles": ["Head of Population Statistics"],
+    "altTitlesDe": ["Leiter*in der Bevölkerungsstatistik", "Leitung Bevölkerungsstatistik"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Population Statistics", "Demographic Estimation", "Statistical Production", "Team Management", "Official Statistics", "Census Methods", "Data Quality", "Publication of Statistics"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-leiter-wissensmanagement",
+    "code": null,
+    "iscoGroup": "1219",
+    "domain": "Economy",
+    "title": { "en": "Knowledge Management Lead", "de": "Leiter*in Wissensmanagement" },
+    "description": {
+      "en": "Knowledge management leads lead the way an organisation captures, shares, and maintains its knowledge. They manage the knowledge programme, supervise the communities and collections that carry it, and coordinate how teams find and reuse what they know. They plan and organise the taxonomy, the content, and the practice of sharing. The post is this leadership of knowledge management.",
+      "de": "Leiter*innen des Wissensmanagements führen die Art, wie eine Organisation ihr Wissen erfasst, teilt und erhält. Sie verantworten das Wissensprogramm, führen die Gemeinschaften und Sammlungen, die es tragen, und stimmen ab, wie Teams Wissen finden und wiederverwenden. Das Amt ist diese Leitung des Wissensmanagements."
+    },
+    "altTitles": ["Head of Knowledge Management"],
+    "altTitlesDe": ["Leiter*in des Wissensmanagements", "Leitung Wissensmanagement"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Knowledge Management", "Knowledge Sharing", "Taxonomy Design", "Content Governance", "Community of Practice", "Search and Retrieval", "Organisational Learning", "Programme Coordination"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-chefaktuar",
+    "code": null,
+    "iscoGroup": "2120",
+    "domain": "Insurance",
+    "title": { "en": "Chief Actuary", "de": "Chefaktuar*in" },
+    "description": {
+      "en": "Chief actuaries carry the executive responsibility for the actuarial function of an insurer. They oversee reserving, pricing, and capital work, and they govern the actuarial opinion the organisation gives. They work with stakeholders on strategic choices about insurance risk. The office is this chief actuarial post.",
+      "de": "Chefaktuar*innen tragen die Verantwortung für die Versicherungsmathematik eines Versicherers. Sie führen Reservierung, Pricing und Kapitalarbeit und verantworten das versicherungsmathematische Urteil des Unternehmens. Das Amt ist diese Leitung der Aktuariatsfunktion."
+    },
+    "altTitles": ["Chief Insurance Actuary"],
+    "altTitlesDe": ["Chefaktuar", "Chefaktuarin", "Leitende*r Aktuar*in"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Actuarial Governance", "Reserving", "Capital Modelling", "Insurance Risk", "Team Supervision", "Pricing Oversight", "Regulatory Reporting", "Actuarial Opinion"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-landschaftsplaner",
+    "code": null,
+    "iscoGroup": "2133",
+    "domain": "Environmental Science",
+    "title": { "en": "Landscape Planner", "de": "Landschaftsplaner*in" },
+    "description": {
+      "en": "Landscape planners plan how landscapes, habitats, and land use should change. They are responsible for analysing a territory, evaluating ecological and visual effects, and designing planning documents for landscape development. They apply specialist knowledge of landscape ecology and spatial planning. Their expertise is this landscape planning.",
+      "de": "Landschaftsplaner*innen planen, wie sich Landschaften, Lebensräume und die Landnutzung verändern sollen. Sie analysieren einen Raum, bewerten ökologische und visuelle Wirkungen und erarbeiten Planwerke für die Landschaftsentwicklung. Ihr Fachgebiet ist diese Landschaftsplanung."
+    },
+    "altTitles": ["Landscape Planning Specialist"],
+    "altTitlesDe": ["Landschaftsplaner", "Landschaftsplanerin"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Landscape Planning", "Habitat Assessment", "Environmental Assessment", "Spatial Planning", "Landscape Change", "Impact Assessment", "Planning Documents", "Ecological Mapping"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-patentreferent",
+    "code": null,
+    "iscoGroup": "2619",
+    "domain": "Legal Services",
+    "title": { "en": "Patent Affairs Officer", "de": "Patentreferent*in" },
+    "description": {
+      "en": "Patent affairs officers handle patent matters inside an organisation. They are responsible for analysing an invention, evaluating prior art, and designing the technical disclosure that a filing needs. They apply specialist knowledge of patent procedure and of the organisation's portfolio. Their expertise is this in-house patent work.",
+      "de": "Patentreferent*innen bearbeiten Patentangelegenheiten innerhalb einer Organisation. Sie analysieren eine Erfindung, bewerten den Stand der Technik und erarbeiten die technische Offenbarung, die eine Anmeldung braucht. Sie führen das Patentportfolio der Organisation. Ihr Fachgebiet ist diese interne Patentarbeit."
+    },
+    "altTitles": ["In-house Patent Officer"],
+    "altTitlesDe": ["Patentreferent", "Patentreferentin", "Patentreferent*in"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Patent Searching", "Technical Disclosure", "Prior Art", "Patent Portfolio", "Claim Support", "Inventor Interviews", "Docket Control", "Filing Preparation"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  },
+  {
+    "escoId": "de-cleanup2026-produktdesigner",
+    "code": null,
+    "iscoGroup": "2163",
+    "domain": "Manufacturing",
+    "title": { "en": "Product Designer", "de": "Produktdesigner*in" },
+    "description": {
+      "en": "Product designers shape products for use, appearance, and making. They are responsible for analysing what people need from a product, evaluating form and function, and developing a design that can be produced. They apply specialist knowledge of materials, use, and production constraints. Their expertise is this general product design.",
+      "de": "Produktdesigner*innen gestalten Produkte für Gebrauch, Erscheinung und Herstellung. Sie analysieren, was Menschen von einem Produkt brauchen, bewerten Form und Funktion und entwickeln einen Entwurf, der gefertigt werden kann. Ihr Fachgebiet ist dieses allgemeine Produktdesign."
+    },
+    "altTitles": ["General Product Designer"],
+    "altTitlesDe": ["Produktdesigner", "Produktdesignerin"],
+    "hiddenTitles": [],
+    "hiddenTitlesDe": [],
+    "requiredSkills": ["Product Design", "User Needs", "Form and Function", "Prototyping", "Material Selection", "Design Development", "Visual Communication", "Production Constraints"],
+    "source": "manual",
+    "sourceVersion": "Cleanup2026-v1",
+    "importedFrom": "json"
+  }
+]

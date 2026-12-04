@@ -21,6 +21,50 @@ const localizedAiContentSchema = new mongoose.Schema({
   de: { type: String, default: null },
 }, { _id: false });
 
+const puzzleJobSaveSchema = new mongoose.Schema({
+  entityType: {
+    type: String,
+    enum: ['role', 'studyProgram', 'apprenticeship', 'schoolform'],
+    required: true,
+  },
+  entityId: {
+    type: String,
+    required: true,
+    trim: true,
+  },
+  careerPathId: {
+    type: String,
+    default: null,
+  },
+  title: {
+    en: { type: String, default: '' },
+    de: { type: String, default: null },
+  },
+  category: {
+    type: String,
+    default: '',
+  },
+  degreeLevel: {
+    type: String,
+    default: null,
+  },
+  /** Ranking group for catalog saves. Roles stay Cool while they are in this list. */
+  userEvaluation: {
+    type: String,
+    enum: ['keep', 'skip', 'dislike'],
+    default: 'keep',
+  },
+  savedAt: {
+    type: Date,
+    default: Date.now,
+  },
+  /** Set when the person added this item from PuzzleJOB search. */
+  origin: {
+    type: String,
+    enum: ['manual'],
+  },
+}, { _id: false });
+
 const narrativeDimensionSchema = new mongoose.Schema({
   raw_items: {
     type: [String],
@@ -468,7 +512,11 @@ const userSchema = new mongoose.Schema({
       enum: ['active', 'archived', 'deleted'],
       default: 'active'
     }
-  }]
+  }],
+  puzzleJobSaves: {
+    type: [puzzleJobSaveSchema],
+    default: [],
+  }
 }, {
   timestamps: true
 });

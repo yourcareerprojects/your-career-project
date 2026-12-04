@@ -136,6 +136,7 @@ export default function SimulationEvaluationFlow({
   onSeeRanking,
   onReorderRankedRoles,
   onReorderCombinedRankedRoles,
+  onHideRankedRole,
   guardedNavigate,
   isViewingSavedSimulation,
   savedSimulationId,
@@ -149,15 +150,18 @@ export default function SimulationEvaluationFlow({
 
   if (showCombinedRanking) {
     return (
-      <SimulationCombinedRanking
+      <>
+        <SimulationCombinedRanking
         evaluationFlow={evaluationFlow}
         onReorderCombinedRankedRoles={onReorderCombinedRankedRoles}
+        onHideRankedRole={onHideRankedRole}
         guardedNavigate={guardedNavigate}
         isViewingSavedSimulation={isViewingSavedSimulation}
         savedSimulationId={savedSimulationId}
         simulationIdForCards={simulationIdForCards}
         onPlanPath={onPlanPath}
       />
+      </>
     );
   }
 

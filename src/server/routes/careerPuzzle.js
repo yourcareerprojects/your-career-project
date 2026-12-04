@@ -20,10 +20,49 @@ function rejectValidationErrors(req, res, next) {
 
 router.get('/', requireVerifiedProfile, careerPuzzleController.getCareerPuzzle);
 
+router.get('/saves', requireVerifiedProfile, careerPuzzleController.listSaves);
+
+router.put(
+  '/saves',
+  requireVerifiedProfile,
+  [
+    body('entityType')
+      .isIn(['role', 'studyProgram', 'apprenticeship', 'schoolform'])
+      .withMessage('entityType must be role, studyProgram, apprenticeship, or schoolform'),
+    body('entityId')
+      .isString()
+      .trim()
+      .notEmpty()
+      .withMessage('entityId is required')
+      .isLength({ max: 300 }),
+    body('saved').isBoolean().withMessage('saved must be true or false'),
+    body('userEvaluation')
+      .optional({ nullable: true })
+      .isIn(['keep', 'skip', 'dislike', 'cool'])
+      .withMessage('userEvaluation must be keep, skip, or dislike'),
+    body('simulationId').optional({ nullable: true }).isString().isLength({ max: 80 }),
+    body('syncRanking').optional().isBoolean(),
+  ],
+  rejectValidationErrors,
+  careerPuzzleController.putSave
+);
+
 router.get(
   '/next-steps',
   requireVerifiedProfile,
   careerPuzzleController.getNextSteps
+);
+
+router.get(
+  '/piece-search',
+  requireVerifiedProfile,
+  careerPuzzleController.searchPieces
+);
+
+router.post(
+  '/missing-link-report',
+  requireVerifiedProfile,
+  careerPuzzleController.reportMissingLink
 );
 
 router.post(
@@ -36,6 +75,10 @@ router.post(
       .isMongoId()
       .withMessage('pieceId must be a valid id'),
     body('pathId').optional().isString().isLength({ max: 64 }),
+    body('placement')
+      .optional()
+      .isIn(['direct', 'gap'])
+      .withMessage('placement must be direct or gap'),
   ],
   rejectValidationErrors,
   careerPuzzleController.appendPiece
@@ -68,6 +111,36 @@ router.post(
   '/paths/ensure-draft',
   requireVerifiedProfile,
   careerPuzzleController.ensureDraftPath
+);
+
+router.post(
+  '/paths/:pathId/edit-session',
+  requireVerifiedProfile,
+  [param('pathId').isString().isLength({ min: 1, max: 64 })],
+  rejectValidationErrors,
+  careerPuzzleController.beginEditSession
+);
+
+router.post(
+  '/paths/:pathId/edit-session/commit',
+  requireVerifiedProfile,
+  [
+    param('pathId').isString().isLength({ min: 1, max: 64 }),
+    body('mode')
+      .isIn(['overwrite', 'copy'])
+      .withMessage('mode must be overwrite or copy'),
+    body('title').optional().isString().isLength({ max: 120 }),
+  ],
+  rejectValidationErrors,
+  careerPuzzleController.commitEditSession
+);
+
+router.delete(
+  '/paths/:pathId/edit-session',
+  requireVerifiedProfile,
+  [param('pathId').isString().isLength({ min: 1, max: 64 })],
+  rejectValidationErrors,
+  careerPuzzleController.discardEditSession
 );
 
 router.patch(

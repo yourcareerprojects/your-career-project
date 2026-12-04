@@ -1,0 +1,197 @@
+[
+  {
+    "name": "Hauptschule",
+    "de": [
+      "Die Hauptschule ist eine allgemeinbildende Schule der Sekundarstufe I.",
+      "Sie vermittelt eine grundlegende allgemeine Bildung und bereitet auf eine Berufsausbildung vor.",
+      "Der Abschluss ist der Hauptschulabschluss."
+    ],
+    "en": [
+      "The basic secondary school is a general-education school at lower secondary level.",
+      "It provides a basic general education and prepares students for vocational training.",
+      "The qualification is the Hauptschulabschluss."
+    ]
+  },
+  {
+    "name": "Realschule",
+    "de": [
+      "Die Realschule ist eine allgemeinbildende Schule der Sekundarstufe I.",
+      "Sie vertieft die allgemeine Bildung und bereitet auf eine Ausbildung oder auf weiterführende Schulen vor.",
+      "Der Abschluss ist der Realschulabschluss, auch Mittlere Reife genannt."
+    ],
+    "en": [
+      "The intermediate secondary school is a general-education school at lower secondary level.",
+      "It deepens general education and prepares students for vocational training or for further schooling.",
+      "The qualification is the Realschulabschluss, also called the Mittlere Reife."
+    ]
+  },
+  {
+    "name": "Gymnasium",
+    "de": [
+      "Das Gymnasium ist eine allgemeinbildende Schule mit Mittelstufe und gymnasialer Oberstufe.",
+      "Der Unterricht bereitet auf ein Studium oder Ausbildung vor und umfasst in der Regel eine zweite Fremdsprache.",
+      "Je nach Zeitpunkt des Abgangs können der Realschulabschluss, die Fachhochschulreife oder das Abitur erreicht werden."
+    ],
+    "en": [
+      "The academic secondary school is a general-education school with a lower secondary stage and an academic upper secondary stage.",
+      "Teaching prepares students for university study or vocational training and usually includes a second foreign language.",
+      "Depending on when students leave, they can reach the Realschulabschluss, the Fachhochschulreife, or the Abitur."
+    ]
+  },
+  {
+    "name": "Gesamtschule",
+    "de": [
+      "Die Gesamtschule ist eine allgemeinbildende Schule, die mehrere Bildungsgänge an einem Standort führt.",
+      "Unterricht und Abschlüsse orientieren sich an Hauptschule, Realschule und Gymnasium.",
+      "Erreicht werden können der Hauptschulabschluss, der Realschulabschluss, das Fachabitur oder das Abitur."
+    ],
+    "en": [
+      "The comprehensive school is a general-education school that runs several educational tracks at one site.",
+      "Teaching and qualifications follow those of the basic secondary school, the intermediate secondary school, and the academic secondary school.",
+      "Students can reach the Hauptschulabschluss, the Realschulabschluss, the Fachabitur, or the Abitur."
+    ]
+  },
+  {
+    "name": "Förderschule",
+    "de": [
+      "Die Förderschule ist eine allgemeinbildende Schule für Schülerinnen und Schüler mit sonderpädagogischem Förderbedarf.",
+      "Unterricht und Förderung richten sich nach dem jeweiligen Förderschwerpunkt.",
+      "Ob ein Abschluss erreicht wird, hängt vom Förderbedarf ab und kann den Hauptschulabschluss oder den Realschulabschluss umfassen."
+    ],
+    "en": [
+      "The special needs school is a general-education school for pupils with special educational needs.",
+      "Teaching and support follow the particular focus of support.",
+      "Whether a qualification is reached depends on the support need and can include the Hauptschulabschluss or the Realschulabschluss."
+    ]
+  },
+  {
+    "name": "Berufsschule",
+    "de": [
+      "Die Berufsschule ist der schulische Teil der dualen Berufsausbildung.",
+      "Der Unterricht findet in Teilzeit neben der praktischen Ausbildung im Betrieb statt.",
+      "Vermittelt werden die Fachinhalte des Ausbildungsberufs, und ein noch fehlender Hauptschul- oder Realschulabschluss kann nachgeholt werden."
+    ],
+    "en": [
+      "The part-time vocational school is the school-based part of dual vocational training.",
+      "Classes take place part-time alongside practical training in a company.",
+      "It teaches the subject content of the training occupation, and a missing Hauptschulabschluss or Realschulabschluss can be made up."
+    ]
+  },
+  {
+    "name": "Berufsfachschule",
+    "de": [
+      "Die Berufsfachschule ist eine berufliche Vollzeitschule ohne Ausbildungsvertrag im Betrieb.",
+      "Sie vermittelt eine berufliche Grundbildung oder einen schulischen Berufsabschluss in einem Berufsfeld.",
+      "Je nach Bildungsgang können der Hauptschulabschluss, der Realschulabschluss, ein schulischer Berufsabschluss oder das Fachabitur erreicht werden."
+    ],
+    "en": [
+      "The full-time vocational school is attended full time and does not require a training contract with a company.",
+      "It provides basic vocational education or a school-based vocational qualification in an occupational field.",
+      "Depending on the course, students can reach the Hauptschulabschluss, the Realschulabschluss, a school-based vocational qualification, or the Fachabitur."
+    ]
+  },
+  {
+    "name": "Fachoberschule",
+    "de": [
+      "Die Fachoberschule baut auf einem mittleren Schulabschluss auf und gehört zu einem Berufsfeld wie Technik, Wirtschaft oder Sozialwesen.",
+      "In der Jahrgangsstufe 11 verbindet der Unterricht allgemeinbildende Fächer mit einem fachbezogenen Praktikum.",
+      "Der Abschluss ist das Fachabitur, und mit einer weiteren Jahrgangsstufe kann die fachgebundene oder allgemeine Hochschulreife erreicht werden."
+    ],
+    "en": [
+      "The specialized upper secondary school builds on an intermediate school-leaving certificate and belongs to an occupational field such as technology, business, or social work.",
+      "In year 11, teaching combines general-education subjects with a field-related internship.",
+      "The qualification is the Fachabitur, and a further year can lead to the subject-restricted or the general university entrance qualification."
+    ]
+  },
+  {
+    "name": "Berufsoberschule",
+    "de": [
+      "Die Berufsoberschule richtet sich an Personen mit abgeschlossener Berufsausbildung und mittlerem Schulabschluss.",
+      "Der Unterricht findet in Vollzeit statt und ist einem beruflichen Schwerpunkt zugeordnet.",
+      "Erreicht wird die fachgebundene Hochschulreife, mit einer zweiten Fremdsprache auch das Abitur."
+    ],
+    "en": [
+      "The vocational upper secondary school is for people who have completed vocational training and hold an intermediate school-leaving certificate.",
+      "Teaching takes place full time and is tied to an occupational focus.",
+      "Students reach the subject-restricted university entrance qualification, and with a second foreign language also the Abitur."
+    ]
+  },
+  {
+    "name": "Berufliches Gymnasium bzw. Fachgymnasium",
+    "de": [
+      "Das berufliche Gymnasium verbindet die gymnasiale Oberstufe mit einem Schwerpunkt wie Technik, Wirtschaft oder Gesundheit.",
+      "Allgemeinbildende Fächer und berufsbezogene Inhalte führen zur Hochschulreife.",
+      "Mögliche Abschlüsse sind das Fachabitur und das Abitur."
+    ],
+    "en": [
+      "The vocational academic secondary school combines the academic upper secondary stage with a focus such as technology, business, or health.",
+      "General-education subjects and occupation-related content lead to the university entrance qualification.",
+      "Possible qualifications are the Fachabitur and the Abitur."
+    ]
+  },
+  {
+    "name": "Fachschule",
+    "de": [
+      "Die Fachschule ist eine berufliche Weiterbildung nach abgeschlossener Ausbildung und Berufspraxis.",
+      "Sie vertieft ein Berufsfeld, zum Beispiel Technik, Wirtschaft oder Sozialpädagogik.",
+      "Je nach Richtung führt sie etwa zum Techniker, zum Meister, zum staatlich geprüften Betriebswirt oder zum staatlich anerkannten Erzieher und kann das Fachabitur einschließen."
+    ],
+    "en": [
+      "The advanced vocational school is further vocational education after completed training and work experience.",
+      "It deepens an occupational field, for example technology, business, or social pedagogy.",
+      "Depending on the field, it leads for example to the state-certified technician, the master craftsperson, the state-certified business administrator, or the state-recognized educator, and it can include the Fachabitur."
+    ]
+  },
+  {
+    "name": "Berufsvorbereitungsjahr",
+    "de": [
+      "Das Berufsvorbereitungsjahr bereitet Jugendliche ohne Ausbildungsplatz auf eine Berufsausbildung vor.",
+      "Im Mittelpunkt stehen berufliche Orientierung, praktische Erfahrungen und grundlegende Schulkenntnisse.",
+      "Ein Schulabschluss ist nicht immer vorgesehen, und wo einer vergeben wird, ist es der Hauptschulabschluss."
+    ],
+    "en": [
+      "The vocational preparation year prepares young people without a training place for vocational training.",
+      "The focus is vocational orientation, practical experience, and basic school knowledge.",
+      "A school-leaving certificate is not always provided, and where one is awarded it is the Hauptschulabschluss."
+    ]
+  },
+  {
+    "name": "Abendrealschule",
+    "de": [
+      "Die Abendrealschule gehört zum zweiten Bildungsweg für Berufstätige.",
+      "Der Unterricht findet abends statt und umfasst die Fächer der mittleren Reife.",
+      "Der Abschluss ist der Realschulabschluss."
+    ],
+    "en": [
+      "The evening intermediate secondary school is part of second-chance education for people in work.",
+      "Classes take place in the evening and cover the subjects of the intermediate school-leaving certificate.",
+      "The qualification is the Realschulabschluss."
+    ]
+  },
+  {
+    "name": "Abendgymnasium",
+    "de": [
+      "Das Abendgymnasium gehört zum zweiten Bildungsweg für Berufstätige mit Ausbildung oder mehrjähriger Berufstätigkeit.",
+      "Der Unterricht findet abends statt und umfasst die Fächer der gymnasialen Oberstufe.",
+      "Mögliche Abschlüsse sind das Fachabitur und das Abitur."
+    ],
+    "en": [
+      "The evening academic secondary school is part of second-chance education for people in work who have completed training or several years of employment.",
+      "Classes take place in the evening and cover the subjects of the academic upper secondary stage.",
+      "Possible qualifications are the Fachabitur and the Abitur."
+    ]
+  },
+  {
+    "name": "Kolleg",
+    "de": [
+      "Das Kolleg gehört zum zweiten Bildungsweg und führt in Vollzeit zur Hochschulreife.",
+      "Es richtet sich an Erwachsene mit abgeschlossener Berufsausbildung oder mehrjähriger Berufstätigkeit.",
+      "Mögliche Abschlüsse sind das Fachabitur und das Abitur."
+    ],
+    "en": [
+      "The full-time second-chance school is part of second-chance education and leads to the university entrance qualification through full-time classes.",
+      "It is for adults who have completed vocational training or several years of employment.",
+      "Possible qualifications are the Fachabitur and the Abitur."
+    ]
+  }
+]
