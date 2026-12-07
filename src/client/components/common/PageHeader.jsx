@@ -13,6 +13,15 @@ export const PAGE_TITLE_GRADIENT_SX = {
   backgroundClip: 'text',
 };
 
+/**
+ * Same green → red title, with the light-theme brand colors fixed so the word stays
+ * readable on the yellow app bar (that bar does not switch to a dark surface).
+ */
+export const APP_BAR_TITLE_GRADIENT_SX = {
+  ...PAGE_TITLE_GRADIENT_SX,
+  background: 'linear-gradient(120deg, #1c662a 42%, #dc004e 58%)',
+};
+
 /** Canonical page title — same size and top alignment on every screen. */
 export const PAGE_TITLE_SX = {
   mt: 0,

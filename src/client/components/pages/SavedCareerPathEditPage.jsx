@@ -6,6 +6,7 @@ import { Navigate, useParams } from 'react-router-dom';
 import { useNavigationGuardContext } from '../../contexts/NavigationGuardContext';
 import PageHeader from '../common/PageHeader';
 import CareerPuzzle from '../careerPuzzle/CareerPuzzle';
+import { PATH_ACTION_BAR_CLEARANCE } from '../careerPuzzle/PathManager';
 import {
   useCareerPuzzleQuery,
   deriveCareerPathTitle,
@@ -56,7 +57,7 @@ export default function SavedCareerPathEditPage() {
   }
 
   return (
-    <Container maxWidth="lg" disableGutters>
+    <Container maxWidth="lg" disableGutters sx={{ pt: PATH_ACTION_BAR_CLEARANCE }}>
       <PageHeader
         title={displayTitle}
         description={t('savedLists.savedCareerPaths.editSubtitle')}

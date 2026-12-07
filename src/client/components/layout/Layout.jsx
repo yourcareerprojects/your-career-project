@@ -34,10 +34,14 @@ import { useNavigationGuardContext } from '../../contexts/NavigationGuardContext
 import { useThemeMode } from '../../contexts/ThemeModeContext';
 import { useAppNavigation, isSavedSearchPath } from '../../hooks/useAppNavigation';
 import LanguageSwitcher from '../common/LanguageSwitcher';
+import { APP_BAR_TITLE_GRADIENT_SX } from '../common/PageHeader';
 import MobileBottomNav, { MOBILE_BOTTOM_NAV_HEIGHT } from './MobileBottomNav';
 import IdentityExplorationGlobalListener from '../careerIdentity/IdentityExplorationGlobalListener';
 
 const drawerWidth = 240;
+
+/** These pages already paint a green/red title in the body; on a phone it lives in the yellow bar. */
+const MOBILE_APP_BAR_GRADIENT_PATHS = new Set(['/puzzle-job', '/puzzle-path']);
 
 const Layout = ({ children }) => {
   const { t } = useTranslation(['common', 'dashboard']);
@@ -174,11 +178,13 @@ const Layout = ({ children }) => {
   const brandName = t('app.name', { ns: 'common' });
   // Guests on mobile: brand is the Home affordance; keep Login/Register as the other two entries.
   const showGuestBrandHome = isMobile && !isAuthenticated;
+  const showMobileGradientTitle =
+    isMobile && MOBILE_APP_BAR_GRADIENT_PATHS.has(location.pathname);
   const headerTitle = showGuestBrandHome ? brandName : derivedPageTitle;
 
   return (
     <Box
-      sx={{ display: 'flex', width: '100%', maxWidth: '100vw', overflowX: 'clip' }}
+      sx={{ display: 'flex', width: '100%', minWidth: 0 }}
       className="app-layout print-layout"
     >
       <CssBaseline />
@@ -186,7 +192,7 @@ const Layout = ({ children }) => {
         position="fixed"
         sx={{
           width: { xs: '100%', sm: `calc(100% - ${drawerWidth}px)` },
-          maxWidth: '100vw',
+          maxWidth: '100%',
           ml: { sm: `${drawerWidth}px` },
           bgcolor: 'var(--color-header-brand-bg)',
           color: 'var(--color-header-brand-fg)',
@@ -196,14 +202,25 @@ const Layout = ({ children }) => {
           <Typography
             variant="h6"
             noWrap
-            component={showGuestBrandHome ? 'button' : 'div'}
+            component={showGuestBrandHome ? 'button' : showMobileGradientTitle ? 'h1' : 'div'}
             type={showGuestBrandHome ? 'button' : undefined}
             onClick={showGuestBrandHome ? () => handleNavigation('/') : undefined}
             aria-label={showGuestBrandHome ? t('navigation.home', { ns: 'common' }) : undefined}
             sx={{
               flexGrow: 1,
               minWidth: 0,
-              color: 'var(--color-header-brand-headline)',
+              ...(showMobileGradientTitle
+                ? {
+                    ...APP_BAR_TITLE_GRADIENT_SX,
+                    m: 0,
+                    textAlign: 'center',
+                    fontWeight: 700,
+                    fontSize: '1.5rem',
+                    lineHeight: 1.2,
+                  }
+                : {
+                    color: 'var(--color-header-brand-headline)',
+                  }),
               ...(showGuestBrandHome
                 ? {
                     cursor: 'pointer',

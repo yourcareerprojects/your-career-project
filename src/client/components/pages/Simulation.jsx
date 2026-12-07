@@ -42,7 +42,7 @@ import { useNavigate, useLocation, Link as RouterLink } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import SimulationEvaluationFlow from '../common/SimulationEvaluationFlow';
 import SimulationCombinedRanking from '../common/SimulationCombinedRanking';
-import AddToPuzzleJob from '../common/AddToPuzzleJob';
+import AddToPuzzleJob, { MOBILE_IDEA_BAR_CLEARANCE_PX } from '../common/AddToPuzzleJob';
 import { useCoolRankingSaveSync } from '../../hooks/useCoolRankingSaveSync';
 import SimulationStartWizard from '../common/SimulationStartWizard';
 import SimulationWizardPausedPrompt from '../common/SimulationWizardPausedPrompt';
@@ -1835,18 +1835,13 @@ const Simulation = () => {
           return (
             <>
               <Box sx={{ display: 'flex', flexDirection: 'column' }}>
+              <Box sx={{ display: 'flex', flexDirection: 'column' }}>
               {!(loadingLast || simLoading) && simResults && hasSimulationResultsPageActions ? (
                 <Box sx={{ order: resultsHeaderOrder.actions, mb: { xs: 2, sm: 4 } }}>
                   <ProfilePageActionBar
                     actions={simulationResultsPageActions}
                   />
                 </Box>
-              ) : null}
-              {!(loadingLast || simLoading) && simResults ? (
-                <IdentityExplorationDiscoverCta
-                  sx={{ order: resultsHeaderOrder.actions, mb: { xs: 2, sm: 4 } }}
-                  onExplorationRanked={handleExplorationRanked}
-                />
               ) : null}
 
               <PageHeader
@@ -1860,8 +1855,19 @@ const Simulation = () => {
                     ? t('simulation.subtitle.hasResults', { ns: 'dashboard' })
                     : t('simulation.subtitle.empty', { ns: 'dashboard' })
                 }
-                titleSx={{ order: resultsHeaderOrder.title }}
-                descriptionSx={{ order: resultsHeaderOrder.subtitle }}
+                titleSx={{
+                  order: resultsHeaderOrder.title,
+                  // Mobile PuzzleJOB shows this green/red title in the yellow app bar.
+                  ...(location.pathname === '/puzzle-job'
+                    ? { display: { xs: 'none', sm: 'block' } }
+                    : {}),
+                }}
+                descriptionSx={{
+                  order: resultsHeaderOrder.subtitle,
+                  ...(location.pathname === '/puzzle-job'
+                    ? { display: { xs: 'none', sm: 'block' } }
+                    : {}),
+                }}
               />
 
               {needsEmailVerification && (
@@ -2057,6 +2063,17 @@ const Simulation = () => {
                 </Box>
               ) : null}
               </Box>
+              {!(loadingLast || simLoading) && simResults ? (
+                <IdentityExplorationDiscoverCta
+                  sx={{
+                    // On a phone the job results are the page; this card follows them.
+                    order: location.pathname === '/puzzle-job' ? { xs: 2, sm: 0 } : 0,
+                    mb: { xs: 2, sm: 4 },
+                    mt: location.pathname === '/puzzle-job' ? { xs: 3, sm: 0 } : 0,
+                  }}
+                  onExplorationRanked={handleExplorationRanked}
+                />
+              ) : null}
 
               {/* Delete Simulation Confirmation Dialog */}
               <Dialog
@@ -2112,14 +2129,14 @@ const Simulation = () => {
 
               {/* Error Display */}
               {simError && (
-                <Box sx={{ textAlign: 'center', mt: 4 }}>
+                <Box sx={{ textAlign: 'center', mt: 4, order: 1 }}>
                   <Typography color="error" variant="h6">{simError}</Typography>
                 </Box>
               )}
 
               {/* Loading State */}
               {loadingLast || (simLoading && !simulationWizardActive) ? (
-                <Box sx={{ textAlign: 'center', mt: 6 }}>
+                <Box sx={{ textAlign: 'center', mt: 6, order: 1 }}>
                   {loadingLast && !simLoading && <CircularProgress size={30} />}
                   {simLoading && (
                     <Box sx={{ maxWidth: 440, mx: 'auto' }}>
@@ -2142,7 +2159,7 @@ const Simulation = () => {
                   )}
                 </Box>
               ) : simResults && (
-                <Box sx={{ mt: { xs: 0, sm: 6 } }}>
+                <Box sx={{ mt: { xs: 0, sm: 6 }, order: 1 }}>
                   {location.pathname === '/puzzle-job' ? (
                     <AddToPuzzleJob
                       evaluationFlow={safeSimResults.evaluationFlow}
@@ -2272,6 +2289,7 @@ const Simulation = () => {
                   )}
                 </Box>
               )}
+              </Box>
               <Snackbar
                 open={snackbar.open}
                 autoHideDuration={8000}
@@ -2336,7 +2354,15 @@ const Simulation = () => {
   };
   
   return (
-    <Box sx={{ maxWidth: 1200, mx: 'auto' }}>
+    <Box
+      sx={{
+        maxWidth: 1200,
+        mx: 'auto',
+        ...(location.pathname === '/puzzle-job'
+          ? { pt: { xs: `${MOBILE_IDEA_BAR_CLEARANCE_PX}px`, sm: 0 } }
+          : {}),
+      }}
+    >
       {renderWithErrorBoundary()}
 
       {simulationWizardActive && simulationWizardStep ? (

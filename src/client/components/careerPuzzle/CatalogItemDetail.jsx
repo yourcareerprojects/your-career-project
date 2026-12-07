@@ -5,6 +5,7 @@ import IndustrySectorChip from '../profile/IndustrySectorChip';
 import { baseUILanguage } from '../../hooks/useProfileQueries';
 import { WRAP_CHIP_LABEL_SX } from '../../constants/iconChipStyles';
 import { RoleDescriptionContent } from '../common/CareerStepRoleSections';
+import { getCategoryColors } from './puzzleVisuals';
 
 function BulletList({ lines }) {
   if (!lines?.length) return null;
@@ -76,9 +77,9 @@ function FactStack({ facts }) {
 
 /**
  * Detail body for a school form, apprenticeship, or study program.
- * School forms and study programs separate the areas with a line and omit
- * section titles. Apprenticeships omit section titles and keep a line only
- * under the description.
+ * One line sits just above "Dauer" and another above "Zugang mit".
+ * Chips and the sections before "Dauer" stay together. Later requirement
+ * sections stay with "Zugang mit".
  * @param {{ item: object }} props
  */
 export default function CatalogItemDetail({ item }) {
@@ -86,12 +87,12 @@ export default function CatalogItemDetail({ item }) {
   const lang = baseUILanguage();
   if (!item) return null;
 
-  const categoryLabel =
-    item.puzzleCategory && item.entityType !== 'apprenticeship'
-      ? t(`careerPuzzle.categories.${item.puzzleCategory}`, {
-          defaultValue: String(item.puzzleCategory).replace(/_/g, ' '),
-        })
-      : '';
+  const categoryLabel = item.puzzleCategory
+    ? t(`careerPuzzle.categories.${item.puzzleCategory}`, {
+        defaultValue: String(item.puzzleCategory).replace(/_/g, ' '),
+      })
+    : '';
+  const categoryColors = getCategoryColors(item.puzzleCategory);
   const schoolCategoryLabel = item.schoolCategory
     ? t(`careerPuzzle.catalogDetail.schoolCategories.${item.schoolCategory}`, {
         defaultValue: item.schoolCategory,
@@ -118,12 +119,39 @@ export default function CatalogItemDetail({ item }) {
   const isApprenticeship = item.entityType === 'apprenticeship';
 
   const hasMeta = Boolean(categoryLabel || schoolCategoryLabel || degreeLabel);
+  const qualificationsFact = qualificationLabels.length
+    ? {
+        key: 'qualifications',
+        title: t('careerPuzzle.catalogDetail.qualifications'),
+        content: (
+          <ChipRow>
+            {qualificationLabels.map((label) => (
+              <Chip
+                key={label}
+                label={label}
+                variant="outlined"
+                size="small"
+                sx={WRAP_CHIP_LABEL_SX}
+              />
+            ))}
+          </ChipRow>
+        ),
+      }
+    : null;
   const overviewFacts = [
     item.highlights?.length
       ? {
           key: 'highlights',
           title: t('careerPuzzle.catalogDetail.highlights'),
           content: <BulletList lines={item.highlights} />,
+        }
+      : null,
+    qualificationsFact,
+    item.domain
+      ? {
+          key: 'field',
+          title: t('careerPuzzle.catalogDetail.field'),
+          content: <IndustrySectorChip value={item.domain} lang={lang} size="small" />,
         }
       : null,
     duration
@@ -147,13 +175,6 @@ export default function CatalogItemDetail({ item }) {
           content: <BulletList lines={item.specialities} />,
         }
       : null,
-    item.domain
-      ? {
-          key: 'field',
-          title: t('careerPuzzle.catalogDetail.field'),
-          content: <IndustrySectorChip value={item.domain} lang={lang} size="small" />,
-        }
-      : null,
   ].filter(Boolean);
 
   const requirementFacts = [
@@ -175,25 +196,6 @@ export default function CatalogItemDetail({ item }) {
           key: 'entryRequirement',
           title: t('careerPuzzle.catalogDetail.entryRequirement'),
           content: <Typography variant="body2">{item.entryRequirement}</Typography>,
-        }
-      : null,
-    qualificationLabels.length
-      ? {
-          key: 'qualifications',
-          title: t('careerPuzzle.catalogDetail.qualifications'),
-          content: (
-            <ChipRow>
-              {qualificationLabels.map((label) => (
-                <Chip
-                  key={label}
-                  label={label}
-                  variant="outlined"
-                  size="small"
-                  sx={WRAP_CHIP_LABEL_SX}
-                />
-              ))}
-            </ChipRow>
-          ),
         }
       : null,
     item.routes?.length
@@ -223,72 +225,82 @@ export default function CatalogItemDetail({ item }) {
         }
       : null,
   ].filter(Boolean);
-  const showOverview = hasMeta || overviewFacts.length > 0;
-  const showRequirements = requirementFacts.length > 0;
-  const apprenticeshipFacts = isApprenticeship
-    ? [
-        ...overviewFacts.filter((fact) => fact.key !== 'field'),
-        ...requirementFacts,
-        ...overviewFacts.filter((fact) => fact.key === 'field'),
-      ]
-    : [];
+  const dauerIndex = overviewFacts.findIndex(
+    (fact) => fact.key === 'duration' || fact.key === 'usualCourse'
+  );
+  const aboutFacts = (
+    dauerIndex === -1 ? overviewFacts : overviewFacts.slice(0, dauerIndex)
+  );
+  const fromDauerFacts = dauerIndex === -1 ? [] : overviewFacts.slice(dauerIndex);
+  const accessFacts = requirementFacts;
+  const metaChips = hasMeta ? (
+    <ChipRow>
+      {categoryLabel ? (
+        <Chip
+          label={categoryLabel}
+          sx={{
+            fontWeight: 600,
+            bgcolor: categoryColors.accent,
+            color: '#fff',
+            '&:hover': { bgcolor: categoryColors.accent },
+            ...WRAP_CHIP_LABEL_SX,
+          }}
+        />
+      ) : null}
+      {schoolCategoryLabel ? (
+        <Chip label={schoolCategoryLabel} variant="outlined" sx={WRAP_CHIP_LABEL_SX} />
+      ) : null}
+      {degreeLabel ? (
+        <Chip label={degreeLabel} variant="outlined" sx={WRAP_CHIP_LABEL_SX} />
+      ) : null}
+    </ChipRow>
+  ) : null;
+  const descriptionNode = item.description ? (
+    <RoleDescriptionContent
+      description={item.description}
+      variant="body2"
+      firstParagraphWeight={600}
+      color={isApprenticeship ? 'text.primary' : 'text.secondary'}
+    />
+  ) : null;
+
+  const aboutNode = isApprenticeship
+    ? (metaChips || descriptionNode || aboutFacts.length > 0) && (
+        <>
+          {metaChips}
+          {descriptionNode ? (
+            <Box sx={{ mt: metaChips ? 3 : 0 }}>
+              <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 1 }}>
+                {t('careerPuzzle.catalogDetail.highlights')}
+              </Typography>
+              {descriptionNode}
+            </Box>
+          ) : null}
+          {aboutFacts.length > 0 ? (
+            <Box sx={{ mt: metaChips || descriptionNode ? 3 : 0 }}>
+              <FactStack facts={aboutFacts} />
+            </Box>
+          ) : null}
+        </>
+      )
+    : (metaChips || aboutFacts.length > 0) && (
+        <>
+          {metaChips}
+          {aboutFacts.length > 0 ? (
+            <Box sx={{ mt: metaChips ? 3 : 0 }}>
+              <FactStack facts={aboutFacts} />
+            </Box>
+          ) : null}
+        </>
+      );
 
   const sections = [
-    item.description
-      ? {
-          key: 'about',
-          node: (
-            <RoleDescriptionContent
-              description={item.description}
-              variant="body2"
-              firstParagraphWeight={600}
-              color="text.secondary"
-            />
-          ),
-        }
+    aboutNode ? { key: 'about', node: aboutNode } : null,
+    fromDauerFacts.length > 0
+      ? { key: 'middle', node: <FactStack facts={fromDauerFacts} /> }
       : null,
-    isApprenticeship && apprenticeshipFacts.length > 0
-      ? {
-          key: 'facts',
-          node: <FactStack facts={apprenticeshipFacts} />,
-        }
-      : null,
-    !isApprenticeship && showOverview
-      ? {
-          key: 'overview',
-          node: (
-            <>
-              {hasMeta ? (
-                <ChipRow>
-                  {categoryLabel ? (
-                    <Chip
-                      label={categoryLabel}
-                      color="primary"
-                      sx={{ fontWeight: 600, ...WRAP_CHIP_LABEL_SX }}
-                    />
-                  ) : null}
-                  {schoolCategoryLabel ? (
-                    <Chip label={schoolCategoryLabel} variant="outlined" sx={WRAP_CHIP_LABEL_SX} />
-                  ) : null}
-                  {degreeLabel ? (
-                    <Chip label={degreeLabel} variant="outlined" sx={WRAP_CHIP_LABEL_SX} />
-                  ) : null}
-                </ChipRow>
-              ) : null}
-              {overviewFacts.length > 0 ? (
-                <Box sx={{ mt: hasMeta ? 3 : 0 }}>
-                  <FactStack facts={overviewFacts} />
-                </Box>
-              ) : null}
-            </>
-          ),
-        }
-      : null,
-    !isApprenticeship && showRequirements
-      ? {
-          key: 'requirements',
-          node: <FactStack facts={requirementFacts} />,
-        }
+    accessFacts.length > 0
+      ? { key: 'access', node: <FactStack facts={accessFacts} /> }
       : null,
   ].filter(Boolean);
 

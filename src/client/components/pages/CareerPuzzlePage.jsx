@@ -9,10 +9,14 @@ import ProfileCompletionRequiredScreen, {
   useProfileCompletionGate,
 } from '../common/ProfileCompletionRequiredScreen';
 import CareerPuzzle from '../careerPuzzle/CareerPuzzle';
+import { PATH_ACTION_BAR_CLEARANCE } from '../careerPuzzle/PathManager';
 import {
   useCareerPuzzleQuery,
   useEnsurePuzzleDraftMutation,
 } from '../../hooks/useCareerPuzzleQueries';
+
+/** On a phone the green/red title lives in the yellow app bar, and this page copy is hidden. */
+const MOBILE_PAGE_HEADER_HIDDEN_SX = { display: { xs: 'none', sm: 'block' } };
 
 /**
  * Draft Career Puzzle workspace — always builds a new (non-favorite) path.
@@ -45,6 +49,8 @@ export default function CareerPuzzlePage() {
         <EmailVerificationRequiredScreen
           pageTitle={t('careerPuzzle.pageTitle')}
           pageSubtitle={t('careerPuzzle.pageSubtitle')}
+          titleSx={MOBILE_PAGE_HEADER_HIDDEN_SX}
+          descriptionSx={MOBILE_PAGE_HEADER_HIDDEN_SX}
           gateTitle={t('careerPuzzle.emailVerificationGate.title')}
           gateDescription={t('careerPuzzle.emailVerificationGate.description')}
         />
@@ -66,6 +72,8 @@ export default function CareerPuzzlePage() {
         <ProfileCompletionRequiredScreen
           pageTitle={t('careerPuzzle.pageTitle')}
           pageSubtitle={t('careerPuzzle.pageSubtitle')}
+          titleSx={MOBILE_PAGE_HEADER_HIDDEN_SX}
+          descriptionSx={MOBILE_PAGE_HEADER_HIDDEN_SX}
           gateTitle={t('careerPuzzle.profileGate.title')}
           gateDescription={({ current, min }) =>
             t('careerPuzzle.profileGate.description', { current, min })
@@ -81,10 +89,12 @@ export default function CareerPuzzlePage() {
     (puzzleQuery.isSuccess && activeNeedsDraft && !ensureDraftMutation.isError);
 
   return (
-    <Container maxWidth="lg" disableGutters>
+    <Container maxWidth="lg" disableGutters sx={{ pt: PATH_ACTION_BAR_CLEARANCE }}>
       <PageHeader
         title={t('careerPuzzle.pageTitle')}
         description={t('careerPuzzle.pageSubtitle')}
+        titleSx={MOBILE_PAGE_HEADER_HIDDEN_SX}
+        descriptionSx={MOBILE_PAGE_HEADER_HIDDEN_SX}
       />
       {ensureDraftMutation.isError ? (
         <Alert

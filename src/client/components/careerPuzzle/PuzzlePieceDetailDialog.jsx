@@ -14,16 +14,20 @@ import {
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import AddIcon from '@mui/icons-material/Add';
+import RouteIcon from '@mui/icons-material/Route';
 import { useTranslation } from 'react-i18next';
 import { readPathEndpoint } from '../../../constants/catalogEndpoint';
 import { localizedPuzzleText, usePuzzlePieceDetailQuery } from '../../hooks/useCareerPuzzleQueries';
 import { useCatalogDetailQuery } from '../../hooks/useCatalogSearch';
 import { useOccupationLookupQuery } from '../../hooks/useOccupationSearch';
 import { baseUILanguage } from '../../hooks/useProfileQueries';
-import { CareerStepRoleInlineBody } from '../common/CareerStepRoleSections';
+import { CareerStepRoleInlineBody, formatSeniorityChipLabel } from '../common/CareerStepRoleSections';
+import { WRAP_CHIP_LABEL_SX } from '../../constants/iconChipStyles';
 import { getRoleTitleForLocale } from '../../utils/roleTitleDisplay';
+import { getCategoryColors } from './puzzleVisuals';
 import CatalogItemDetail from './CatalogItemDetail';
 import PuzzleCoolButton, { PATH_ACTION_BTN_SX } from './PuzzleCoolButton';
+import { usePuzzleOverlayDismiss } from './PuzzleDomainFilter';
 
 const CATALOG_DETAIL_TYPES = new Set(['schoolform', 'apprenticeship', 'studyProgram']);
 
@@ -47,10 +51,14 @@ function firstCatalogEndpoint(...candidates) {
  *   adding?: boolean,
  *   showAdd?: boolean,
  *   onRemove?: () => void,
+ *   removeLabel?: string,
  *   removing?: boolean,
+ *   onPlanPath?: () => void,
  *   coolSelected?: boolean,
  *   coolPending?: boolean,
  *   onToggleCool?: () => void,
+ *   roleDetails?: object|null,
+ *   simulationScopeId?: string,
  * }} props
  */
 export default function PuzzlePieceDetailDialog({
@@ -64,13 +72,21 @@ export default function PuzzlePieceDetailDialog({
   showAdd = true,
   addLabel = '',
   onRemove,
+  removeLabel = '',
   removing = false,
+  onPlanPath,
   coolSelected = false,
   coolPending = false,
   onToggleCool,
+  roleDetails = null,
+  simulationScopeId = 'career-puzzle',
 }) {
   const { t } = useTranslation('dashboard');
   const lang = baseUILanguage();
+  usePuzzleOverlayDismiss(open, () => {
+    if (adding) return;
+    onClose?.();
+  });
   const detailQuery = usePuzzlePieceDetailQuery(pieceId, {
     enabled: open && Boolean(pieceId),
   });
@@ -81,9 +97,10 @@ export default function PuzzlePieceDetailDialog({
   const escoId =
     piece?.escoId ||
     careerPath?.escoId ||
+    roleDetails?.escoId ||
     (endpoint.entityType === 'role' ? endpoint.entityId : null);
-  const careerPathId = piece?.careerPathId || careerPath?.id || null;
-  const isDatabaseRole = Boolean(escoId || careerPathId);
+  const careerPathId = piece?.careerPathId || careerPath?.id || roleDetails?.careerPathId || null;
+  const isDatabaseRole = Boolean(escoId || careerPathId || roleDetails);
   const isCatalogItem = CATALOG_DETAIL_TYPES.has(endpoint.entityType);
 
   const occupationQuery = useOccupationLookupQuery({
@@ -99,8 +116,9 @@ export default function PuzzlePieceDetailDialog({
   const pieceDescription = localizedPuzzleText(piece?.shortDescription, lang);
   const occupation = occupationQuery.data || null;
   const catalogItem = catalogQuery.data || null;
-  const roleTitle = occupation
-    ? getRoleTitleForLocale(occupation.title, lang)
+  const roleStep = mergeRoleStep(roleDetails, occupation);
+  const roleTitle = roleStep
+    ? getRoleTitleForLocale(roleStep.title, lang)
     : catalogItem?.title || pieceTitle;
   const studyDegreeLabel =
     endpoint.entityType === 'studyProgram' && catalogItem?.degreeLevel
@@ -110,15 +128,18 @@ export default function PuzzlePieceDetailDialog({
       : '';
   const dialogTitle = roleTitle || t('careerPuzzle.pieceDetail');
 
-  const showRoleBody = isDatabaseRole && Boolean(occupation);
+  const showRoleBody = Boolean(roleStep);
   const showCatalogBody = !showRoleBody && Boolean(catalogItem);
-  const plainCatalogLayout = isCatalogItem;
-  const showActions = Boolean(showAdd || onRemove || onToggleCool);
+  const plainDetailLayout = isCatalogItem || isDatabaseRole;
+  const occupationColor = getCategoryColors('occupation').accent;
+  const seniorityLabel = formatSeniorityChipLabel(roleStep?.seniority);
+  const showPlanPath = Boolean(onPlanPath) && !isCatalogItem;
+  const showActions = Boolean(showAdd || onRemove || onToggleCool || showPlanPath);
   const loading =
-    (detailQuery.isLoading && !piece && !isCatalogItem && !isDatabaseRole) ||
-    (isDatabaseRole && occupationQuery.isLoading && !occupation) ||
+    (detailQuery.isLoading && !piece && !roleDetails && !isCatalogItem && !isDatabaseRole) ||
+    (isDatabaseRole && occupationQuery.isLoading && !occupation && !roleDetails) ||
     (isCatalogItem && catalogQuery.isLoading && !catalogItem);
-  const loadFailed = !loading && !piece && !occupation && !catalogItem;
+  const loadFailed = !loading && !piece && !occupation && !catalogItem && !roleDetails;
 
   return (
     <Dialog
@@ -168,9 +189,9 @@ export default function PuzzlePieceDetailDialog({
         </IconButton>
       </DialogTitle>
       <DialogContent
-        dividers={!plainCatalogLayout}
+        dividers={!plainDetailLayout}
         sx={
-          plainCatalogLayout
+          plainDetailLayout
             ? {
                 py: '16px',
                 borderBottom: showActions ? '1px solid' : 'none',
@@ -186,10 +207,30 @@ export default function PuzzlePieceDetailDialog({
         ) : loadFailed ? (
           <Alert severity="warning">{t('careerPuzzle.pieceNotFound')}</Alert>
         ) : showRoleBody ? (
-          <CareerStepRoleInlineBody
-            stepDetails={occupation}
-            simulationScopeId="career-puzzle"
-          />
+          <Box sx={{ display: 'flex', flexDirection: 'column', mt: 1 }}>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+              <Chip
+                label={t('careerPuzzle.categories.occupation')}
+                sx={{
+                  fontWeight: 600,
+                  bgcolor: occupationColor,
+                  color: '#fff',
+                  '&:hover': { bgcolor: occupationColor },
+                  ...WRAP_CHIP_LABEL_SX,
+                }}
+              />
+              {seniorityLabel ? (
+                <Chip label={seniorityLabel} variant="outlined" sx={WRAP_CHIP_LABEL_SX} />
+              ) : null}
+            </Box>
+            <Box sx={{ mt: 3 }}>
+              <CareerStepRoleInlineBody
+                stepDetails={roleStep}
+                simulationScopeId={simulationScopeId || roleStep?.simulationId || 'career-puzzle'}
+                plain
+              />
+            </Box>
+          </Box>
         ) : showCatalogBody ? (
           <CatalogItemDetail item={catalogItem} />
         ) : (
@@ -253,6 +294,19 @@ export default function PuzzlePieceDetailDialog({
                 onClick={onToggleCool}
               />
             ) : null}
+            {showPlanPath ? (
+              <Button
+                variant="contained"
+                color="primary"
+                size="small"
+                disabled={adding || removing || coolPending}
+                startIcon={<RouteIcon sx={{ fontSize: '1rem' }} />}
+                onClick={onPlanPath}
+                sx={PATH_ACTION_BTN_SX}
+              >
+                {t('simulation.evaluationFlow.actions.planPath')}
+              </Button>
+            ) : null}
             {onRemove ? (
               <Button
                 variant="outlined"
@@ -262,7 +316,7 @@ export default function PuzzlePieceDetailDialog({
                 onClick={onRemove}
                 sx={PATH_ACTION_BTN_SX}
               >
-                {removing ? <CircularProgress size={16} /> : t('careerPuzzle.removeFromPath')}
+                {removing ? <CircularProgress size={16} /> : (removeLabel || t('careerPuzzle.removeFromPath'))}
               </Button>
             ) : null}
             {showAdd ? (
@@ -283,6 +337,33 @@ export default function PuzzlePieceDetailDialog({
       ) : null}
     </Dialog>
   );
+}
+
+/**
+ * Occupation lookup fills the catalog fields. A simulation role keeps its identity
+ * so "why this role fits you" still uses the ranked step.
+ * @param {object|null|undefined} roleDetails
+ * @param {object|null|undefined} occupation
+ * @returns {object|null}
+ */
+function mergeRoleStep(roleDetails, occupation) {
+  if (!occupation && !roleDetails) return null;
+  if (!occupation) return roleDetails;
+  if (!roleDetails) return occupation;
+  const description = occupation.description != null && String(occupation.description).trim() !== ''
+    ? occupation.description
+    : roleDetails.description;
+  return {
+    ...roleDetails,
+    ...occupation,
+    title: occupation.title != null ? occupation.title : roleDetails.title,
+    description,
+    escoId: occupation.escoId || roleDetails.escoId,
+    careerPathId: roleDetails.careerPathId || occupation.careerPathId,
+    simulationId: roleDetails.simulationId || occupation.simulationId,
+    id: roleDetails.id || occupation.id,
+    stepId: roleDetails.stepId || occupation.stepId,
+  };
 }
 
 /**

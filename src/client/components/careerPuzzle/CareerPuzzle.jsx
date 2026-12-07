@@ -9,25 +9,22 @@ import {
   DialogContent,
   DialogContentText,
   DialogTitle,
+  IconButton,
+  Slide,
   Snackbar,
   TextField,
+  useMediaQuery,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
-import {
-  DndContext,
-  DragOverlay,
-  PointerSensor,
-  pointerWithin,
-  useSensor,
-  useSensors,
-} from '@dnd-kit/core';
+import CloseIcon from '@mui/icons-material/Close';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
 import PuzzleCanvas from './PuzzleCanvas';
 import { PROFILE_SIDE_GUTTER } from './puzzlePieceShape';
 import PuzzlePiece from './PuzzlePiece';
 import PuzzleConnector from './PuzzleConnector';
-import NextStepSelector, { NextStepDragPreview } from './NextStepSelector';
+import NextStepSelector from './NextStepSelector';
+import { usePuzzlePhoneLayout, usePuzzleSheetHistory } from './PuzzleDomainFilter';
 import PathManager from './PathManager';
 import PuzzlePieceEditDialog from './PuzzlePieceEditDialog';
 import SchoolCredentialDialog from './SchoolCredentialDialog';
@@ -41,7 +38,6 @@ import { lookupCatalogItem } from '../../hooks/useCatalogSearch';
 import PuzzlePieceDetailDialog, {
   pieceFallbackFromPathNode,
 } from './PuzzlePieceDetailDialog';
-import { PUZZLE_TIP_DROPPABLE_ID, PUZZLE_REMOVE_DROPPABLE_ID } from './puzzleDnD';
 import {
   useCareerPuzzleQuery,
   usePuzzleNextStepsQuery,
@@ -68,6 +64,10 @@ import useConfirmationDialog from '../../hooks/useConfirmationDialog';
 import ConfirmationDialog from '../common/ConfirmationDialog';
 import { useNavigationGuardContext } from '../../contexts/NavigationGuardContext';
 
+const AddStepSheetTransition = React.forwardRef(function AddStepSheetTransition(props, ref) {
+  return <Slide direction="up" ref={ref} {...props} />;
+});
+
 /**
  * Career Puzzle workspace: spine + next-step choices.
  * @param {{ pathId?: string|null, mode?: 'draft'|'saved' }} props
@@ -75,13 +75,21 @@ import { useNavigationGuardContext } from '../../contexts/NavigationGuardContext
 export default function CareerPuzzle({ pathId: pathIdProp = null, mode = 'draft' } = {}) {
   const { t } = useTranslation(['dashboard', 'onboarding']);
   const isSavedMode = mode === 'saved';
-  const [selectorOpen, setSelectorOpen] = useState(true);
+  const phoneLayout = usePuzzlePhoneLayout();
+  const wideLayout = useMediaQuery('(min-width:900px)', { noSsr: true });
+  // A touch phone, including sideways, and any window narrow enough that the
+  // catalog would sit under the path. The green tile opens the sheet there.
+  const sheetLayout = phoneLayout || !wideLayout;
+  const [selectorOpen, setSelectorOpen] = useState(!sheetLayout);
+  usePuzzleSheetHistory(sheetLayout && selectorOpen, () => setSelectorOpen(false));
+
+  useEffect(() => {
+    setSelectorOpen(!sheetLayout);
+  }, [sheetLayout]);
   const [editingNode, setEditingNode] = useState(null);
   const [credentialPrompt, setCredentialPrompt] = useState(null);
   const [creatingLocked, setCreatingLocked] = useState(false);
   const [detailNode, setDetailNode] = useState(null);
-  const [activeDragPiece, setActiveDragPiece] = useState(null);
-  const [activeDragType, setActiveDragType] = useState(null);
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const [pathName, setPathName] = useState('');
   const [snackbar, setSnackbar] = useState({
@@ -419,12 +427,6 @@ export default function CareerPuzzle({ pathId: pathIdProp = null, mode = 'draft'
     [nodes]
   );
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, {
-      activationConstraint: { distance: 6 },
-    })
-  );
-
   const pieceDialogSaving =
     updateNodeMutation.isLoading ||
     appendLockedMutation.isLoading ||
@@ -495,7 +497,7 @@ export default function CareerPuzzle({ pathId: pathIdProp = null, mode = 'draft'
         pathId,
         placement: addPlacement,
       });
-      setSelectorOpen(true);
+      setSelectorOpen(!sheetLayout);
     } catch (err) {
       setSnackbar({
         open: true,
@@ -518,7 +520,7 @@ export default function CareerPuzzle({ pathId: pathIdProp = null, mode = 'draft'
           placement: credentialPrompt.placement === 'gap' ? 'gap' : 'direct',
         });
         setCredentialPrompt(null);
-        setSelectorOpen(true);
+        setSelectorOpen(!sheetLayout);
         return;
       }
       const node = nodes.find((item) => item.instanceId === credentialPrompt.instanceId);
@@ -936,38 +938,6 @@ export default function CareerPuzzle({ pathId: pathIdProp = null, mode = 'draft'
     }
   };
 
-  const handleDragStart = (event) => {
-    const { piece, type } = event.active.data.current || {};
-    if (piece) setActiveDragPiece(piece);
-    if (type) setActiveDragType(type);
-  };
-
-  const handleDragEnd = (event) => {
-    const { piece, type, placement } = event.active.data.current || {};
-    const overId = event.over?.id;
-    setActiveDragPiece(null);
-    setActiveDragType(null);
-
-    if (type === 'next-step' && piece && overId === PUZZLE_TIP_DROPPABLE_ID) {
-      handleSelect(piece, placement);
-      return;
-    }
-
-    if (
-      type === 'path-tip' &&
-      overId === PUZZLE_REMOVE_DROPPABLE_ID &&
-      canUndo &&
-      !undoMutation.isLoading
-    ) {
-      undoMutation.mutate({ pathId });
-    }
-  };
-
-  const handleDragCancel = () => {
-    setActiveDragPiece(null);
-    setActiveDragType(null);
-  };
-
   const waitingForSession = isSavedMode
     && Boolean(sourcePath?.isFavorite)
     && !editSession
@@ -1005,14 +975,94 @@ export default function CareerPuzzle({ pathId: pathIdProp = null, mode = 'draft'
     );
   }
 
+  const addStepSheetTitle = gapInfo
+    ? t('careerPuzzle.gapTitle', { from: gapInfo.fromTitle, to: gapInfo.toTitle })
+    : atStepLimit
+      ? t('careerPuzzle.pathCompleteTitle')
+      : t('careerPuzzle.chooseNext');
+
+  const closeAddStepSheet = () => setSelectorOpen(false);
+
+  const renderNextStepSelector = (inSheet) => (
+    <NextStepSelector
+      inSheet={inSheet}
+      steps={atStepLimit ? [] : nextSteps}
+      optionCounts={atStepLimit ? {} : (nextStepsQuery.data?.optionCounts || {})}
+      pages={nextStepPages}
+      onPageChange={(category, offset) => {
+        setNextStepPages((current) => {
+          const next = { ...current };
+          if (offset > 0) next[category] = offset;
+          else delete next[category];
+          return next;
+        });
+      }}
+      pageLoading={!atStepLimit && nextStepsQuery.isFetching && !nextStepsQuery.isLoading}
+      tipCategory={
+        gapInfo
+          ? (nextStepsQuery.data?.stageCategory || gapFrom?.snapshot?.category || '')
+          : tipCategory
+      }
+      loading={!atStepLimit && nextStepsQuery.isLoading}
+      selecting={appendMutation.isLoading}
+      atStepLimit={atStepLimit}
+      isCool={(piece) => isPuzzleItemSaved(saves, piece)}
+      onToggleCool={handleToggleCool}
+      coolPendingKey={coolPendingKey}
+      maxUserSteps={workingPath?.maxUserSteps || 3}
+      onSelect={handleSelect}
+      gap={gapInfo}
+      searchQuery={searchInput}
+      onSearchQueryChange={handleSearchInput}
+      searchCategory={searchCategory}
+      onSearchCategoryChange={(category) => {
+        setDomainOffset(0);
+        setSearchCategory(category);
+      }}
+      searchDomain={searchDomain}
+      onSearchDomainChange={handleSearchDomainChange}
+      domainOptions={industryOptions}
+      searchResults={pieceSearchQuery.data?.results || []}
+      searchTotal={Number(pieceSearchQuery.data?.total) || 0}
+      searchOffset={domainOffset}
+      onSearchPageChange={setDomainOffset}
+      searchMatchCategories={
+        searchMatchCategories.domain === searchDomain
+        && searchMatchCategories.query === (debouncedSearch.query.length >= 2 ? debouncedSearch.query : '')
+          ? searchMatchCategories.categories
+          : []
+      }
+      searchLoading={
+        (
+          searchInput.trim().length >= 2
+          || Boolean(searchDomain)
+        )
+        && (
+          (searchInput.trim().length >= 2 && searchInput.trim() !== debouncedSearch.query)
+          || (
+            Boolean(searchCategory)
+            && pieceSearchQuery.data?.category
+            && searchCategory !== pieceSearchQuery.data.category
+            && (pieceSearchQuery.data?.domain || '') === searchDomain
+          )
+          || (
+            (pieceSearchQuery.isLoading || pieceSearchQuery.isFetching)
+            && (
+              (pieceSearchQuery.data?.query || '') !== (debouncedSearch.query.length >= 2 ? debouncedSearch.query : '')
+              || (pieceSearchQuery.data?.domain || '') !== searchDomain
+              || (Number(pieceSearchQuery.data?.offset) || 0) !== domainOffset
+            )
+          )
+        )
+      }
+      searchError={pieceSearchQuery.error?.message || ''}
+      linkFrom={linkFrom}
+      pathId={pathId || ''}
+    />
+  );
+
   return (
-    <DndContext
-      sensors={sensors}
-      collisionDetection={pointerWithin}
-      onDragStart={handleDragStart}
-      onDragEnd={handleDragEnd}
-      onDragCancel={handleDragCancel}
-    >
+    <>
       <Box
         sx={{
           display: 'flex',
@@ -1022,28 +1072,6 @@ export default function CareerPuzzle({ pathId: pathIdProp = null, mode = 'draft'
         }}
       >
         <Box sx={{ flex: 1, width: '100%' }}>
-          {canAddLockedStep ? (
-            <Box
-              sx={{
-                width: '100%',
-                maxWidth: 440,
-                mx: 'auto',
-                mb: 1.5,
-                px: `${PROFILE_SIDE_GUTTER}px`,
-                boxSizing: 'border-box',
-              }}
-            >
-              <Button
-                fullWidth
-                variant="outlined"
-                startIcon={<AddIcon />}
-                onClick={handleOpenCreateLocked}
-                disabled={pieceDialogSaving}
-              >
-                {t('careerPuzzle.addProfileStep')}
-              </Button>
-            </Box>
-          ) : null}
           <PuzzleCanvas
             nodes={nodes}
             onTipSlotClick={() => setSelectorOpen(true)}
@@ -1074,17 +1102,6 @@ export default function CareerPuzzle({ pathId: pathIdProp = null, mode = 'draft'
                 ? deleteLockedMutation.variables?.instanceId || null
                 : null
             }
-            tipDropEnabled={
-              showTipSlot &&
-              !gapInfo &&
-              !appendMutation.isLoading &&
-              activeDragType !== 'path-tip'
-            }
-            removeDragDisabled={
-              undoMutation.isLoading ||
-              appendMutation.isLoading ||
-              deleteLockedMutation.isLoading
-            }
             showTipSlot={showTipSlot}
             gapBeforeInstanceId={gapTarget?.instanceId || null}
             gapSlot={gapInfo ? (
@@ -1094,122 +1111,125 @@ export default function CareerPuzzle({ pathId: pathIdProp = null, mode = 'draft'
                   empty
                   isTipSlot
                   onClick={() => setSelectorOpen(true)}
-                  dropEnabled={
-                    !appendMutation.isLoading && activeDragType !== 'path-tip'
-                  }
                 />
                 <PuzzleConnector />
               </>
             ) : null}
           />
-          <Box sx={{ mt: 2 }}>
-            <PathManager
-              canUndo={canUndo}
-              canSave={canUndo}
-              isFavorite={Boolean(workingPath?.isFavorite)}
-              undoPending={undoMutation.isLoading}
-              savePending={isSavedMode ? commitSessionMutation.isLoading : saveMutation.isLoading}
-              showSave={!isSavedMode}
-              savedEdit={isSavedMode}
-              hasUnsavedChanges={hasUnsavedChanges}
-              onUndo={() => undoMutation.mutate({ pathId })}
-              onSaveClick={isSavedMode ? handleSaveChangesClick : handleOpenSaveDialog}
-              onSaveCopyClick={handleOpenCopyDialog}
-            />
-          </Box>
-        </Box>
-
-        <Box
-          sx={{
-            flex: 1,
-            width: '100%',
-            maxWidth: { md: 420 },
-            position: { md: 'sticky' },
-            top: { md: 88 },
-            display: (gapInfo || selectorOpen) ? 'block' : 'none',
-          }}
-        >
-          {errorMessage ? (
-            <Alert severity="error" sx={{ mb: 2 }}>
-              {errorMessage}
-            </Alert>
+          {canAddLockedStep ? (
+            <Box
+              sx={{
+                width: '100%',
+                maxWidth: 440,
+                mx: 'auto',
+                mt: 2,
+                px: `${PROFILE_SIDE_GUTTER}px`,
+                boxSizing: 'border-box',
+              }}
+            >
+              <Button
+                fullWidth
+                variant="outlined"
+                startIcon={<AddIcon />}
+                onClick={handleOpenCreateLocked}
+                disabled={pieceDialogSaving}
+              >
+                {t('careerPuzzle.addProfileStep')}
+              </Button>
+            </Box>
           ) : null}
-          <NextStepSelector
-            steps={atStepLimit ? [] : nextSteps}
-            optionCounts={atStepLimit ? {} : (nextStepsQuery.data?.optionCounts || {})}
-            pages={nextStepPages}
-            onPageChange={(category, offset) => {
-              setNextStepPages((current) => {
-                const next = { ...current };
-                if (offset > 0) next[category] = offset;
-                else delete next[category];
-                return next;
-              });
-            }}
-            pageLoading={!atStepLimit && nextStepsQuery.isFetching && !nextStepsQuery.isLoading}
-            tipCategory={
-              gapInfo
-                ? (nextStepsQuery.data?.stageCategory || gapFrom?.snapshot?.category || '')
-                : tipCategory
-            }
-            loading={!atStepLimit && nextStepsQuery.isLoading}
-            selecting={appendMutation.isLoading}
-            removeDropEnabled={activeDragType === 'path-tip' && canUndo}
-            atStepLimit={atStepLimit}
-            isCool={(piece) => isPuzzleItemSaved(saves, piece)}
-            onToggleCool={handleToggleCool}
-            coolPendingKey={coolPendingKey}
-            maxUserSteps={workingPath?.maxUserSteps || 3}
-            onSelect={handleSelect}
-            gap={gapInfo}
-            searchQuery={searchInput}
-            onSearchQueryChange={handleSearchInput}
-            searchCategory={searchCategory}
-            onSearchCategoryChange={(category) => {
-              setDomainOffset(0);
-              setSearchCategory(category);
-            }}
-            searchDomain={searchDomain}
-            onSearchDomainChange={handleSearchDomainChange}
-            domainOptions={industryOptions}
-            searchResults={pieceSearchQuery.data?.results || []}
-            searchTotal={Number(pieceSearchQuery.data?.total) || 0}
-            searchOffset={domainOffset}
-            onSearchPageChange={setDomainOffset}
-            searchMatchCategories={
-              searchMatchCategories.domain === searchDomain
-              && searchMatchCategories.query === (debouncedSearch.query.length >= 2 ? debouncedSearch.query : '')
-                ? searchMatchCategories.categories
-                : []
-            }
-            searchLoading={
-              (
-                searchInput.trim().length >= 2
-                || Boolean(searchDomain)
-              )
-              && (
-                (searchInput.trim().length >= 2 && searchInput.trim() !== debouncedSearch.query)
-                || (
-                  Boolean(searchCategory)
-                  && pieceSearchQuery.data?.category
-                  && searchCategory !== pieceSearchQuery.data.category
-                  && (pieceSearchQuery.data?.domain || '') === searchDomain
-                )
-                || (
-                  (pieceSearchQuery.isLoading || pieceSearchQuery.isFetching)
-                  && (
-                    (pieceSearchQuery.data?.query || '') !== (debouncedSearch.query.length >= 2 ? debouncedSearch.query : '')
-                    || (pieceSearchQuery.data?.domain || '') !== searchDomain
-                    || (Number(pieceSearchQuery.data?.offset) || 0) !== domainOffset
-                  )
-                )
-              )
-            }
-            searchError={pieceSearchQuery.error?.message || ''}
-            linkFrom={linkFrom}
-            pathId={pathId || ''}
+          <PathManager
+            canUndo={canUndo}
+            canSave={canUndo}
+            isFavorite={Boolean(workingPath?.isFavorite)}
+            undoPending={undoMutation.isLoading}
+            savePending={isSavedMode ? commitSessionMutation.isLoading : saveMutation.isLoading}
+            showSave={!isSavedMode}
+            savedEdit={isSavedMode}
+            hasUnsavedChanges={hasUnsavedChanges}
+            onUndo={() => undoMutation.mutate({ pathId })}
+            onSaveClick={isSavedMode ? handleSaveChangesClick : handleOpenSaveDialog}
+            onSaveCopyClick={handleOpenCopyDialog}
           />
         </Box>
+
+        {sheetLayout ? (
+          <Dialog
+            fullScreen
+            open={selectorOpen}
+            onClose={closeAddStepSheet}
+            TransitionComponent={AddStepSheetTransition}
+            aria-labelledby="puzzle-add-step-title"
+            PaperProps={{
+              sx: { display: 'flex', flexDirection: 'column' },
+            }}
+          >
+            <Box
+              sx={{
+                display: 'flex',
+                flexDirection: 'column',
+                height: '100%',
+                pt: 'env(safe-area-inset-top, 0px)',
+                pb: 'env(safe-area-inset-bottom, 0px)',
+              }}
+            >
+              <DialogTitle
+                id="puzzle-add-step-title"
+                sx={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: 1,
+                  pr: 1,
+                  flexShrink: 0,
+                }}
+              >
+                <Box sx={{ flex: 1, pt: 0.5 }}>{addStepSheetTitle}</Box>
+                <IconButton
+                  aria-label={t('roleSearch.domainFilterClose')}
+                  onClick={closeAddStepSheet}
+                  edge="end"
+                >
+                  <CloseIcon />
+                </IconButton>
+              </DialogTitle>
+              <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', px: 2, pb: 2 }}>
+                {errorMessage ? (
+                  <Alert severity="error" sx={{ mb: 2 }}>
+                    {errorMessage}
+                  </Alert>
+                ) : null}
+                {renderNextStepSelector(true)}
+              </Box>
+            </Box>
+          </Dialog>
+        ) : (
+          <Box
+            data-puzzle-next-step-scroller=""
+            sx={{
+              flex: 1,
+              width: '100%',
+              maxWidth: { md: 420 },
+              alignSelf: { md: 'flex-start' },
+              position: { md: 'sticky' },
+              top: { md: 88 },
+              // Cap the panel at the viewport so results scroll inside it
+              // instead of resizing the page and detaching the domain menu.
+              maxHeight: { md: 'calc(100dvh - 112px)' },
+              overflowX: { md: 'hidden' },
+              overflowY: { md: 'auto' },
+              overscrollBehavior: { md: 'contain' },
+              overflowAnchor: 'none',
+              display: (gapInfo || selectorOpen) ? 'block' : 'none',
+            }}
+          >
+            {errorMessage ? (
+              <Alert severity="error" sx={{ mb: 2 }}>
+                {errorMessage}
+              </Alert>
+            ) : null}
+            {renderNextStepSelector(false)}
+          </Box>
+        )}
 
         <SchoolCredentialDialog
           open={
@@ -1314,10 +1334,6 @@ export default function CareerPuzzle({ pathId: pathIdProp = null, mode = 'draft'
         severity={dialogState.severity}
         loading={dialogState.loading || deleteLockedMutation.isLoading}
       />
-
-      <DragOverlay dropAnimation={{ duration: 180, easing: 'ease-out' }}>
-        {activeDragPiece ? <NextStepDragPreview piece={activeDragPiece} /> : null}
-      </DragOverlay>
 
       {!isSavedMode ? (
         <Dialog open={saveDialogOpen} onClose={handleCloseSaveDialog} fullWidth maxWidth="sm">
@@ -1443,6 +1459,6 @@ export default function CareerPuzzle({ pathId: pathIdProp = null, mode = 'draft'
           {snackbar.message}
         </Alert>
       </Snackbar>
-    </DndContext>
+    </>
   );
 }

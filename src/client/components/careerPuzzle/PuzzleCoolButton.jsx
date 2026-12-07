@@ -1,6 +1,25 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Button, Tooltip } from '@mui/material';
 import { useTranslation } from 'react-i18next';
+
+/** Phones keep a tap hovered, so a hover tooltip stays open after Cool is pressed. */
+const TOUCH_SCREEN_MEDIA = '(hover: none) and (pointer: coarse)';
+
+function useTouchScreen() {
+  const [touchScreen, setTouchScreen] = useState(() => (
+    typeof window !== 'undefined' && window.matchMedia(TOUCH_SCREEN_MEDIA).matches
+  ));
+
+  useEffect(() => {
+    const media = window.matchMedia(TOUCH_SCREEN_MEDIA);
+    const onChange = () => setTouchScreen(media.matches);
+    onChange();
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }, []);
+
+  return touchScreen;
+}
 
 function stopDrag(event) {
   event.stopPropagation();
@@ -40,18 +59,26 @@ export default function PuzzleCoolButton({
   fullWidth = false,
 }) {
   const { t } = useTranslation('dashboard');
+  const touchScreen = useTouchScreen();
   const label = t('simulation.evaluationFlow.actions.keep');
   const tooltip = selected
     ? t('careerPuzzle.coolSavedTooltip')
     : t('careerPuzzle.coolSaveTooltip');
 
   return (
-    <Tooltip title={tooltip} arrow>
+    <Tooltip
+      title={tooltip}
+      arrow
+      disableFocusListener={touchScreen}
+      disableHoverListener={touchScreen}
+      disableTouchListener={touchScreen}
+    >
       <span
         style={{
           display: 'flex',
           flex: '1 1 auto',
-          minWidth: fullWidth ? 0 : 'max-content',
+          minWidth: fullWidth ? 0 : 'min(100%, max-content)',
+          maxWidth: '100%',
           width: fullWidth ? '100%' : undefined,
         }}
       >
@@ -67,6 +94,7 @@ export default function PuzzleCoolButton({
           onTouchStart={stopDrag}
           onClick={(event) => {
             stopDrag(event);
+            if (touchScreen) event.currentTarget.blur();
             onClick?.(event);
           }}
           sx={

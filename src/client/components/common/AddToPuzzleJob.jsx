@@ -7,11 +7,12 @@ import {
   CircularProgress,
   List,
   ListItem,
-  ListItemText,
   MenuItem,
   Paper,
+  Portal,
   TextField,
   Typography,
+  useTheme,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import CloseIcon from '@mui/icons-material/Close';
@@ -34,6 +35,39 @@ import {
 import { buildCombinedRankedRows } from '../../utils/simulationRoleRanking';
 import { PUZZLE_JOB_OVERVIEW_LIMIT } from '../../../constants/puzzleJobOverview';
 import MissingRoleReport from '../pages/MissingRoleReport';
+
+/**
+ * Phone toolbar height. MUI uses 56px below the sm breakpoint, while Layout
+ * offsets the page by 64px.
+ */
+export const MOBILE_APP_BAR_HEIGHT_PX = 56;
+
+/** Compact row under the yellow app bar. Same height as the path and profile bars. */
+export const MOBILE_IDEA_BAR_HEIGHT_PX = 48;
+
+/**
+ * Extra top padding so PuzzleJOB content starts below the mobile idea bar.
+ * Layout main already pads 16px and begins at 64px; the bar occupies 56–104px.
+ */
+export const MOBILE_IDEA_BAR_CLEARANCE_PX = 32;
+
+const COMPACT_BUTTON_SX = {
+  fontWeight: 600,
+  px: 1.25,
+  py: 0.625,
+  fontSize: '0.8125rem',
+  lineHeight: 1.25,
+  flex: '0 0 calc(50% - 4px)',
+  maxWidth: 'calc(50% - 4px)',
+  minWidth: 0,
+  whiteSpace: 'nowrap',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  '& .MuiButton-startIcon': {
+    mr: 0.5,
+    '& > *:nth-of-type(1)': { fontSize: 18 },
+  },
+};
 
 const EXPLORE_TYPES = ['role', 'schoolform', 'apprenticeship', 'studyProgram'];
 const TYPE_OPTIONS = ['all', ...EXPLORE_TYPES];
@@ -68,6 +102,7 @@ export default function AddToPuzzleJob({
   onRestoreRemovedRole,
 }) {
   const { t } = useTranslation('dashboard');
+  const theme = useTheme();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
@@ -126,6 +161,12 @@ export default function AddToPuzzleJob({
     if (!open || !showEmpty) setMissingRoleFormOpen(false);
   }, [open, showEmpty]);
 
+  const closeSearch = () => {
+    setOpen(false);
+    setNotice('');
+    setSaveError('');
+  };
+
   const saveResult = (result, { markManual = false } = {}) => {
     setNotice('');
     setSaveError('');
@@ -173,23 +214,63 @@ export default function AddToPuzzleJob({
     onMoveRankedToCool?.(next);
   };
 
+  const ideaLabel = open
+    ? t('simulation.addToPuzzleJob.close')
+    : t('simulation.addToPuzzleJob.open');
+
+  const toggleSearch = () => {
+    if (open) closeSearch();
+    else {
+      setOpen(true);
+      setNotice('');
+      setSaveError('');
+    }
+  };
+
   return (
-    <Box sx={{ mb: 3 }}>
+    <Box sx={{ mb: { xs: open ? 3 : 0, sm: 3 } }}>
       <Button
         variant={open ? 'outlined' : 'contained'}
         color="primary"
         startIcon={open ? <CloseIcon /> : <AddIcon />}
-        onClick={() => {
-          setOpen((current) => !current);
-          setNotice('');
-          setSaveError('');
-        }}
-        sx={{ fontWeight: 600 }}
+        onClick={toggleSearch}
+        sx={{ fontWeight: 600, display: { xs: 'none', sm: 'inline-flex' } }}
       >
-        {open
-          ? t('simulation.addToPuzzleJob.close')
-          : t('simulation.addToPuzzleJob.open')}
+        {ideaLabel}
       </Button>
+      <Portal>
+        <Box
+          role="region"
+          aria-label={ideaLabel}
+          sx={{
+            position: 'fixed',
+            top: MOBILE_APP_BAR_HEIGHT_PX,
+            left: 0,
+            right: 0,
+            zIndex: theme.zIndex.appBar - 2,
+            display: { xs: 'flex', sm: 'none' },
+            gap: 1,
+            px: 1.5,
+            py: 0.75,
+            bgcolor: 'background.paper',
+            borderBottom: 1,
+            borderColor: 'divider',
+            boxShadow: theme.shadows[2],
+          }}
+        >
+          <Button
+            variant={open ? 'outlined' : 'contained'}
+            color="primary"
+            size="small"
+            startIcon={open ? <CloseIcon /> : <AddIcon />}
+            onClick={toggleSearch}
+            aria-label={ideaLabel}
+            sx={COMPACT_BUTTON_SX}
+          >
+            {ideaLabel}
+          </Button>
+        </Box>
+      </Portal>
 
       {open ? (
         <Paper sx={{ p: 2, mt: 2 }}>
@@ -201,21 +282,40 @@ export default function AddToPuzzleJob({
               mb: 2,
             }}
           >
-            <TextField
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setNotice('');
+            <Box
+              component="form"
+              action="#"
+              onSubmit={(event) => {
+                // Blur before cancelling submit so the phone keyboard closes with the Enter key.
+                const input = event.currentTarget.querySelector('input');
+                input?.blur();
+                event.preventDefault();
               }}
-              placeholder={t('roleSearch.searchPlaceholder')}
-              autoFocus
-              fullWidth
-              InputProps={{
-                startAdornment: <SearchIcon color="action" sx={{ mr: 1 }} />,
-                endAdornment: searchQuery.isFetching ? <CircularProgress size={18} /> : null,
-              }}
-              inputProps={{ 'aria-label': t('roleSearch.searchPlaceholder') }}
-            />
+              sx={{ flex: 1, width: '100%', minWidth: 0 }}
+            >
+              <TextField
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setNotice('');
+                }}
+                onKeyUp={(event) => {
+                  if (event.key !== 'Enter') return;
+                  event.currentTarget.blur();
+                }}
+                placeholder={t('roleSearch.searchPlaceholder')}
+                autoFocus
+                fullWidth
+                InputProps={{
+                  startAdornment: <SearchIcon color="action" sx={{ mr: 1 }} />,
+                  endAdornment: searchQuery.isFetching ? <CircularProgress size={18} /> : null,
+                }}
+                inputProps={{
+                  'aria-label': t('roleSearch.searchPlaceholder'),
+                  enterKeyHint: 'done',
+                }}
+              />
+            </Box>
             <TextField
               select
               label={t('roleSearch.typeFilterLabel')}
@@ -295,41 +395,65 @@ export default function AddToPuzzleJob({
                   category: catalogCategory(result.entityType),
                 }));
                 const busy = pendingKey === key;
+                const showTypeChip = !selectedType;
                 return (
                   <ListItem
                     key={key}
                     divider
+                    disableGutters
                     sx={{
                       px: 0,
-                      py: 1.25,
-                      alignItems: { xs: 'stretch', sm: 'center' },
-                      flexDirection: { xs: 'column', sm: 'row' },
-                      gap: 1,
+                      py: 1,
+                      display: 'grid',
+                      alignItems: 'center',
+                      columnGap: 1,
+                      rowGap: 0.75,
+                      gridTemplateColumns: 'minmax(0, 1fr) auto',
+                      gridTemplateAreas: {
+                        xs: showTypeChip
+                          ? '"title title" "chip actions"'
+                          : '"title actions"',
+                        sm: showTypeChip
+                          ? '"title actions" "chip actions"'
+                          : '"title actions"',
+                      },
                     }}
                   >
-                    <ListItemText
-                      primary={resultTitle(result, t)}
-                      secondary={selectedType ? null : (
-                        <Chip
-                          label={t(`roleSearch.typeSingular.${result.entityType}`)}
-                          size="small"
-                          variant="outlined"
-                          sx={{
-                            mt: 0.75,
-                            border: `2px solid ${typeColors.accent}`,
-                            fontWeight: 600,
-                            height: 22,
-                          }}
-                        />
-                      )}
-                      primaryTypographyProps={{ fontWeight: 600 }}
-                      secondaryTypographyProps={{ component: 'div' }}
-                    />
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
+                    <Typography sx={{ gridArea: 'title', fontWeight: 600, minWidth: 0 }}>
+                      {resultTitle(result, t)}
+                    </Typography>
+                    {showTypeChip ? (
+                      <Chip
+                        label={t(`roleSearch.typeSingular.${result.entityType}`)}
+                        size="small"
+                        variant="outlined"
+                        sx={{
+                          gridArea: 'chip',
+                          justifySelf: 'start',
+                          border: `2px solid ${typeColors.accent}`,
+                          fontWeight: 600,
+                          height: 22,
+                          maxWidth: '100%',
+                        }}
+                      />
+                    ) : null}
+                    <Box
+                      sx={{
+                        gridArea: 'actions',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'flex-end',
+                        flexWrap: 'wrap',
+                        gap: 1,
+                        flexShrink: 0,
+                      }}
+                    >
                       {hit ? (
                         <>
                           <Typography variant="caption" color="text.secondary">
-                            {t('simulation.addToPuzzleJob.inGroup', { group: groupLabel })}
+                            {hit.group === 'keep'
+                              ? t('simulation.addToPuzzleJob.added')
+                              : t('simulation.addToPuzzleJob.inGroup', { group: groupLabel })}
                           </Typography>
                           {hit.group !== 'keep' ? (
                             <Button

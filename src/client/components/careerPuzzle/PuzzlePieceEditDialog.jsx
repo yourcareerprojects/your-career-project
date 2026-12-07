@@ -41,6 +41,13 @@ const LABEL_SX = {
 
 const FIELD_GAP = 2.5;
 
+const FOOTER_BUTTON_SX = {
+  whiteSpace: 'nowrap',
+  flexShrink: 0,
+  minWidth: 0,
+  px: { xs: 1.25, sm: 2 },
+};
+
 const CATALOG_KINDS = ['schoolform', 'apprenticeship', 'studyProgram', 'role'];
 
 function buildMonthOptions(t) {
@@ -502,7 +509,19 @@ export default function PuzzlePieceEditDialog({
   const searchError = (isRole ? roleSearchQuery.error : catalogSearchQuery.error)?.message;
 
   return (
-    <Dialog open={open} onClose={handleClose} fullWidth maxWidth="sm">
+    <Dialog
+      open={open}
+      onClose={handleClose}
+      fullWidth
+      maxWidth="sm"
+      PaperProps={{
+        sx: {
+          width: { xs: 'calc(100% - 16px)', sm: 'calc(100% - 64px)' },
+          m: { xs: 1, sm: 4 },
+          maxHeight: { xs: 'calc(100% - 16px)', sm: 'calc(100% - 64px)' },
+        },
+      }}
+    >
       <DialogTitle
         sx={{
           display: 'flex',
@@ -754,22 +773,27 @@ export default function PuzzlePieceEditDialog({
       </DialogContent>
       <DialogActions
         sx={{
-          px: 3,
-          py: 2,
+          px: { xs: 1.5, sm: 3 },
+          py: { xs: 1.5, sm: 2 },
+          flexWrap: 'nowrap',
+          alignItems: 'center',
           justifyContent: canDelete ? 'space-between' : 'flex-end',
-          flexWrap: 'wrap',
           gap: 1,
+          '& > :not(:first-of-type)': { ml: 0 },
         }}
       >
         {canDelete ? (
-          <Button color="error" onClick={handleDelete} disabled={busy}>
+          <Button
+            color="error"
+            onClick={handleDelete}
+            disabled={busy}
+            sx={FOOTER_BUTTON_SX}
+          >
             {t('careerPuzzle.editDialog.delete')}
           </Button>
-        ) : (
-          <span />
-        )}
-        <Box sx={{ display: 'flex', gap: 1, ml: 'auto' }}>
-          <Button onClick={handleClose} disabled={busy}>
+        ) : null}
+        <Box sx={{ display: 'flex', flexWrap: 'nowrap', gap: 1, ml: canDelete ? 'auto' : 0 }}>
+          <Button onClick={handleClose} disabled={busy} sx={FOOTER_BUTTON_SX}>
             {t('profilePage.actions.cancel', { ns: 'onboarding' })}
           </Button>
           <Button
@@ -777,6 +801,7 @@ export default function PuzzlePieceEditDialog({
             variant="contained"
             color="primary"
             disabled={busy || !canSave}
+            sx={FOOTER_BUTTON_SX}
           >
             {saving ? (
               <CircularProgress size={20} />

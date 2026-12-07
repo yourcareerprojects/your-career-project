@@ -1139,8 +1139,8 @@ const IDENTITY_TRAIT_CATALOG = [
     category: 'motivation',
     name: { en: 'Security & Stability', de: 'Sicherheit & Stabilität' },
     description: {
-      en: 'You are motivated by stable, predictable career paths and dependable conditions.',
-      de: 'Du wirst motiviert durch stabile, vorhersehbare Karrierewege und verlässliche Rahmenbedingungen.',
+      en: 'You are motivated by stable, predictable job paths and dependable conditions.',
+      de: 'Du wirst motiviert durch stabile, vorhersehbare Berufswege und verlässliche Rahmenbedingungen.',
     },
     keywords: [
       'security', 'stability', 'stable', 'predictable', 'steady job', 'reliable income',

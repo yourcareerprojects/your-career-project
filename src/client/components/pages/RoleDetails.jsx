@@ -1,25 +1,24 @@
 import React, { useState, useEffect } from 'react';
 import {
   Box,
-  Typography,
-  Grid,
   CircularProgress,
   Button,
   Alert,
   Paper,
-  IconButton,
-  Tooltip,
+  Chip,
+  Divider,
+  Typography,
 } from '@mui/material';
 import { ArrowBack, Route as RouteIcon } from '@mui/icons-material';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import {
-  CareerStepRoleInsightsCard,
-  CareerStepRoleDetailsCard,
-  CareerStepRoleDescriptionCard,
-} from '../common/CareerStepRoleSections';
+import { CareerStepRoleInlineBody, formatSeniorityChipLabel } from '../common/CareerStepRoleSections';
+import { PATH_ACTION_BTN_SX } from '../careerPuzzle/PuzzleCoolButton';
+import { getCategoryColors } from '../careerPuzzle/puzzleVisuals';
+import { WRAP_CHIP_LABEL_SX } from '../../constants/iconChipStyles';
 import { getRoleTitleForLocale } from '../../utils/roleTitleDisplay';
 import { navigateToCareerPathPlanning } from '../../utils/careerPathPlanningSession';
+import { useScrollDocumentToTop } from '../../utils/scrollDocumentToTop';
 
 const EXPLORE_ROLES_PATH = '/explore-roles';
 
@@ -37,9 +36,7 @@ const RoleDetails = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
-  }, [escoId]);
+  useScrollDocumentToTop(escoId, !loading);
 
   useEffect(() => {
     let cancelled = false;
@@ -113,83 +110,84 @@ const RoleDetails = () => {
         <Alert severity="error" sx={{ mb: 3 }}>
           {error || t('roleSearch.errors.roleNotFound')}
         </Alert>
-        <Button variant="contained" onClick={handleBack}>
-          {t('roleSearch.actions.backToSearch')}
+        <Button variant="contained" startIcon={<ArrowBack />} onClick={handleBack}>
+          {t('roleSearch.actions.backToExplore')}
         </Button>
       </Box>
     );
   }
 
   const titleText = getRoleTitleForLocale(occupation.title, currentLang);
-  const descriptionText = getRoleTitleForLocale(occupation.description, currentLang);
+  const occupationColor = getCategoryColors('occupation').accent;
+  const seniorityLabel = formatSeniorityChipLabel(occupation.seniority);
+  const backLabel = t('roleSearch.actions.backToExplore');
 
   return (
-    <Box sx={{ maxWidth: 1200, mx: 'auto' }}>
-      <Paper
+    <Box sx={{ maxWidth: 900, mx: 'auto' }}>
+      <Box
         sx={{
-          mb: 3,
-          backgroundColor: 'var(--color-detail-header-bg)',
-          color: 'var(--color-detail-header-fg)',
-          borderRadius: 2,
-          overflow: 'hidden',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 1,
+          mb: 1,
         }}
       >
-        <Box sx={{ p: 3 }}>
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
-            <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
-              <Tooltip title={t('roleSearch.actions.backToSearch')}>
-                <IconButton
-                  onClick={handleBack}
-                  sx={{
-                    color: 'var(--color-detail-header-actions-fg)',
-                    '&:hover': { backgroundColor: 'var(--color-on-detail-header-overlay-hover)' },
-                  }}
-                >
-                  <ArrowBack />
-                </IconButton>
-              </Tooltip>
-              <Typography variant="h4" component="h1" sx={{ fontWeight: 'bold', wordBreak: 'break-word' }}>
-                {titleText}
-              </Typography>
-            </Box>
+        <Button startIcon={<ArrowBack />} onClick={handleBack} aria-label={backLabel}>
+          {backLabel}
+        </Button>
+      </Box>
+      <Typography variant="h4" component="h1" sx={{ fontWeight: 700, mb: 2, wordBreak: 'break-word' }}>
+        {titleText}
+      </Typography>
+      <Paper sx={{ p: 3 }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', mt: 1 }}>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+            <Chip
+              label={t('careerPuzzle.categories.occupation')}
+              sx={{
+                fontWeight: 600,
+                bgcolor: occupationColor,
+                color: '#fff',
+                '&:hover': { bgcolor: occupationColor },
+                ...WRAP_CHIP_LABEL_SX,
+              }}
+            />
+            {seniorityLabel ? (
+              <Chip label={seniorityLabel} variant="outlined" sx={WRAP_CHIP_LABEL_SX} />
+            ) : null}
           </Box>
-
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mb: 2 }}>
+          <Box sx={{ mt: 3 }}>
+            <CareerStepRoleInlineBody
+              stepDetails={occupation}
+              simulationScopeId={occupation.simulationId || 'explore'}
+              plain
+            />
+          </Box>
+          <Divider sx={{ my: 3 }} />
+          <Box
+            sx={{
+              display: 'flex',
+              flexWrap: 'nowrap',
+              alignItems: 'stretch',
+              gap: 0.75,
+              width: '100%',
+            }}
+          >
             <Button
               variant="contained"
+              color="primary"
               size="small"
-              startIcon={<RouteIcon />}
+              startIcon={<RouteIcon sx={{ fontSize: '1rem' }} />}
               onClick={handlePlanPath}
-              sx={{
-                backgroundColor: 'var(--color-detail-header-fg)',
-                color: 'var(--color-detail-header-bg)',
-                '&:hover': {
-                  backgroundColor: 'var(--color-detail-header-fg)',
-                  opacity: 0.9,
-                },
-              }}
+              sx={PATH_ACTION_BTN_SX}
             >
-              {t('careerPathPlanning.actions.planPath')}
+              {t('simulation.evaluationFlow.actions.planPath')}
             </Button>
           </Box>
         </Box>
       </Paper>
-
-      <Grid container spacing={3}>
-        <Grid item xs={12} lg={8}>
-          <CareerStepRoleDescriptionCard
-            description={descriptionText}
-            showWorkIcon={false}
-            emphasizeFirstParagraph={false}
-          />
-        </Grid>
-
-        <Grid item xs={12} lg={4}>
-          <CareerStepRoleInsightsCard stepDetails={occupation} />
-          <CareerStepRoleDetailsCard stepDetails={occupation} />
-        </Grid>
-      </Grid>
-
     </Box>
   );
 };

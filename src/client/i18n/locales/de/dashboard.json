@@ -14,6 +14,7 @@
       "adding": "Wird hinzugefügt...",
       "moveToCool": "Nach Cool verschieben",
       "inGroup": "In {{group}}",
+      "added": "Hinzugefügt",
       "addedPending": "Zu Cool hinzugefügt. Du siehst es in deiner Übersicht.",
       "remove": "Entfernen",
       "removeTooltip": "Aus der Übersicht entfernen",
@@ -96,6 +97,14 @@
       "noRolesInCategory": "Keine Rollen in dieser Kategorie.",
       "dropHere": "Hier ablegen",
       "newItem": "Neu",
+      "reorderHandle": "Reihenfolge ändern",
+      "kindLabel": {
+        "occupation": "Beruf",
+        "university": "Studium",
+        "apprenticeship": "Ausbildung",
+        "school": "Schule",
+        "further_education": "Weiterbildung"
+      },
       "finalRankingDescription": "Finales Ranking für {{category}}. Die Gruppen spiegeln deine Auswahl Cool, Weiß nicht und Uncool wider.",
       "startMobile": "Bewerte jede Rolle einzeln. Nach rechts wischen für Cool oder nach links für Uncool, oder nutze die Buttons. Nach der letzten Bewertung kannst du dein Ranking ansehen.",
       "continueMobile": "Bewerte die nächste Rolle. Nach rechts wischen für Cool oder nach links für Uncool, oder nutze die Buttons. Nach der letzten Bewertung kannst du dein Ranking ansehen.",
@@ -156,7 +165,7 @@
       "pausedPrompt": {
         "title": "Bewertung läuft",
         "descriptionNext": "Du hast {{evaluated}} von {{total}} Berufen bewertet. Mach dort weiter, wo du aufgehört hast.",
-        "descriptionOotbChoice": "Du hast alle nächsten Karriererollen bewertet. Fahre fort, wenn du bereit bist, {{count}} Outside-the-Box-Vorschläge zu bewerten.",
+        "descriptionOotbChoice": "Du hast alle nächsten Berufsvorschläge bewertet. Fahre fort, wenn du bereit bist, {{count}} Outside-the-Box-Vorschläge zu bewerten.",
         "descriptionOotb": "Du hast {{evaluated}} von {{total}} Outside-the-Box-Rollen bewertet. Mach dort weiter, wo du aufgehört hast.",
         "resume": "Bewertung fortsetzen"
       }
@@ -288,19 +297,19 @@
   },
   "saved": {
     "simulations": "Gespeicherte Simulationen",
-    "careerPaths": "Gespeicherte Karrierewege"
+    "careerPaths": "Gespeicherte Berufswege"
   },
   "savedSearch": {
     "pageTitle": "Gespeichert & Suche",
-    "subtitle": "Entdecke Rollen und Bildungswege, sieh dir deinen Verlauf an oder öffne gespeicherte Simulationen und Karrierewege.",
+    "subtitle": "Entdecke Rollen und Bildungswege, sieh dir deinen Verlauf an oder öffne gespeicherte Simulationen und Berufswege.",
     "menuLabel": "Gespeichert & Suche",
     "searchRoles": {
       "title": "Entdecken",
       "description": "Rollen, Schulformen, Ausbildungen und Studiengänge durchsuchen."
     },
     "savedCareerPaths": {
-      "title": "Gespeicherte Karrierewege",
-      "description": "Öffne Karriere-Puzzle-Pfade, die du für später gespeichert hast."
+      "title": "Gespeicherte Berufswege",
+      "description": "Öffne Berufs-Puzzle-Pfade, die du für später gespeichert hast."
     },
     "savedSimulations": {
       "title": "Gespeicherte Simulationen",
@@ -378,37 +387,37 @@
       }
     },
     "savedCareerPaths": {
-      "subtitle": "Verwalte und prüfe die Karriere-Puzzle-Pfade, die du gespeichert hast",
-      "emptyTitle": "Keine gespeicherten Karrierewege gefunden",
-      "emptySubtitle": "Baue einen Pfad im Karriere-Puzzle und tippe auf Speichern, um ihn hier zu sehen",
-      "goToPuzzleCta": "Zum Karriere-Puzzle",
-      "unnamed": "Unbenannter Karriereweg",
+      "subtitle": "Verwalte und prüfe die Berufs-Puzzle-Pfade, die du gespeichert hast",
+      "emptyTitle": "Keine gespeicherten Berufswege gefunden",
+      "emptySubtitle": "Baue einen Pfad im Berufs-Puzzle und tippe auf Speichern, um ihn hier zu sehen",
+      "goToPuzzleCta": "Zum Berufs-Puzzle",
+      "unnamed": "Unbenannter Berufsweg",
       "noTimestamp": "Kein Zeitstempel",
       "invalidDate": "Ungültiges Datum",
       "aria": {
-        "openPath": "Gespeicherten Karriereweg {{name}} öffnen",
-        "unsavePath": "Gespeicherten Karriereweg {{name}} entfernen"
+        "openPath": "Gespeicherten Berufsweg {{name}} öffnen",
+        "unsavePath": "Gespeicherten Berufsweg {{name}} entfernen"
       },
       "errors": {
-        "invalidPathId": "Ungültige Karriereweg-ID",
-        "fetchFailed": "Gespeicherte Karrierewege konnten nicht geladen werden",
-        "openFailed": "Dieser Karriereweg konnte nicht geöffnet werden",
-        "unsaveFailed": "Dieser Karriereweg konnte nicht aus den Gespeicherten entfernt werden",
-        "pathNotFound": "Dieser Karriereweg wurde nicht gefunden"
+        "invalidPathId": "Ungültige Berufsweg-ID",
+        "fetchFailed": "Gespeicherte Berufswege konnten nicht geladen werden",
+        "openFailed": "Dieser Berufsweg konnte nicht geöffnet werden",
+        "unsaveFailed": "Dieser Berufsweg konnte nicht aus den Gespeicherten entfernt werden",
+        "pathNotFound": "Dieser Berufsweg wurde nicht gefunden"
       },
       "actions": {
         "more": "Mehr",
         "remove": "Entfernen"
       },
       "messages": {
-        "unsaved": "Karriereweg aus den Gespeicherten entfernt"
+        "unsaved": "Berufsweg aus den Gespeicherten entfernt"
       },
-      "editTitle": "Karriereweg bearbeiten",
-      "editSubtitle": "Änderungen bleiben auf dieser Seite, bis du sie speicherst. Der gespeicherte Karriereweg bleibt unverändert.",
-      "backToList": "Zurück zu gespeicherten Karrierewegen",
+      "editTitle": "Berufsweg bearbeiten",
+      "editSubtitle": "Änderungen bleiben auf dieser Seite, bis du sie speicherst. Der gespeicherte Berufsweg bleibt unverändert.",
+      "backToList": "Zurück zu gespeicherten Berufswegen",
       "unsaveDialog": {
-        "title": "Gespeicherten Karriereweg entfernen?",
-        "message": "Dadurch wird dieser Pfad aus deinen gespeicherten Karrierewegen entfernt. Du kannst ihn später im Karriere-Puzzle erneut speichern.",
+        "title": "Gespeicherten Berufsweg entfernen?",
+        "message": "Dadurch wird dieser Pfad aus deinen gespeicherten Berufswegen entfernt. Du kannst ihn später im Berufs-Puzzle erneut speichern.",
         "confirm": "Entfernen",
         "nameLabel": "Pfad:"
       }
@@ -422,6 +431,9 @@
     "searchPlaceholder": "Nach Titel oder Synonym suchen…",
     "domainFilterLabel": "Branche",
     "domainFilterPlaceholder": "Alle Branchen",
+    "domainFilterSearchPlaceholder": "Branchen suchen",
+    "domainFilterNoMatches": "Keine passende Branche",
+    "domainFilterClose": "Schließen",
     "typeFilterLabel": "Art",
     "types": {
       "all": "Alle",
@@ -506,7 +518,7 @@
       "missingRole": "Rollendaten fehlen. Bitte starte erneut aus deinem Ranking."
     },
     "questionnaire": {
-      "intro": "Beantworte {{count}} kurze Fragen — danach erhältst du sofort deinen persönlichen Karriereweg.",
+      "intro": "Beantworte {{count}} kurze Fragen — danach erhältst du sofort deinen persönlichen Berufsweg.",
       "progress": "Frage {{current}} von {{total}}",
       "generating": "Dein persönlicher Weg wird erstellt…",
       "back": "Zurück",
@@ -668,17 +680,14 @@
     "pageSubtitle": "Baue deine Zukunft Schritt für Schritt. Starte dort, wo du stehst und entscheide selbst, was als Nächstes kommt.",
     "profileGate": {
       "title": "Vollständiges Profil erforderlich",
-      "description": "Dein Profil ist zu {{current}}% ausgefüllt. Erreiche mindestens {{min}}%, um dein Karriereweg-Puzzle zu bauen."
+      "description": "Dein Profil ist zu {{current}}% ausgefüllt. Erreiche mindestens {{min}}%, um dein Berufsweg-Puzzle zu bauen."
     },
     "emailVerificationGate": {
       "title": "E-Mail-Bestätigung erforderlich",
-      "description": "Bestätige deine E-Mail-Adresse, um dein Karriereweg-Puzzle zu bauen."
+      "description": "Bestätige deine E-Mail-Adresse, um dein Berufsweg-Puzzle zu bauen."
     },
     "emptySlot": "Dein nächster Schritt",
     "emptySlotAria": "Nächste Schritte öffnen",
-    "dropHere": "Hier ablegen, um hinzuzufügen",
-    "dropToRemove": "Hier ablegen zum Entfernen",
-    "dropToRemoveHint": "Loslassen, um das letzte Teil von deinem Pfad zu entfernen.",
     "chooseNext": "Dein nächster Schritt",
     "findStep": "Schritt suchen",
     "findStepPlaceholder": "Ausbildung, Studium oder Beruf",
@@ -738,31 +747,31 @@
       "nameLabel": "Name der Kopie",
       "defaultName": "{{title}} (Kopie)",
       "hint": "Der ursprüngliche Pfad bleibt unverändert. Dieser Name gilt nur für die Kopie.",
-      "pageHint": "Die Kopie behält deine Änderungen. Der Karriereweg, den du geöffnet hast, bleibt wie er war.",
+      "pageHint": "Die Kopie behält deine Änderungen. Der Berufsweg, den du geöffnet hast, bleibt wie er war.",
       "nameRequired": "Gib einen Namen für die Kopie ein"
     },
     "leaveDialog": {
       "title": "Änderungen speichern?",
-      "message": "Du hast diesen Karriereweg geändert. Wähle, was mit den Änderungen passieren soll, bevor du die Seite verlässt.",
+      "message": "Du hast diesen Berufsweg geändert. Wähle, was mit den Änderungen passieren soll, bevor du die Seite verlässt.",
       "keepEditing": "Weiter bearbeiten",
       "keepOriginal": "Original behalten",
       "saveChanges": "Änderungen speichern",
       "saveAsCopy": "Als Kopie speichern"
     },
     "saveDialog": {
-      "title": "Karriereweg speichern",
+      "title": "Berufsweg speichern",
       "nameLabel": "Name des Pfads",
-      "hint": "Beim Speichern wird dieser Pfad gesichert und ein neuer Pfad nur mit deinen gesperrten Profilschritten gestartet. Den gespeicherten Pfad kannst du jederzeit unter Gespeicherte Karrierewege wieder öffnen."
+      "hint": "Beim Speichern wird dieser Pfad gesichert und ein neuer Pfad nur mit deinen gesperrten Profilschritten gestartet. Den gespeicherten Pfad kannst du jederzeit unter Gespeicherte Berufswege wieder öffnen."
     },
     "messages": {
-      "savedSuccessfully": "Karriereweg gespeichert — du kannst jetzt einen neuen Pfad starten",
-      "changesSaved": "Änderungen in diesem Karriereweg gespeichert",
-      "copySaved": "Eine Kopie dieses Karrierewegs wurde gespeichert",
+      "savedSuccessfully": "Berufsweg gespeichert — du kannst jetzt einen neuen Pfad starten",
+      "changesSaved": "Änderungen in diesem Berufsweg gespeichert",
+      "copySaved": "Eine Kopie dieses Berufswegs wurde gespeichert",
       "openCopy": "Kopie öffnen",
-      "editSessionFailed": "Dieser Karriereweg konnte nicht zum Bearbeiten geöffnet werden",
-      "saveFailed": "Dieser Karriereweg konnte nicht gespeichert werden",
-      "unsavedSuccessfully": "Karriereweg aus den Gespeicherten entfernt",
-      "openSavedPaths": "Gespeicherte Karrierewege öffnen",
+      "editSessionFailed": "Dieser Berufsweg konnte nicht zum Bearbeiten geöffnet werden",
+      "saveFailed": "Dieser Berufsweg konnte nicht gespeichert werden",
+      "unsavedSuccessfully": "Berufsweg aus den Gespeicherten entfernt",
+      "openSavedPaths": "Gespeicherte Berufswege öffnen",
       "pieceUpdated": "Puzzleteil aktualisiert",
       "pieceUpdateFailed": "Dieses Puzzleteil konnte nicht aktualisiert werden",
       "pieceCreated": "Profilschritt hinzugefügt",
@@ -845,7 +854,7 @@
       "followingWarning_one": "Der Schritt nach dieser Schule wurde für den bisherigen Abschluss geplant. Beim Speichern wird er entfernt.",
       "followingWarning_other": "Die {{count}} Schritte nach dieser Schule wurden für den bisherigen Abschluss geplant. Beim Speichern werden sie entfernt."
     },
-    "loadError": "Dein Karriere-Puzzle konnte nicht geladen werden.",
+    "loadError": "Dein Berufs-Puzzle konnte nicht geladen werden.",
     "more": "Mehr",
     "moreOptions": "Weiter",
     "firstOptions": "Zurück",
@@ -866,13 +875,13 @@
       "semesters_one": "{{count}} Semester",
       "semesters_other": "{{count}} Semester",
       "durationWithOriginal": "{{duration}} ({{original}})",
-      "usualCourse": "Übliche Dauer",
+      "usualCourse": "Dauer",
       "specialities": "Besonderheiten",
       "entry": "Zugang mit",
       "entryRequirement": "Weitere Voraussetzung",
       "qualifications": "Abschlüsse",
-      "routes": "Zugangswege",
-      "checks": "Häufig zusätzlich",
+      "routes": "Zugang mit",
+      "checks": "Weitere Voraussetzungen",
       "field": "Branche",
       "schoolCategories": {
         "allgemeinbildend": "Allgemeinbildend",

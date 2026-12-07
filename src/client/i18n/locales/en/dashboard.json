@@ -14,6 +14,7 @@
       "adding": "Adding...",
       "moveToCool": "Move to Cool",
       "inGroup": "In {{group}}",
+      "added": "Added",
       "addedPending": "Added to Cool. It will be in your overview.",
       "remove": "Remove",
       "removeTooltip": "Remove this from your overview",
@@ -96,6 +97,14 @@
       "noRolesInCategory": "No roles in this category.",
       "dropHere": "Drop here",
       "newItem": "New",
+      "reorderHandle": "Change order",
+      "kindLabel": {
+        "occupation": "Occupation",
+        "university": "Study program",
+        "apprenticeship": "Apprenticeship",
+        "school": "School",
+        "further_education": "Further education"
+      },
       "finalRankingDescription": "Final ranking for {{category}}. Groups reflect your Cool, don't know, and Uncool choices.",
       "startMobile": "Rate each role one at a time. Swipe right for Cool or left for Uncool, or use the buttons. After you finish all roles you can see your ranking.",
       "continueMobile": "Rate the next role. Swipe right for Cool or left for Uncool, or use the buttons. After you finish all roles you can see your ranking.",
@@ -156,7 +165,7 @@
       "pausedPrompt": {
         "title": "Ranking in progress",
         "descriptionNext": "You rated {{evaluated}} of {{total}} roles. Continue where you left off.",
-        "descriptionOotbChoice": "You finished rating next career roles. Continue with {{count}} outside-the-box role suggestions when you are ready.",
+        "descriptionOotbChoice": "You finished rating the next job suggestions. Continue with {{count}} outside-the-box suggestions when you are ready.",
         "descriptionOotb": "You rated {{evaluated}} of {{total}} outside-the-box roles. Continue where you left off.",
         "resume": "Continue ranking"
       }
@@ -288,19 +297,19 @@
   },
   "saved": {
     "simulations": "Saved Simulations",
-    "careerPaths": "Saved Career Paths"
+    "careerPaths": "Saved Job Paths"
   },
   "savedSearch": {
     "pageTitle": "Saved & Search",
-    "subtitle": "Explore roles and education paths, review your history, or open saved simulations and career paths.",
+    "subtitle": "Explore roles and education paths, review your history, or open saved simulations and job paths.",
     "menuLabel": "Saved & Search",
     "searchRoles": {
       "title": "Explore",
       "description": "Browse roles, school forms, apprenticeships, and study programs."
     },
     "savedCareerPaths": {
-      "title": "Saved Career Paths",
-      "description": "Open Career Puzzle paths you have saved for later."
+      "title": "Saved Job Paths",
+      "description": "Open Job Puzzle paths you have saved for later."
     },
     "savedSimulations": {
       "title": "Saved Simulations",
@@ -378,37 +387,37 @@
       }
     },
     "savedCareerPaths": {
-      "subtitle": "Manage and review the Career Puzzle paths you have saved",
-      "emptyTitle": "No saved career paths found",
-      "emptySubtitle": "Build a path in Career Puzzle and tap Save to see it listed here",
-      "goToPuzzleCta": "Go to Career Puzzle",
-      "unnamed": "Unnamed career path",
+      "subtitle": "Manage and review the Job Puzzle paths you have saved",
+      "emptyTitle": "No saved job paths found",
+      "emptySubtitle": "Build a path in Job Puzzle and tap Save to see it listed here",
+      "goToPuzzleCta": "Go to Job Puzzle",
+      "unnamed": "Unnamed job path",
       "noTimestamp": "No timestamp",
       "invalidDate": "Invalid date",
       "aria": {
-        "openPath": "Open saved career path {{name}}",
-        "unsavePath": "Remove saved career path {{name}}"
+        "openPath": "Open saved job path {{name}}",
+        "unsavePath": "Remove saved job path {{name}}"
       },
       "errors": {
-        "invalidPathId": "Invalid career path ID",
-        "fetchFailed": "Failed to load saved career paths",
-        "openFailed": "Could not open this career path",
-        "unsaveFailed": "Could not remove this career path from saved",
-        "pathNotFound": "This career path could not be found"
+        "invalidPathId": "Invalid job path ID",
+        "fetchFailed": "Failed to load saved job paths",
+        "openFailed": "Could not open this job path",
+        "unsaveFailed": "Could not remove this job path from saved",
+        "pathNotFound": "This job path could not be found"
       },
       "actions": {
         "more": "More",
         "remove": "Remove"
       },
       "messages": {
-        "unsaved": "Career path removed from saved"
+        "unsaved": "Job path removed from saved"
       },
-      "editTitle": "Edit career path",
-      "editSubtitle": "Changes stay on this page until you save them. The saved career path is left as it is.",
-      "backToList": "Back to saved career paths",
+      "editTitle": "Edit job path",
+      "editSubtitle": "Changes stay on this page until you save them. The saved job path is left as it is.",
+      "backToList": "Back to saved job paths",
       "unsaveDialog": {
-        "title": "Remove saved career path?",
-        "message": "This will remove this path from your saved career paths. You can save it again later from Career Puzzle.",
+        "title": "Remove saved job path?",
+        "message": "This will remove this path from your saved job paths. You can save it again later from Job Puzzle.",
         "confirm": "Remove",
         "nameLabel": "Path:"
       }
@@ -422,6 +431,9 @@
     "searchPlaceholder": "Search by title or synonym…",
     "domainFilterLabel": "Domain",
     "domainFilterPlaceholder": "All domains",
+    "domainFilterSearchPlaceholder": "Search domains",
+    "domainFilterNoMatches": "No matching domains",
+    "domainFilterClose": "Close",
     "typeFilterLabel": "Type",
     "types": {
       "all": "All",
@@ -506,7 +518,7 @@
       "missingRole": "Role data is missing. Please start again from your ranking."
     },
     "questionnaire": {
-      "intro": "Answer {{count}} short questions — then you'll instantly receive your personal career path.",
+      "intro": "Answer {{count}} short questions — then you'll instantly receive your personal job path.",
       "progress": "Question {{current}} of {{total}}",
       "generating": "Creating your personal path…",
       "back": "Back",
@@ -668,17 +680,14 @@
     "pageSubtitle": "Build your own future step by step. Start from where you are and decide for yourself what comes next.",
     "profileGate": {
       "title": "Profile completion required",
-      "description": "Your profile is {{current}}% complete. Reach at least {{min}}% to build your career path puzzle."
+      "description": "Your profile is {{current}}% complete. Reach at least {{min}}% to build your job path puzzle."
     },
     "emailVerificationGate": {
       "title": "Email verification required",
-      "description": "Confirm your email address to build your career path puzzle."
+      "description": "Confirm your email address to build your job path puzzle."
     },
     "emptySlot": "Your next step",
     "emptySlotAria": "Open next step choices",
-    "dropHere": "Drop here to add",
-    "dropToRemove": "Drop here to remove",
-    "dropToRemoveHint": "Release to remove the last piece from your path.",
     "chooseNext": "Your next step",
     "findStep": "Find a step",
     "findStepPlaceholder": "Apprenticeship, degree, or job",
@@ -738,31 +747,31 @@
       "nameLabel": "Name for the copy",
       "defaultName": "{{title}} (copy)",
       "hint": "The original path stays as it is. This name is used only for the copy.",
-      "pageHint": "The copy keeps your edits. The career path you opened stays as it was.",
+      "pageHint": "The copy keeps your edits. The job path you opened stays as it was.",
       "nameRequired": "Enter a name for the copy"
     },
     "leaveDialog": {
       "title": "Save these edits?",
-      "message": "You changed this career path. Choose what to do with the edits before leaving.",
+      "message": "You changed this job path. Choose what to do with the edits before leaving.",
       "keepEditing": "Keep editing",
       "keepOriginal": "Keep the original",
       "saveChanges": "Save changes",
       "saveAsCopy": "Save as copy"
     },
     "saveDialog": {
-      "title": "Save Career Path",
+      "title": "Save Job Path",
       "nameLabel": "Path Name",
-      "hint": "Saving stores this path and starts a new one from your locked profile steps. You can reopen the saved path anytime from Saved Career Paths."
+      "hint": "Saving stores this path and starts a new one from your locked profile steps. You can reopen the saved path anytime from Saved Job Paths."
     },
     "messages": {
-      "savedSuccessfully": "Career path saved — you can start a new path now",
-      "changesSaved": "Changes saved to this career path",
-      "copySaved": "Saved a copy of this career path",
+      "savedSuccessfully": "Job path saved — you can start a new path now",
+      "changesSaved": "Changes saved to this job path",
+      "copySaved": "Saved a copy of this job path",
       "openCopy": "Open the copy",
-      "editSessionFailed": "Could not open this career path for editing",
-      "saveFailed": "Could not save this career path",
-      "unsavedSuccessfully": "Career path removed from saved",
-      "openSavedPaths": "Open saved career paths",
+      "editSessionFailed": "Could not open this job path for editing",
+      "saveFailed": "Could not save this job path",
+      "unsavedSuccessfully": "Job path removed from saved",
+      "openSavedPaths": "Open saved job paths",
       "pieceUpdated": "Puzzle piece updated",
       "pieceUpdateFailed": "Could not update this puzzle piece",
       "pieceCreated": "Profile step added",
@@ -845,7 +854,7 @@
       "followingWarning_one": "The step planned after this school was chosen for the previous certificate. Saving removes it.",
       "followingWarning_other": "The {{count}} steps planned after this school were chosen for the previous certificate. Saving removes them."
     },
-    "loadError": "Could not load your Career Puzzle.",
+    "loadError": "Could not load your Job Puzzle.",
     "more": "More",
     "moreOptions": "Next",
     "firstOptions": "Back",

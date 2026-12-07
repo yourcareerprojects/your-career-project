@@ -31,6 +31,8 @@ export function useProfileCompletionGate() {
 export default function ProfileCompletionRequiredScreen({
   pageTitle,
   pageSubtitle,
+  titleSx,
+  descriptionSx,
   gateTitle,
   gateDescription,
   ctaTo = '/profile/fill',
@@ -46,7 +48,12 @@ export default function ProfileCompletionRequiredScreen({
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column' }}>
-      <PageHeader title={pageTitle} description={pageSubtitle} />
+      <PageHeader
+        title={pageTitle}
+        description={pageSubtitle}
+        titleSx={titleSx}
+        descriptionSx={descriptionSx}
+      />
 
       <Alert
         severity="warning"
@@ -110,6 +117,8 @@ export default function ProfileCompletionRequiredScreen({
 export function EmailVerificationRequiredScreen({
   pageTitle,
   pageSubtitle,
+  titleSx,
+  descriptionSx,
   gateTitle,
   gateDescription,
 }) {
@@ -118,6 +127,8 @@ export function EmailVerificationRequiredScreen({
     <ProfileCompletionRequiredScreen
       pageTitle={pageTitle}
       pageSubtitle={pageSubtitle}
+      titleSx={titleSx}
+      descriptionSx={descriptionSx}
       gateTitle={gateTitle}
       gateDescription={gateDescription}
       ctaTo="/check-email"

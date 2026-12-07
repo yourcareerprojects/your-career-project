@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -12,6 +12,7 @@ import {
   CircularProgress,
   Alert,
   Chip,
+  Snackbar,
   InputAdornment,
   IconButton,
   Autocomplete,
@@ -24,24 +25,23 @@ import {
 } from '@mui/icons-material';
 import { useDebounce } from '../../hooks/useDebounce';
 import { useExploreSearch } from '../../hooks/useExploreSearch';
+import {
+  usePuzzleJobSavesQuery,
+  useSetPuzzleJobSaveMutation,
+} from '../../hooks/useCareerPuzzleQueries';
 import { baseUILanguage } from '../../hooks/useProfileQueries';
 import { listIndustryOptions, resolveIndustryDisplayLabel } from '../../../constants/industries';
 import IndustrySectorChip, { IndustrySectorOptionLabel } from '../profile/IndustrySectorChip';
 import PageHeader from '../common/PageHeader';
 import MissingRoleReport from './MissingRoleReport';
+import PuzzlePieceDetailDialog from '../careerPuzzle/PuzzlePieceDetailDialog';
 import { getCategoryColors, rankingPuzzleCategory } from '../careerPuzzle/puzzleVisuals';
+import { navigateToCareerPathPlanning } from '../../utils/careerPathPlanningSession';
+import { isPuzzleItemSaved, puzzleSaveKey } from '../../utils/puzzleJobSaves';
+import { PUZZLE_JOB_OVERVIEW_LIMIT } from '../../../constants/puzzleJobOverview';
 
 const EXPLORE_TYPES = ['role', 'schoolform', 'apprenticeship', 'studyProgram'];
 const TYPE_OPTIONS = ['all', ...EXPLORE_TYPES];
-
-function resultPath(result) {
-  const id = encodeURIComponent(result.entityId);
-  if (result.entityType === 'role') return `/role/${id}`;
-  if (result.entityType === 'schoolform') return `/explore/schoolform/${id}`;
-  if (result.entityType === 'apprenticeship') return `/explore/apprenticeship/${id}`;
-  if (result.entityType === 'studyProgram') return `/explore/study-program/${id}`;
-  return null;
-}
 
 const RoleSearch = () => {
   const { t } = useTranslation('dashboard');
@@ -51,6 +51,10 @@ const RoleSearch = () => {
   const lang = baseUILanguage();
   const [query, setQuery] = useState(() => searchParams.get('q') || '');
   const [missingRoleFormOpen, setMissingRoleFormOpen] = useState(false);
+  const [detailResult, setDetailResult] = useState(null);
+  const [coolError, setCoolError] = useState('');
+  const savesQuery = usePuzzleJobSavesQuery();
+  const coolMutation = useSetPuzzleJobSaveMutation();
   const debouncedQuery = useDebounce(query, 300);
   // Apply text clears immediately so results reset without waiting for debounce.
   const searchText = query.trim() === '' ? '' : debouncedQuery;
@@ -67,7 +71,7 @@ const RoleSearch = () => {
   );
   const searchQuery = useExploreSearch(searchText, { domain: domainFilter, type: typeFilter });
 
-  // Keep the last search in the URL so back from a detail page can restore it.
+  // Keep the last search in the URL so a refresh restores it.
   useEffect(() => {
     const currentQ = searchParams.get('q') || '';
     const typeIsInvalid = Boolean(rawType) && !EXPLORE_TYPES.includes(rawType);
@@ -99,11 +103,28 @@ const RoleSearch = () => {
   // Never show stale rows once both filters are cleared.
   const results = hasActiveSearch ? (searchQuery.data ?? []) : [];
 
-  const handleDomainChange = (_event, next) => {
+  const domainInputRef = useRef(null);
+
+  const dismissDomainKeyboard = () => {
+    window.setTimeout(() => {
+      domainInputRef.current?.blur();
+    }, 0);
+  };
+
+  const handleDomainChange = (_event, next, reason) => {
     const params = new URLSearchParams(searchParams);
     if (next?.value) params.set('domain', next.value);
     else params.delete('domain');
     setSearchParams(params, { replace: true });
+    if (reason === 'selectOption' || reason === 'clear' || reason === 'removeOption') {
+      dismissDomainKeyboard();
+    }
+  };
+
+  const handleSearchSubmit = (event) => {
+    // Blur before cancelling submit so the phone keyboard closes with the Enter key.
+    event.currentTarget.querySelector('input')?.blur();
+    event.preventDefault();
   };
 
   const handleTypeChange = (event) => {
@@ -119,10 +140,60 @@ const RoleSearch = () => {
   };
 
   const handleSelect = (result) => {
-    const path = resultPath(result);
-    if (!path) return;
-    const returnTo = `${location.pathname}${location.search}`;
-    navigate(path, { state: { returnTo } });
+    if (!result?.entityType || !result?.entityId) return;
+    setDetailResult(result);
+  };
+
+  const coolSelected = detailResult
+    ? isPuzzleItemSaved(savesQuery.data, detailResult)
+    : false;
+  const coolPending = Boolean(
+    coolMutation.isLoading
+    && detailResult
+    && puzzleSaveKey(coolMutation.variables?.entityType, coolMutation.variables?.entityId)
+      === puzzleSaveKey(detailResult.entityType, detailResult.entityId)
+  );
+
+  const handleToggleCool = () => {
+    if (!detailResult) return;
+    setCoolError('');
+    const selected = isPuzzleItemSaved(savesQuery.data, detailResult);
+    coolMutation.mutate({
+      entityType: detailResult.entityType,
+      entityId: detailResult.entityId,
+      saved: !selected,
+      userEvaluation: 'keep',
+      syncRanking: false,
+      title: detailResult.title,
+      degreeLevel: detailResult.degreeLevel || null,
+      category: rankingPuzzleCategory(detailResult),
+      ...(!selected ? { origin: 'manual' } : {}),
+    }, {
+      onError: (error) => {
+        const limitReached = error?.code === 'OVERVIEW_LIMIT';
+        setCoolError(
+          limitReached
+            ? t('simulation.addToPuzzleJob.limitReached', { limit: PUZZLE_JOB_OVERVIEW_LIMIT })
+            : (error?.message || t('careerPuzzle.coolSaveFailed'))
+        );
+      },
+    });
+  };
+
+  const handlePlanPath = () => {
+    const selected = detailResult;
+    setDetailResult(null);
+    if (selected?.entityType !== 'role') return;
+    navigateToCareerPathPlanning({
+      role: {
+        escoId: selected.entityId,
+        id: selected.entityId,
+        title: selected.title,
+        step: { escoId: selected.entityId, title: selected.title },
+      },
+      navigate,
+      from: `${location.pathname}${location.search}`,
+    });
   };
 
   const emptyCopy = typeFilter === 'role'
@@ -148,40 +219,53 @@ const RoleSearch = () => {
             alignItems: { sm: 'flex-start' },
           }}
         >
-          <TextField
-            value={query}
+          <Box
+            component="form"
+            action="#"
+            onSubmit={handleSearchSubmit}
             sx={{ width: { xs: '100%', sm: 'auto' }, flex: { sm: 1 }, minWidth: { sm: 180 } }}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t('roleSearch.searchPlaceholder')}
-            autoFocus
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <SearchIcon color="action" />
-                </InputAdornment>
-              ),
-              endAdornment: (
-                <InputAdornment position="end">
-                  {searchQuery.isFetching && (
-                    <CircularProgress size={20} sx={{ mr: query ? 0.5 : 0 }} />
-                  )}
-                  {query ? (
-                    <IconButton
-                      size="small"
-                      aria-label={t('roleSearch.actions.clearSearch')}
-                      onClick={handleClearQuery}
-                      edge="end"
-                    >
-                      <CloseIcon fontSize="small" />
-                    </IconButton>
-                  ) : null}
-                </InputAdornment>
-              ),
-            }}
-            inputProps={{
-              'aria-label': t('roleSearch.searchPlaceholder'),
-            }}
-          />
+          >
+            <TextField
+              value={query}
+              fullWidth
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyUp={(event) => {
+                if (event.key !== 'Enter') return;
+                event.currentTarget.blur();
+              }}
+              placeholder={t('roleSearch.searchPlaceholder')}
+              autoFocus
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <SearchIcon color="action" />
+                  </InputAdornment>
+                ),
+                endAdornment: (
+                  <InputAdornment position="end">
+                    {searchQuery.isFetching && (
+                      <CircularProgress size={20} sx={{ mr: query ? 0.5 : 0 }} />
+                    )}
+                    {query ? (
+                      <IconButton
+                        type="button"
+                        size="small"
+                        aria-label={t('roleSearch.actions.clearSearch')}
+                        onClick={handleClearQuery}
+                        edge="end"
+                      >
+                        <CloseIcon fontSize="small" />
+                      </IconButton>
+                    ) : null}
+                  </InputAdornment>
+                ),
+              }}
+              inputProps={{
+                'aria-label': t('roleSearch.searchPlaceholder'),
+                enterKeyHint: 'done',
+              }}
+            />
+          </Box>
           <TextField
             select
             label={t('roleSearch.typeFilterLabel')}
@@ -195,27 +279,44 @@ const RoleSearch = () => {
               </MenuItem>
             ))}
           </TextField>
-          <Autocomplete
+          <Box
+            component="form"
+            action="#"
+            onSubmit={handleSearchSubmit}
             sx={{ width: { xs: '100%', sm: 260 }, flexShrink: 0 }}
-            options={domainOptions}
-            value={domainOption}
-            onChange={handleDomainChange}
-            getOptionLabel={(option) => option?.label || ''}
-            isOptionEqualToValue={(option, value) => option?.value === value?.value}
-            clearOnEscape
-            renderOption={(props, option) => (
-              <li {...props} key={option.id}>
-                <IndustrySectorOptionLabel industryId={option.id} label={option.label} />
-              </li>
-            )}
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                label={t('roleSearch.domainFilterLabel')}
-                placeholder={t('roleSearch.domainFilterPlaceholder')}
-              />
-            )}
-          />
+          >
+            <Autocomplete
+              fullWidth
+              options={domainOptions}
+              value={domainOption}
+              onChange={handleDomainChange}
+              blurOnSelect
+              getOptionLabel={(option) => option?.label || ''}
+              isOptionEqualToValue={(option, value) => option?.value === value?.value}
+              clearOnEscape
+              renderOption={(props, option) => (
+                <li {...props} key={option.id}>
+                  <IndustrySectorOptionLabel industryId={option.id} label={option.label} />
+                </li>
+              )}
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label={t('roleSearch.domainFilterLabel')}
+                  placeholder={t('roleSearch.domainFilterPlaceholder')}
+                  inputRef={domainInputRef}
+                  onKeyUp={(event) => {
+                    if (event.key !== 'Enter') return;
+                    event.currentTarget.blur();
+                  }}
+                  inputProps={{
+                    ...params.inputProps,
+                    enterKeyHint: 'done',
+                  }}
+                />
+              )}
+            />
+          </Box>
         </Box>
       </Paper>
 
@@ -402,6 +503,33 @@ const RoleSearch = () => {
           )}
         </>
       )}
+      <PuzzlePieceDetailDialog
+        pieceId={null}
+        pieceFallback={
+          detailResult?.title
+            ? { title: { en: detailResult.title, de: detailResult.title } }
+            : null
+        }
+        catalogEndpoint={
+          detailResult
+            ? { entityType: detailResult.entityType, entityId: detailResult.entityId }
+            : null
+        }
+        simulationScopeId="explore"
+        open={Boolean(detailResult)}
+        onClose={() => setDetailResult(null)}
+        showAdd={false}
+        coolSelected={coolSelected}
+        coolPending={coolPending}
+        onToggleCool={detailResult ? handleToggleCool : undefined}
+        onPlanPath={detailResult?.entityType === 'role' ? handlePlanPath : undefined}
+      />
+      <Snackbar
+        open={Boolean(coolError)}
+        autoHideDuration={6000}
+        onClose={() => setCoolError('')}
+        message={coolError}
+      />
     </Box>
   );
 };

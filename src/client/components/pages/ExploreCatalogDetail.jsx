@@ -1,11 +1,11 @@
-import { useEffect } from 'react';
-import { Box, Button, Alert, CircularProgress, Paper } from '@mui/material';
+import { Box, Button, Alert, CircularProgress, Paper, Typography } from '@mui/material';
 import { ArrowBack } from '@mui/icons-material';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import PageHeader from '../common/PageHeader';
 import CatalogItemDetail from '../careerPuzzle/CatalogItemDetail';
+import { degreeLevelLabel, titleWithDegree } from '../careerPuzzle/studyProgramTitle';
 import { useCatalogDetailQuery } from '../../hooks/useCatalogSearch';
+import { useScrollDocumentToTop } from '../../utils/scrollDocumentToTop';
 
 const EXPLORE_ROLES_PATH = '/explore-roles';
 
@@ -20,10 +20,7 @@ const ExploreCatalogDetail = ({ entityType }) => {
   const location = useLocation();
   const entityId = decodeURIComponent(entityIdParam || '');
   const detailQuery = useCatalogDetailQuery(entityType, entityId);
-
-  useEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
-  }, [entityType, entityId]);
+  useScrollDocumentToTop(`${entityType}:${entityId}`, !detailQuery.isLoading);
 
   const handleBack = () => {
     const returnTo = location.state?.returnTo;
@@ -62,16 +59,20 @@ const ExploreCatalogDetail = ({ entityType }) => {
   }
 
   const item = detailQuery.data;
+  const degreeLabel = entityType === 'studyProgram' ? degreeLevelLabel(t, item.degreeLevel) : '';
+  const titleText = titleWithDegree(item.title, degreeLabel);
+  const backLabel = t('roleSearch.actions.backToExplore');
 
   return (
     <Box sx={{ maxWidth: 900, mx: 'auto' }}>
-      <Button startIcon={<ArrowBack />} onClick={handleBack} sx={{ mb: 1 }}>
-        {t('roleSearch.actions.backToExplore')}
-      </Button>
-      <PageHeader
-        title={item.title}
-        description={t(`roleSearch.typeSingular.${entityType}`)}
-      />
+      <Box sx={{ mb: 1 }}>
+        <Button startIcon={<ArrowBack />} onClick={handleBack} aria-label={backLabel}>
+          {backLabel}
+        </Button>
+      </Box>
+      <Typography variant="h4" component="h1" sx={{ fontWeight: 700, mb: 2, wordBreak: 'break-word' }}>
+        {titleText}
+      </Typography>
       <Paper sx={{ p: 3 }}>
         <CatalogItemDetail item={item} />
       </Paper>

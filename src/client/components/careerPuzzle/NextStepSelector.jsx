@@ -14,7 +14,6 @@ import {
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import AddIcon from '@mui/icons-material/Add';
 import SearchIcon from '@mui/icons-material/Search';
-import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { useTranslation } from 'react-i18next';
 import {
   getAllowedNextCategories,
@@ -22,7 +21,7 @@ import {
 } from '../../../constants/puzzleCategories';
 import { getCategoryColors } from './puzzleVisuals';
 import { IndustrySectorOptionLabel } from '../profile/IndustrySectorChip';
-import { nextStepDragId, PUZZLE_REMOVE_DROPPABLE_ID } from './puzzleDnD';
+import PuzzleDomainFilter, { usePuzzlePhoneLayout } from './PuzzleDomainFilter';
 import PuzzlePieceDetailDialog from './PuzzlePieceDetailDialog';
 import PuzzleCoolButton, { PATH_ACTION_BTN_SX } from './PuzzleCoolButton';
 import MissingLinkReport from './MissingLinkReport';
@@ -34,16 +33,41 @@ import { useEvalActionNudge } from '../../hooks/useEvalActionNudge';
 
 const MAX_STEPS_PER_CATEGORY = 3;
 
+/** Clearance under the fixed app bar when the search menu is brought into view. */
+const SEARCH_MENU_TOP_PX = 72;
+const DESKTOP_SEARCH_MEDIA = '(min-width: 900px)';
+
+function isDesktopSearchLayout() {
+  return window.matchMedia(DESKTOP_SEARCH_MEDIA).matches;
+}
+
+function focusLeftSearchMenu(event) {
+  const next = event.relatedTarget;
+  if (next instanceof Node && event.currentTarget.contains(next)) return false;
+  if (next instanceof Element && next.closest('[role="listbox"], .MuiAutocomplete-popper')) {
+    return false;
+  }
+  return true;
+}
+
+/** Move the page just enough to keep the search menu inside the visible viewport. */
+function stabilizeSearchAnchor(anchor) {
+  const viewport = window.visualViewport;
+  const viewTop = viewport?.offsetTop || 0;
+  const viewHeight = viewport?.height || window.innerHeight;
+  const top = anchor.getBoundingClientRect().top;
+  const minTop = viewTop + SEARCH_MENU_TOP_PX;
+  const maxTop = viewTop + viewHeight - 24;
+  if (top < minTop) window.scrollBy(0, top - minTop);
+  else if (top > maxTop) window.scrollBy(0, top - maxTop);
+}
+
 const cardEnter = keyframes`
   from { opacity: 0; transform: translateY(16px); }
   to { opacity: 1; transform: translateY(0); }
 `;
 
 const ACTION_BTN_SX = PATH_ACTION_BTN_SX;
-
-function stopDragPropagation(event) {
-  event.stopPropagation();
-}
 
 function pieceDisplayTitle(piece, lang, t) {
   const title = localizedPuzzleText(piece?.title, lang);
@@ -99,11 +123,9 @@ function NextStepCard({
   index,
   nudgeSx,
   nudgeInteractionHandlers,
-  dragDisabled = false,
   statusText = '',
   actionLabel = '',
   hideAdd = false,
-  placement = 'direct',
   linkFrom = null,
   pathId = '',
   searchQuery = '',
@@ -120,18 +142,6 @@ function NextStepCard({
   });
   const enterDelaySec = Math.min(index, 8) * 0.04;
   const [enterComplete, setEnterComplete] = useState(false);
-  const suppressClickRef = useRef(false);
-  const dragId = nextStepDragId(`${placement}:${piece.id}`);
-
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
-    id: dragId,
-    data: { type: 'next-step', piece, placement },
-    disabled: dragDisabled || hideAdd,
-  });
-
-  useEffect(() => {
-    if (isDragging) suppressClickRef.current = true;
-  }, [isDragging]);
 
   useEffect(() => {
     const timer = setTimeout(
@@ -144,40 +154,28 @@ function NextStepCard({
   const { animation: nudgeAnimation, ...nudgeRest } = nudgeSx || {};
 
   const handleAdd = () => {
-    if (suppressClickRef.current) {
-      suppressClickRef.current = false;
-      return;
-    }
     onSelect(piece);
   };
 
   return (
     <Box
-      ref={setNodeRef}
-      {...listeners}
-      {...attributes}
       sx={{
         boxSizing: 'border-box',
         display: 'block',
         width: '100%',
-        cursor: dragDisabled || hideAdd ? 'default' : isDragging ? 'grabbing' : 'grab',
         borderRadius: 3,
         border: '2px solid',
         borderColor: colors.border,
         bgcolor: colors.bg,
         p: 2,
         transition: 'box-shadow 0.15s ease',
-        opacity: isDragging ? 0.35 : 1,
-        touchAction: 'none',
         ...nudgeRest,
-        animation: isDragging
-          ? 'none'
-          : nudgeAnimation
-            || (enterComplete
-              ? 'none'
-              : `${cardEnter} 0.4s ease-out ${enterDelaySec}s both`),
+        animation: nudgeAnimation
+          || (enterComplete
+            ? 'none'
+            : `${cardEnter} 0.4s ease-out ${enterDelaySec}s both`),
         '&:hover': {
-          transform: isDragging || nudgeAnimation ? undefined : 'translateY(-3px) scale(1.01)',
+          transform: nudgeAnimation ? undefined : 'translateY(-3px) scale(1.01)',
           boxShadow: 3,
         },
       }}
@@ -197,9 +195,6 @@ function NextStepCard({
         direction="row"
         spacing={0.75}
         sx={{ mt: 1.5, flexWrap: 'nowrap', alignItems: 'stretch', width: '100%' }}
-        onPointerDown={stopDragPropagation}
-        onMouseDown={stopDragPropagation}
-        onTouchStart={stopDragPropagation}
         {...nudgeInteractionHandlers}
       >
         {onToggleCool ? (
@@ -233,12 +228,7 @@ function NextStepCard({
         )}
       </Stack>
       {reportMissingLink && linkFrom?.title ? (
-        <Box
-          sx={{ mt: 0.5 }}
-          onPointerDown={stopDragPropagation}
-          onMouseDown={stopDragPropagation}
-          onTouchStart={stopDragPropagation}
-        >
+        <Box sx={{ mt: 0.5 }}>
           <MissingLinkReport
             placement="blocked"
             fromStep={linkFrom}
@@ -259,45 +249,8 @@ function NextStepCard({
   );
 }
 
-/** Lightweight preview used in the drag overlay. */
-export function NextStepDragPreview({ piece }) {
-  const { t } = useTranslation('dashboard');
-  const lang = baseUILanguage();
-  if (!piece) return null;
-  const colors = getCategoryColors(piece.category);
-  const title = pieceDisplayTitle(piece, lang, t);
-  const description = localizedPuzzleText(piece.shortDescription, lang);
-  const categoryLabel = t(`careerPuzzle.categories.${piece.category}`, {
-    defaultValue: String(piece.category || '').replace(/_/g, ' '),
-  });
-
-  return (
-    <Box
-      sx={{
-        width: '100%',
-        maxWidth: 420,
-        borderRadius: 3,
-        border: '2px solid',
-        borderColor: colors.border,
-        bgcolor: colors.bg,
-        p: 2,
-        boxShadow: 6,
-        cursor: 'grabbing',
-      }}
-    >
-      <NextStepCardContent
-        title={title}
-        description={description}
-        colors={colors}
-        categoryLabel={categoryLabel}
-      />
-    </Box>
-  );
-}
-
 /**
  * Visual choice grid for next puzzle pieces — category first, then matching steps.
- * Also acts as the drop zone for removing the last path tip.
  */
 export default function NextStepSelector({
   steps = [],
@@ -309,7 +262,6 @@ export default function NextStepSelector({
   loading = false,
   onSelect,
   selecting = false,
-  removeDropEnabled = false,
   atStepLimit = false,
   maxUserSteps = 3,
   gap = null,
@@ -332,11 +284,16 @@ export default function NextStepSelector({
   searchError = '',
   linkFrom = null,
   pathId = '',
+  inSheet = false,
 }) {
   const { t } = useTranslation('dashboard');
+  const phoneLayout = usePuzzlePhoneLayout();
   const [detailPiece, setDetailPiece] = useState(null);
   const [detailPlacement, setDetailPlacement] = useState('direct');
   const [selectedCategory, setSelectedCategory] = useState(null);
+  const [searchPinned, setSearchPinned] = useState(false);
+  const searchAnchorRef = useRef(null);
+  const scrollSnapshotRef = useRef(null);
 
   const availableCategories = useMemo(() => {
     const present = new Set(
@@ -379,15 +336,10 @@ export default function NextStepSelector({
     () => visibleSteps.map((step) => String(step.piece?.id ?? '')).filter(Boolean),
     [visibleSteps]
   );
-  const { setNodeRef, isOver } = useDroppable({
-    id: PUZZLE_REMOVE_DROPPABLE_ID,
-    disabled: !removeDropEnabled,
-  });
   const { interactionHandlers, getButtonNudgeSx } = useEvalActionNudge({
     enabled:
       !loading &&
       !selecting &&
-      !removeDropEnabled &&
       !atStepLimit &&
       buttonKeys.length > 0,
     buttonKeys: buttonKeys.length > 0 ? buttonKeys : ['__none__'],
@@ -437,7 +389,7 @@ export default function NextStepSelector({
 
   const queryText = searchQuery.trim();
   const domainActive = Boolean(searchDomain);
-  const searching = queryText.length > 0 || domainActive;
+  const searching = !atStepLimit && (queryText.length > 0 || domainActive);
   const searchReady = queryText.length >= 2 || (domainActive && queryText.length !== 1);
   const domainOption = domainOptions.find((option) => option.value === searchDomain) || null;
   const searchPageSize = MAX_STEPS_PER_CATEGORY;
@@ -458,8 +410,6 @@ export default function NextStepSelector({
   };
 
   const showGeneralLinkReport = Boolean(linkFrom?.title)
-    && !removeDropEnabled
-    && !isOver
     && !atStepLimit
     && !(loading && !searching);
   const searchSettledEmpty = searching
@@ -481,15 +431,120 @@ export default function NextStepSelector({
     />
   );
 
-  const searchField = onSearchQueryChange ? (
-    <Box sx={{ mb: 1.5 }}>
+  const holdSearchMenu = !inSheet && (searchPinned || searching);
+  const menuFrameSx = {
+    overflowAnchor: 'none',
+    scrollMarginTop: { xs: `${SEARCH_MENU_TOP_PX}px`, md: 0 },
+    // While searching on a phone, keep enough page below the field that the
+    // browser can park this menu under the app bar instead of clamping scroll.
+    minHeight: holdSearchMenu
+      ? {
+          xs: `calc(100svh - ${SEARCH_MENU_TOP_PX}px)`,
+          md: 'calc(100dvh - 180px)',
+        }
+      : undefined,
+  };
+
+  const rememberPageScroll = () => {
+    const scroller = searchAnchorRef.current?.closest('[data-puzzle-next-step-scroller]');
+    scrollSnapshotRef.current = {
+      x: window.scrollX,
+      y: window.scrollY,
+      panel: scroller?.scrollTop || 0,
+    };
+  };
+
+  const restoreDesktopSearchScroll = () => {
+    if (!isDesktopSearchLayout()) return;
+    const snap = scrollSnapshotRef.current;
+    if (!snap) return;
+    if (window.scrollX !== snap.x || window.scrollY !== snap.y) {
+      window.scrollTo(snap.x, snap.y);
+    }
+    const scroller = searchAnchorRef.current?.closest('[data-puzzle-next-step-scroller]');
+    if (scroller && Math.abs(scroller.scrollTop - snap.panel) > 1) {
+      scroller.scrollTop = snap.panel;
+    }
+  };
+
+  const handleSearchFocus = () => {
+    if (inSheet) return;
+    const anchor = searchAnchorRef.current;
+    const topBefore = anchor?.getBoundingClientRect().top;
+    setSearchPinned(true);
+    if (isDesktopSearchLayout()) {
+      restoreDesktopSearchScroll();
+      requestAnimationFrame(restoreDesktopSearchScroll);
+      return;
+    }
+    const restoreMobileSearchScroll = () => {
+      const node = searchAnchorRef.current;
+      if (!node || topBefore == null) return;
+      const delta = node.getBoundingClientRect().top - topBefore;
+      // Put the menu back where it was before the browser scrolled the focused field.
+      if (Math.abs(delta) > 1) window.scrollBy(0, delta);
+      stabilizeSearchAnchor(node);
+    };
+    requestAnimationFrame(() => {
+      restoreMobileSearchScroll();
+      requestAnimationFrame(restoreMobileSearchScroll);
+    });
+  };
+
+  const handleSearchBlur = (event) => {
+    if (!focusLeftSearchMenu(event)) return;
+    setSearchPinned(false);
+  };
+
+  useEffect(() => {
+    if (inSheet || !searchPinned) return undefined;
+    const started = Date.now();
+    const place = () => {
+      if (Date.now() - started > 700 || isDesktopSearchLayout()) return;
+      const anchor = searchAnchorRef.current;
+      const active = document.activeElement;
+      if (!anchor || !active || !anchor.contains(active)) return;
+      stabilizeSearchAnchor(anchor);
+    };
+    window.visualViewport?.addEventListener('resize', place);
+    const timer = window.setTimeout(place, 300);
+    return () => {
+      window.visualViewport?.removeEventListener('resize', place);
+      window.clearTimeout(timer);
+    };
+  }, [inSheet, searchPinned]);
+
+  const searchField = onSearchQueryChange && !atStepLimit ? (
+    <Box
+      sx={{
+        mb: 1.5,
+        scrollMarginTop: { xs: `${SEARCH_MENU_TOP_PX}px`, md: 0 },
+      }}
+    >
+    <Box
+      onPointerDown={rememberPageScroll}
+      onFocus={handleSearchFocus}
+      onBlur={handleSearchBlur}
+    >
       <TextField
         fullWidth
         size="small"
         value={searchQuery}
         onChange={(event) => onSearchQueryChange(event.target.value)}
         placeholder={t('careerPuzzle.findStepPlaceholder')}
-        inputProps={{ 'aria-label': t('careerPuzzle.findStep') }}
+        autoComplete="off"
+        name="puzzle-path-step-search"
+        inputProps={{
+          'aria-label': t('careerPuzzle.findStep'),
+          autoComplete: 'off',
+          onMouseDown: (event) => {
+            if (!isDesktopSearchLayout() || event.button !== 0) return;
+            const input = event.currentTarget;
+            if (document.activeElement === input) return;
+            event.preventDefault();
+            input.focus({ preventScroll: true });
+          },
+        }}
         InputProps={{
           startAdornment: (
             <InputAdornment position="start">
@@ -497,9 +552,8 @@ export default function NextStepSelector({
             </InputAdornment>
           ),
         }}
-        disabled={removeDropEnabled}
       />
-      {onSearchDomainChange ? (
+      {onSearchDomainChange && !phoneLayout ? (
         <Autocomplete
           sx={{ mt: 1 }}
           size="small"
@@ -509,7 +563,19 @@ export default function NextStepSelector({
           getOptionLabel={(option) => option?.label || ''}
           isOptionEqualToValue={(option, value) => option?.value === value?.value}
           clearOnEscape
-          disabled={removeDropEnabled}
+          componentsProps={{
+            popper: {
+              placement: 'bottom-start',
+              popperOptions: { strategy: 'fixed' },
+              modifiers: [
+                {
+                  name: 'preventOverflow',
+                  options: { altAxis: true, tether: true, padding: 8 },
+                },
+              ],
+            },
+          }}
+          ListboxProps={{ style: { maxHeight: 280 } }}
           renderOption={(props, option) => (
             <li {...props} key={option.id}>
               <IndustrySectorOptionLabel industryId={option.id} label={option.label} />
@@ -525,12 +591,30 @@ export default function NextStepSelector({
         />
       ) : null}
     </Box>
+      {onSearchDomainChange && phoneLayout ? (
+        <PuzzleDomainFilter
+          sx={{ mt: 1 }}
+          options={domainOptions}
+          value={searchDomain}
+          onChange={onSearchDomainChange}
+        />
+      ) : null}
+    </Box>
   ) : null;
 
   if (loading && !searching) {
     return (
-      <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', py: 2 }}>
-        {gap ? (
+      <Box
+        ref={searchAnchorRef}
+        sx={{
+          ...menuFrameSx,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'stretch',
+          py: 2,
+        }}
+      >
+        {inSheet ? null : gap ? (
           <Typography variant="h6" fontWeight={700} sx={{ mb: 1.5, textAlign: 'center' }}>
             {t('careerPuzzle.gapTitle', { from: gap.fromTitle, to: gap.toTitle })}
           </Typography>
@@ -552,32 +636,20 @@ export default function NextStepSelector({
   );
 
   return (
-    <Box
-      ref={setNodeRef}
-      sx={{
-        borderRadius: 3,
-        border: '2px dashed',
-        borderColor: isOver ? 'error.main' : 'transparent',
-        bgcolor: (theme) =>
-          isOver ? `${theme.palette.error.main}14` : 'transparent',
-        p: isOver || removeDropEnabled ? 1.5 : 0,
-        transition: 'border-color 0.15s ease, background-color 0.15s ease, padding 0.15s ease',
-        minHeight: removeDropEnabled ? 120 : undefined,
-      }}
-    >
-      <Typography variant="h6" fontWeight={700} sx={{ mb: 1.5 }}>
-        {isOver
-          ? t('careerPuzzle.dropToRemove')
-          : gap
+    <Box ref={searchAnchorRef} sx={menuFrameSx}>
+      {inSheet ? null : (
+        <Typography variant="h6" fontWeight={700} sx={{ mb: 1.5 }}>
+          {gap
             ? t('careerPuzzle.gapTitle', { from: gap.fromTitle, to: gap.toTitle })
             : atStepLimit
               ? t('careerPuzzle.pathCompleteTitle')
               : t('careerPuzzle.chooseNext')}
-      </Typography>
+        </Typography>
+      )}
 
       {searchField}
 
-      {gap && !isOver ? (
+      {gap ? (
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
           {steps.length
             ? t('careerPuzzle.gapHint', { from: gap.fromTitle, to: gap.toTitle })
@@ -591,11 +663,7 @@ export default function NextStepSelector({
           useFlexGap
           flexWrap="wrap"
           spacing={1}
-          sx={{
-            mb: 1.5,
-            opacity: isOver ? 0.55 : 1,
-            pointerEvents: removeDropEnabled ? 'none' : 'auto',
-          }}
+          sx={{ mb: 1.5 }}
         >
           {chipCategories.map((category) => {
             const colors = getCategoryColors(category);
@@ -640,7 +708,7 @@ export default function NextStepSelector({
       ) : null}
 
       {searching ? (
-        <Stack spacing={1.5} sx={{ opacity: selecting || isOver ? 0.55 : 1 }}>
+        <Stack spacing={1.5} sx={{ opacity: selecting ? 0.55 : 1 }}>
           {!searchReady ? (
             <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', py: 3 }}>
               {t('careerPuzzle.searchMinLength')}
@@ -677,9 +745,7 @@ export default function NextStepSelector({
                   onToggleCool={target ? onToggleCool : undefined}
                   coolSelected={Boolean(isCool?.(piece))}
                   coolPending={Boolean(saveKey) && coolPendingKey === saveKey}
-                  dragDisabled={selecting || removeDropEnabled || blocked}
                   hideAdd={blocked}
-                  placement={result.placement === 'gap' ? 'gap' : 'direct'}
                   statusText={searchStatusText(result)}
                   linkFrom={linkFrom}
                   pathId={pathId}
@@ -724,27 +790,23 @@ export default function NextStepSelector({
         ) : (
         <>
           <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', py: 3 }}>
-            {removeDropEnabled
-              ? t('careerPuzzle.dropToRemoveHint')
-              : atStepLimit
-                ? t('careerPuzzle.pathCompleteHint', { count: maxUserSteps })
-                : t('careerPuzzle.noNextSteps')}
+            {atStepLimit
+              ? t('careerPuzzle.pathCompleteHint', { count: maxUserSteps })
+              : t('careerPuzzle.noNextSteps')}
           </Typography>
           {inlineLinkReport ? linkReport('empty', 'not_offered') : null}
         </>
         )
       ) : !selectedCategory ? (
         <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', py: 3 }}>
-          {isOver
-            ? t('careerPuzzle.dropToRemoveHint')
-            : t('careerPuzzle.selectCategoryHint')}
+          {t('careerPuzzle.selectCategoryHint')}
         </Typography>
       ) : (
         <Stack
           spacing={1.5}
           sx={{
-            opacity: selecting || isOver ? 0.55 : 1,
-            pointerEvents: selecting || removeDropEnabled ? 'none' : 'auto',
+            opacity: selecting ? 0.55 : 1,
+            pointerEvents: selecting ? 'none' : 'auto',
           }}
         >
           {visibleSteps.map((step, index) => {
@@ -761,7 +823,6 @@ export default function NextStepSelector({
                 onToggleCool={target ? onToggleCool : undefined}
                 coolSelected={Boolean(isCool?.(step.piece))}
                 coolPending={Boolean(saveKey) && coolPendingKey === saveKey}
-                dragDisabled={selecting || removeDropEnabled}
                 nudgeSx={getButtonNudgeSx(pieceKey)}
                 nudgeInteractionHandlers={interactionHandlers}
               />

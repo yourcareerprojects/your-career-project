@@ -1,10 +1,12 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   BottomNavigation,
   BottomNavigationAction,
+  GlobalStyles,
   Paper,
+  Portal,
 } from '@mui/material';
 import {
   Person as PersonIcon,
@@ -25,11 +27,90 @@ import {
 
 export const MOBILE_BOTTOM_NAV_HEIGHT = 56;
 
+/** Taller than the browser chrome, shorter than a phone keyboard. */
+const KEYBOARD_OVERLAP_PX = 160;
+
+const TEXT_ENTRY_FOCUS_SELECTOR = [
+  'input:not([type="button"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="reset"]):not([type="range"]):not([type="color"]):not([type="image"]):not([type="hidden"]):not(.MuiSelect-nativeInput):focus',
+  'textarea:focus',
+  '[contenteditable="true"]:focus',
+].join(', ');
+
+function isTextEntry(element) {
+  if (!(element instanceof HTMLElement)) return false;
+  if (element.isContentEditable) return true;
+  const tag = element.tagName;
+  if (tag === 'TEXTAREA') return true;
+  if (tag !== 'INPUT') return false;
+  if (element.classList.contains('MuiSelect-nativeInput')) return false;
+  const type = (element.getAttribute('type') || 'text').toLowerCase();
+  return ![
+    'button',
+    'checkbox',
+    'radio',
+    'file',
+    'submit',
+    'reset',
+    'range',
+    'color',
+    'image',
+    'hidden',
+  ].includes(type);
+}
+
+function keyboardOverlapPx() {
+  const viewport = window.visualViewport;
+  if (!viewport) return 0;
+  return Math.max(0, window.innerHeight - viewport.offsetTop - viewport.height);
+}
+
 const MobileBottomNav = () => {
   const { t } = useTranslation(['common', 'dashboard']);
   const location = useLocation();
   const { guardedNavigate } = useNavigationGuardContext();
   const { careerSimulationPath } = useAppNavigation();
+  const navRef = useRef(null);
+
+  useEffect(() => {
+    let showTimer = 0;
+    const nav = () => navRef.current;
+
+    const hide = () => {
+      window.clearTimeout(showTimer);
+      nav()?.setAttribute('data-keyboard-hidden', 'true');
+    };
+
+    const considerShow = () => {
+      window.clearTimeout(showTimer);
+      showTimer = window.setTimeout(() => {
+        if (!isTextEntry(document.activeElement) && keyboardOverlapPx() < KEYBOARD_OVERLAP_PX) {
+          nav()?.removeAttribute('data-keyboard-hidden');
+        }
+      }, 80);
+    };
+
+    const onFocusIn = (event) => {
+      if (isTextEntry(event.target)) hide();
+      else considerShow();
+    };
+
+    const onViewport = () => {
+      if (keyboardOverlapPx() >= KEYBOARD_OVERLAP_PX) hide();
+      else considerShow();
+    };
+
+    document.addEventListener('focusin', onFocusIn);
+    document.addEventListener('focusout', considerShow);
+    window.visualViewport?.addEventListener('resize', onViewport);
+    window.visualViewport?.addEventListener('scroll', onViewport);
+    return () => {
+      window.clearTimeout(showTimer);
+      document.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('focusout', considerShow);
+      window.visualViewport?.removeEventListener('resize', onViewport);
+      window.visualViewport?.removeEventListener('scroll', onViewport);
+    };
+  }, []);
 
   const navItems = [
     {
@@ -72,22 +153,36 @@ const MobileBottomNav = () => {
   const activeIndex = navItems.findIndex((item) => item.isActive);
 
   return (
-    <Paper
-      component="nav"
-      aria-label={t('navigation.bottomNav.label', { ns: 'common' })}
-      elevation={8}
-      sx={{
-        position: 'fixed',
-        bottom: 0,
-        left: 0,
-        right: 0,
-        zIndex: (theme) => theme.zIndex.appBar,
-        display: { xs: 'block', sm: 'none' },
-        borderTop: 1,
-        borderColor: 'divider',
-        pb: 'env(safe-area-inset-bottom, 0px)',
-      }}
-    >
+    <>
+      <GlobalStyles
+        styles={{
+          '@media (max-width: 599.95px)': {
+            [`.mobile-bottom-nav[data-keyboard-hidden='true'], body:has(${TEXT_ENTRY_FOCUS_SELECTOR}) .mobile-bottom-nav`]: {
+              display: 'none !important',
+            },
+          },
+        }}
+      />
+      <Portal>
+      <Paper
+        ref={navRef}
+        className="mobile-bottom-nav"
+        component="nav"
+        aria-label={t('navigation.bottomNav.label', { ns: 'common' })}
+        elevation={8}
+        sx={{
+          position: 'fixed',
+          bottom: 0,
+          left: 0,
+          right: 0,
+          zIndex: (theme) => theme.zIndex.appBar,
+          display: { xs: 'block', sm: 'none' },
+          borderTop: 1,
+          borderColor: 'divider',
+          pb: 'env(safe-area-inset-bottom, 0px)',
+          '@media print': { display: 'none' },
+        }}
+      >
       <BottomNavigation
         showLabels
         value={activeIndex === -1 ? false : activeIndex}
@@ -122,7 +217,9 @@ const MobileBottomNav = () => {
           />
         ))}
       </BottomNavigation>
-    </Paper>
+      </Paper>
+      </Portal>
+    </>
   );
 };
 

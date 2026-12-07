@@ -2,78 +2,57 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Box,
   Typography,
-  Card,
-  CardContent,
-  Grid,
   CircularProgress,
   Button,
   Alert,
-  LinearProgress,
   Paper,
-  IconButton,
-  Tooltip,
-  Snackbar,
-  useMediaQuery,
+  Chip,
+  Divider,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
 } from '@mui/material';
-import { useTheme } from '@mui/material/styles';
 import {
   ArrowBack,
-  Share,
   Route as RouteIcon
 } from '@mui/icons-material';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import ShareDialog from './ShareDialog';
-import {
-  CareerStepRoleInsightsCard,
-  CareerStepRoleDetailsCard,
-  CareerStepRoleFitCard,
-  CareerStepRoleDescriptionCard,
-} from '../common/CareerStepRoleSections';
-import CareerStepUserEvaluationRow from '../common/CareerStepUserEvaluationRow';
-import { getCareerStepMatchScorePercent } from '../../utils/careerStepMatchScore';
-import { persistUserEvaluationToSavedSimulation } from '../../utils/persistSimulationEvaluation';
-import { putPuzzleJobSave, writePuzzleJobSaves } from '../../hooks/useCareerPuzzleQueries';
-import { isCoolEvaluation, puzzleSaveKey } from '../../utils/puzzleJobSaves';
-import { schedulePersistLastSimulationProgress } from '../../utils/persistLastSimulationProgress';
+import { CareerStepRoleInlineBody, formatSeniorityChipLabel } from '../common/CareerStepRoleSections';
+import { PATH_ACTION_BTN_SX } from '../careerPuzzle/PuzzleCoolButton';
+import { getCategoryColors } from '../careerPuzzle/puzzleVisuals';
+import { WRAP_CHIP_LABEL_SX } from '../../constants/iconChipStyles';
 import { getSimulationResultDetails, storeSimulationResultDetails } from '../../utils/simulationResultSessionStore';
-import { applyUserEvaluationToResultsSnapshot } from '../../utils/simulationEvaluationPropagation';
 import {
   getRoleTitleForLocale,
   getRoleTitleEnglishForMatch,
   normalizeTextForI18nMatch,
 } from '../../utils/roleTitleDisplay';
-import {
-  updateLatestSimulationSnapshot,
-  loadSimulationDetailContext,
-} from '../../utils/simulationPersistence';
+import { loadSimulationDetailContext, updateLatestSimulationSnapshot } from '../../utils/simulationPersistence';
+import { hideRankedRoleOnOverview } from '../../utils/evaluationFlowWrites';
+import { schedulePersistLastSimulationProgress } from '../../utils/persistLastSimulationProgress';
+import { putPuzzleJobSave, usePuzzleJobSavesQuery, writePuzzleJobSaves } from '../../hooks/useCareerPuzzleQueries';
+import { puzzleSaveKey } from '../../utils/puzzleJobSaves';
 import { navigateToCareerPathPlanning } from '../../utils/careerPathPlanningSession';
-import localizedContentService from '../../utils/localizedContentService';
-
-const MAX_VISIBLE_SKILL_DOMAINS = 8;
+import { useScrollDocumentToTop } from '../../utils/scrollDocumentToTop';
 
 const SimulationResultDetails = () => {
   const { t } = useTranslation(['dashboard', 'common']);
   const { i18n } = useTranslation();
-  const theme = useTheme();
-  /** Stacked layout (main above sidebar): reorder evaluation between fit and description. */
-  const isStackedCareerDetailLayout = useMediaQuery(theme.breakpoints.down('lg'));
   const { resultId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
   const [resultDetails, setResultDetails] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [matchScore, setMatchScore] = useState(0);
-  const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
-  const [shareDialogOpen, setShareDialogOpen] = useState(false);
-  const [evaluationSaving, setEvaluationSaving] = useState(false);
   const [canonicalEscoByKey, setCanonicalEscoByKey] = useState({});
+  const [removeConfirmOpen, setRemoveConfirmOpen] = useState(false);
+  const savesQuery = usePuzzleJobSavesQuery();
   const currentLang = i18n.resolvedLanguage || i18n.language || 'en';
-  const localizeAiText = useCallback(
-    (field, missing = '[MISSING]') => localizedContentService.getLocalizedWithFallback(field, currentLang, missing),
-    [currentLang]
-  );
+  // The ranking list is scrolled on a phone. Reset after the detail content replaces the loader.
+  useScrollDocumentToTop(resultId, !loading);
 
   // Re-fetch occupation details in active UI language for consistent backend-localized fields.
   useEffect(() => {
@@ -137,6 +116,7 @@ const SimulationResultDetails = () => {
               altTitles: Array.isArray(occ.altTitles) ? occ.altTitles : prev?.altTitles || [],
               hiddenTitles: Array.isArray(occ.hiddenTitles) ? occ.hiddenTitles : prev?.hiddenTitles || [],
               seniority: occ.seniority ?? prev.seniority ?? null,
+              domain: occ.domain != null ? occ.domain : prev.domain ?? '',
               keyResponsibilities: occ.keyResponsibilities ?? prev.keyResponsibilities ?? null,
               skillDomains:
                 occ.skillDomains != null ? occ.skillDomains : prev.skillDomains ?? [],
@@ -154,19 +134,6 @@ const SimulationResultDetails = () => {
     enrich();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resultDetails, i18n.language, i18n.resolvedLanguage]);
-
-  useEffect(() => {
-    if (resultDetails) {
-      setMatchScore(getCareerStepMatchScorePercent(resultDetails));
-    }
-  }, [resultDetails]);
-
-  // Debug logging for navigation state
-  useEffect(() => {
-    console.log('SimulationResultDetails mounted with location state:', location.state);
-    console.log('Location pathname:', location.pathname);
-    console.log('Location search:', location.search);
-  }, [location.state, location.pathname, location.search]);
 
   const normalizeStorageId = (value) => {
     if (value == null) return '';
@@ -187,50 +154,6 @@ const SimulationResultDetails = () => {
     ];
     return candidateIds.some((id) => normalizeStorageId(id) === routeId);
   }, []);
-
-  const roleMatchesCurrentResult = useCallback(
-    (role) => {
-      if (!role || !resultDetails) return false;
-      const targetIds = new Set(
-        [resultDetails.resultId, resultDetails.stepId, resultDetails.id, getRoleTitleEnglishForMatch(resultDetails.title)]
-          .map(normalizeStorageId)
-          .filter(Boolean)
-      );
-      if (!targetIds.size) return false;
-      const roleIds = [
-        role.resultId,
-        role.stepId,
-        role.id,
-        role.simulationResultId,
-        getRoleTitleEnglishForMatch(role.title),
-      ]
-        .map(normalizeStorageId)
-        .filter(Boolean);
-      return roleIds.some((id) => targetIds.has(id));
-    },
-    [resultDetails]
-  );
-
-  const persistEvaluationToSimulationSnapshots = useCallback(
-    (nextEvaluation) => {
-      try {
-        const updated = updateLatestSimulationSnapshot(
-          (results) => applyUserEvaluationToResultsSnapshot(
-            results,
-            nextEvaluation,
-            roleMatchesCurrentResult
-          ),
-          { state: 'modified' }
-        );
-        if (updated?.results) {
-          schedulePersistLastSimulationProgress(updated.results);
-        }
-      } catch (error) {
-        console.warn('Failed to persist evaluation to simulation session storage:', error);
-      }
-    },
-    [roleMatchesCurrentResult]
-  );
 
   const fetchResultDetails = useCallback(async () => {
     try {
@@ -343,68 +266,6 @@ const SimulationResultDetails = () => {
     void resolveCanonicalEscoId(resultDetails);
   }, [resultDetails, resolveCanonicalEscoId]);
 
-  const showSnackbar = (message, severity = 'success') => {
-    setSnackbar({ open: true, message, severity });
-  };
-
-  const handleEvaluationCommit = async (next) => {
-    if (!resultDetails) return;
-    setEvaluationSaving(true);
-    try {
-      const savedSimIdForContext =
-        location.state?.returnTo === 'saved'
-          ? location.state?.simulationId || loadSimulationDetailContext().savedSimulationId
-          : null;
-      const writeToSavedSimulation = location.state?.returnTo === 'saved' && !!savedSimIdForContext;
-
-      if (writeToSavedSimulation) {
-        await persistUserEvaluationToSavedSimulation(
-          savedSimIdForContext,
-          resultDetails,
-          next
-        );
-        showSnackbar(t('details.messages.ratingSavedToSimulation', { ns: 'dashboard' }), 'success');
-      }
-
-      const merged = { ...resultDetails, userEvaluation: next };
-      setResultDetails(merged);
-      const escoId = String(resultDetails.escoId || resultDetails.step?.escoId || '').trim();
-      if (escoId) {
-        const saved = isCoolEvaluation(next);
-        void putPuzzleJobSave({
-          entityType: 'role',
-          entityId: escoId,
-          careerPathId: resultDetails.careerPathId || resultDetails.step?.careerPathId || null,
-          title: resultDetails.title || null,
-          category: 'occupation',
-          saved,
-          syncRanking: false,
-          simulationId: writeToSavedSimulation ? savedSimIdForContext : undefined,
-        }).then((result) => {
-          let saves = result?.saves || [];
-          if (!saved) {
-            const key = puzzleSaveKey('role', escoId);
-            saves = saves.filter((row) => puzzleSaveKey(row?.entityType, row?.entityId) !== key);
-          }
-          writePuzzleJobSaves(saves);
-        }).catch(() => {});
-      }
-      persistEvaluationToSimulationSnapshots(next);
-      try {
-        sessionStorage.setItem('currentStepDetails', JSON.stringify(merged));
-        sessionStorage.setItem('currentResultDetails', JSON.stringify(merged));
-        storeSimulationResultDetails(merged, [resultId]);
-      } catch {
-        /* ignore */
-      }
-    } catch (err) {
-      console.error('Error updating evaluation:', err);
-      showSnackbar(err.message || t('details.errors.updateRatingFailed', { ns: 'dashboard' }), 'error');
-    } finally {
-      setEvaluationSaving(false);
-    }
-  };
-
   const handleBack = () => {
     const locationState = location.state;
     const savedSimulationId = loadSimulationDetailContext().savedSimulationId;
@@ -433,10 +294,6 @@ const SimulationResultDetails = () => {
     }
   };
 
-  const handleShare = () => {
-    setShareDialogOpen(true);
-  };
-
   const resolvedPlanEscoId = useMemo(
     () =>
       resultDetails
@@ -457,8 +314,48 @@ const SimulationResultDetails = () => {
         ? { ...resultDetails, escoId: resolvedPlanEscoId }
         : resultDetails,
       savedSimulationId,
-      navigate,
-    });
+    navigate,
+  });
+  };
+
+  const confirmRemove = () => {
+    if (!resultDetails) return;
+    setRemoveConfirmOpen(false);
+    const updated = updateLatestSimulationSnapshot((results) => {
+      if (!results?.evaluationFlow) return results;
+      const nextFlow = hideRankedRoleOnOverview(results.evaluationFlow, {
+        ...resultDetails,
+        step: resultDetails,
+      });
+      if (!nextFlow || nextFlow === results.evaluationFlow) return results;
+      return { ...results, evaluationFlow: nextFlow };
+    }, { state: 'modified' });
+    if (updated?.results) {
+      schedulePersistLastSimulationProgress(updated.results);
+    }
+    const esco = String(resultDetails.escoId || '').trim().toLowerCase();
+    if (esco) {
+      const save = (savesQuery.data || []).find((item) => (
+        item?.entityType === 'role'
+        && item.origin === 'manual'
+        && String(item.entityId).toLowerCase() === esco
+      ));
+      if (save) {
+        void putPuzzleJobSave({
+          entityType: 'role',
+          entityId: save.entityId,
+          saved: false,
+          syncRanking: false,
+        }).then((result) => {
+          const key = puzzleSaveKey('role', save.entityId);
+          const saves = (result?.saves || []).filter(
+            (row) => puzzleSaveKey(row?.entityType, row?.entityId) !== key
+          );
+          writePuzzleJobSaves(saves);
+        }).catch(() => {});
+      }
+    }
+    handleBack();
   };
 
   if (loading) {
@@ -495,211 +392,114 @@ const SimulationResultDetails = () => {
     );
   }
 
-  const userEvaluationCard = (
-    <Card variant="outlined" sx={{ mb: 3 }}>
-      <CardContent sx={{ py: 2, '&:last-child': { pb: 2 } }}>
-        <CareerStepUserEvaluationRow
-          value={resultDetails.userEvaluation}
-          onCommit={handleEvaluationCommit}
-          disabled={evaluationSaving}
-        />
-      </CardContent>
-    </Card>
-  );
+  const titleText = getRoleTitleForLocale(resultDetails.title, currentLang);
+  const occupationColor = getCategoryColors('occupation').accent;
+  const seniorityLabel = formatSeniorityChipLabel(resultDetails.seniority);
+  const backLabel = t('details.actions.backToResults', { ns: 'dashboard' });
 
   return (
-      <Box sx={{ maxWidth: 1200, mx: 'auto' }}>
-      {/* Header Section */}
-      <Paper 
-        sx={{ 
-          mb: 3,
-          backgroundColor: 'var(--color-detail-header-bg)',
-          color: 'var(--color-detail-header-fg)',
-          borderRadius: 2,
-          overflow: 'hidden'
+    <Box sx={{ maxWidth: 900, mx: 'auto' }}>
+      <Box
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 1,
+          mb: 1,
         }}
       >
-        {/* Header Content */}
-        <Box sx={{ p: 3 }}>
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 3 }}>
-            <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
-              <Tooltip title={t('details.actions.backToResults', { ns: 'dashboard' })}>
-                <IconButton
-                  onClick={handleBack}
-                  aria-label={t('details.actions.backToResults', { ns: 'dashboard' })}
-                  sx={{
-                    flexShrink: 0,
-                    color: 'var(--color-detail-header-actions-fg)',
-                    '&:hover': { backgroundColor: 'var(--color-on-detail-header-overlay-hover)' },
-                  }}
-                >
-                  <ArrowBack />
-                </IconButton>
-              </Tooltip>
-              <Typography variant="h4" component="h1" sx={{ fontWeight: 'bold', color: 'var(--color-detail-header-fg)', flex: 1, minWidth: 0 }}>
-                {getRoleTitleForLocale(localizeAiText(resultDetails.title, ''), currentLang)}
-              </Typography>
-            </Box>
-            <Box sx={{ display: 'flex', gap: 1 }}>
-              <Tooltip title={t('details.actions.share', { ns: 'dashboard' })}>
-                <IconButton onClick={handleShare} sx={{ color: 'var(--color-detail-header-actions-fg)', '&:hover': { backgroundColor: 'var(--color-on-detail-header-overlay-hover)' } }}>
-                  <Share />
-                </IconButton>
-              </Tooltip>
-            </Box>
-          </Box>
-
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mb: 3 }}>
-            <Button
-              variant="contained"
-              size="small"
-              startIcon={<RouteIcon />}
-              onClick={handlePlanPath}
+        <Button startIcon={<ArrowBack />} onClick={handleBack} aria-label={backLabel}>
+          {backLabel}
+        </Button>
+      </Box>
+      <Typography variant="h4" component="h1" sx={{ fontWeight: 700, mb: 2, wordBreak: 'break-word' }}>
+        {titleText}
+      </Typography>
+      <Paper sx={{ p: 3 }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', mt: 1 }}>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+            <Chip
+              label={t('careerPuzzle.categories.occupation', { ns: 'dashboard' })}
               sx={{
-                backgroundColor: 'var(--color-detail-header-fg)',
-                color: 'var(--color-detail-header-bg)',
-                '&:hover': {
-                  backgroundColor: 'var(--color-detail-header-fg)',
-                  opacity: 0.9,
-                },
-              }}
-            >
-              {t('careerPathPlanning.actions.planPath', { ns: 'dashboard' })}
-            </Button>
-          </Box>
-
-          {/* Progress Bar */}
-          <Box sx={{ mb: 3 }}>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-              <Typography variant="body2" sx={{ color: 'var(--color-detail-header-fg)', fontWeight: 'bold' }}>
-                {t('details.labels.profileMatchScore', { ns: 'dashboard' })}
-              </Typography>
-              <Typography variant="body2" sx={{ color: 'var(--color-detail-header-fg)', fontWeight: 'bold' }}>
-                {Math.round(matchScore)}%
-              </Typography>
-            </Box>
-            <LinearProgress
-              variant="determinate"
-              value={matchScore}
-              sx={{
-                height: 8,
-                borderRadius: 4,
-                backgroundColor: 'var(--color-detail-header-progress-track)',
-                '& .MuiLinearProgress-bar': {
-                  backgroundColor: 'var(--color-detail-header-progress-bar)',
-                  borderRadius: 4,
-                }
+                fontWeight: 600,
+                bgcolor: occupationColor,
+                color: '#fff',
+                '&:hover': { bgcolor: occupationColor },
+                ...WRAP_CHIP_LABEL_SX,
               }}
             />
+            {seniorityLabel ? (
+              <Chip label={seniorityLabel} variant="outlined" sx={WRAP_CHIP_LABEL_SX} />
+            ) : null}
           </Box>
-
-          {/* Details Grid */}
-          <Grid container spacing={3}>
-            {/* Match Score */}
-            <Grid item xs={12} sm={6} md={6}>
-              <Box sx={{ textAlign: 'center', p: 2 }}>
-                <Typography variant="h6" sx={{ fontWeight: 'bold', color: 'var(--color-detail-header-fg)', mb: 1 }}>
-                  {Math.round(matchScore)}%
-                </Typography>
-                <Typography variant="body2" sx={{ opacity: 0.9 }}>
-                  {t('details.labels.matchScore', { ns: 'dashboard' })}
-                </Typography>
-              </Box>
-            </Grid>
-
-            {/* Generated Date */}
-            <Grid item xs={12} sm={6} md={6}>
-              <Box sx={{ textAlign: 'center', p: 2 }}>
-                <Typography variant="h6" sx={{ fontWeight: 'bold', color: 'var(--color-detail-header-fg)', mb: 1 }}>
-                  {resultDetails.createdAt ? new Date(resultDetails.createdAt).toLocaleDateString('de-DE', {
-                    year: 'numeric',
-                    month: '2-digit',
-                    day: '2-digit'
-                  }) : new Date().toLocaleDateString('de-DE', {
-                    year: 'numeric',
-                    month: '2-digit',
-                    day: '2-digit'
-                  })}
-                </Typography>
-                <Typography variant="body2" sx={{ opacity: 0.9 }}>
-                  {t('details.labels.generated', { ns: 'dashboard' })}
-                </Typography>
-              </Box>
-            </Grid>
-          </Grid>
+          <Box sx={{ mt: 3 }}>
+            <CareerStepRoleInlineBody
+              stepDetails={resultDetails}
+              simulationScopeId={
+                resultDetails?.simulationId ||
+                loadSimulationDetailContext().savedSimulationId ||
+                'local'
+              }
+              plain
+            />
+          </Box>
+          <Divider sx={{ my: 3 }} />
+          <Box
+            sx={{
+              display: 'flex',
+              flexWrap: 'nowrap',
+              alignItems: 'stretch',
+              gap: 0.75,
+              width: '100%',
+            }}
+          >
+            <Button
+              variant="contained"
+              color="primary"
+              size="small"
+              startIcon={<RouteIcon sx={{ fontSize: '1rem' }} />}
+              onClick={handlePlanPath}
+              sx={PATH_ACTION_BTN_SX}
+            >
+              {t('simulation.evaluationFlow.actions.planPath', { ns: 'dashboard' })}
+            </Button>
+            <Button
+              variant="outlined"
+              color="error"
+              size="small"
+              onClick={() => setRemoveConfirmOpen(true)}
+              sx={PATH_ACTION_BTN_SX}
+            >
+              {t('simulation.addToPuzzleJob.remove', { ns: 'dashboard' })}
+            </Button>
+          </Box>
         </Box>
       </Paper>
-
-      <Grid container spacing={3}>
-        {/* Main Content */}
-        <Grid item xs={12} lg={8}>
-          <CareerStepRoleFitCard
-            stepDetails={resultDetails}
-            simulationScopeId={
-              resultDetails?.simulationId ||
-              loadSimulationDetailContext().savedSimulationId ||
-              'local'
-            }
-          />
-
-          {isStackedCareerDetailLayout ? userEvaluationCard : null}
-
-          <CareerStepRoleDescriptionCard
-            description={localizeAiText(resultDetails.description, '')}
-          />
-
-          <CareerStepRoleInsightsCard
-            stepDetails={resultDetails}
-            maxVisibleSkillDomains={MAX_VISIBLE_SKILL_DOMAINS}
-            key={`insights-${resultId}`}
-          />
-
-        </Grid>
-
-        {/* Sidebar */}
-        <Grid item xs={12} lg={4}>
-          {!isStackedCareerDetailLayout ? userEvaluationCard : null}
-
-          <CareerStepRoleDetailsCard stepDetails={resultDetails} key={`details-${resultId}`} />
-
-        </Grid>
-      </Grid>
-
-      {/* Snackbar for notifications */}
-      <Snackbar
-        open={snackbar.open}
-        autoHideDuration={6000}
-        onClose={() => setSnackbar({ ...snackbar, open: false })}
+      <Dialog
+        open={removeConfirmOpen}
+        onClose={() => setRemoveConfirmOpen(false)}
+        aria-labelledby="role-detail-remove-title"
       >
-        <Alert 
-          onClose={() => setSnackbar({ ...snackbar, open: false })} 
-          severity={snackbar.severity}
-        >
-          {snackbar.message}
-        </Alert>
-      </Snackbar>
-
-      {/* Share Dialog */}
-      <ShareDialog
-        open={shareDialogOpen}
-        onClose={() => setShareDialogOpen(false)}
-        resultDetails={{
-          resultId: resultDetails?.resultId || resultId,
-          title: localizeAiText(resultDetails?.title || '', ''),
-          description: localizeAiText(resultDetails?.description || '', ''),
-          category: resultDetails?.category || 'career-role',
-          matchScore: Number.isFinite(matchScore) ? Math.round(matchScore) : undefined,
-          seniority: resultDetails?.seniority,
-          keyResponsibilities: resultDetails?.keyResponsibilities,
-          skillDomains: resultDetails?.skillDomains,
-          skillModel: resultDetails?.skillModel,
-          altTitles: resultDetails?.altTitles,
-          hiddenTitles: resultDetails?.hiddenTitles,
-          requiredSkills: resultDetails?.requiredSkills,
-          requiredSkillUris: resultDetails?.requiredSkillUris,
-          escoId: resultDetails?.escoId
-        }}
-      />
+        <DialogTitle id="role-detail-remove-title">
+          {t('simulation.addToPuzzleJob.removeDialog.title', { ns: 'dashboard' })}
+        </DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            {titleText
+              ? t('simulation.addToPuzzleJob.removeDialog.message', { ns: 'dashboard', title: titleText })
+              : t('simulation.addToPuzzleJob.removeDialog.messageFallback', { ns: 'dashboard' })}
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setRemoveConfirmOpen(false)} variant="outlined" color="primary">
+            {t('simulation.addToPuzzleJob.removeDialog.cancel', { ns: 'dashboard' })}
+          </Button>
+          <Button onClick={confirmRemove} variant="contained" color="error">
+            {t('simulation.addToPuzzleJob.removeDialog.confirm', { ns: 'dashboard' })}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 };

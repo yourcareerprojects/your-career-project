@@ -1,10 +1,9 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Box, Button, Chip, Typography, keyframes } from '@mui/material';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import RemoveCircleOutlineIcon from '@mui/icons-material/RemoveCircleOutline';
-import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { useTranslation } from 'react-i18next';
 import {
   PROFILE_HISTORY_FILL,
@@ -20,11 +19,6 @@ import {
   profileKnobOverhang,
   profileSideDirs,
 } from './puzzlePieceShape';
-import {
-  PUZZLE_TIP_DROPPABLE_ID,
-  pathTipDragId,
-  pieceFromPathNode,
-} from './puzzleDnD';
 import { localizedPuzzleText } from '../../hooks/useCareerPuzzleQueries';
 import { degreeLevelLabel, titleWithDegree } from './studyProgramTitle';
 import { orientationLabel } from '../../../constants/studyCredentials';
@@ -41,19 +35,11 @@ const settleIn = keyframes`
   to { opacity: 1; }
 `;
 
-function stopDragPropagation(event) {
-  event.stopPropagation();
-}
-function TipSlot({ onClick, dropEnabled = true }) {
+function TipSlot({ onClick }) {
   const { t } = useTranslation('dashboard');
-  const { setNodeRef, isOver } = useDroppable({
-    id: PUZZLE_TIP_DROPPABLE_ID,
-    disabled: !dropEnabled,
-  });
 
   return (
     <Box
-      ref={setNodeRef}
       role="button"
       tabIndex={0}
       onClick={onClick}
@@ -69,19 +55,20 @@ function TipSlot({ onClick, dropEnabled = true }) {
         minHeight: 88,
         borderRadius: 3,
         border: '2px dashed',
-        borderColor: isOver ? 'primary.dark' : 'primary.main',
-        bgcolor: (theme) =>
-          isOver ? `${theme.palette.primary.main}1F` : theme.palette.action.hover,
+        borderColor: 'primary.main',
+        bgcolor: (theme) => theme.palette.action.hover,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         px: 2,
-        cursor: 'default',
-        transition: 'border-color 0.15s ease, background-color 0.15s ease',
+        cursor: 'pointer',
+        position: 'relative',
+        zIndex: 100,
+        touchAction: 'manipulation',
       }}
     >
       <Typography variant="body2" color="primary.main" fontWeight={600}>
-        {isOver ? t('careerPuzzle.dropHere') : t('careerPuzzle.emptySlot')}
+        {t('careerPuzzle.emptySlot')}
       </Typography>
     </Box>
   );
@@ -112,9 +99,6 @@ function formatEndDate(endDate, t, lang) {
  *   coolPending?: boolean,
  *   onRemoveClick?: () => void,
  *   removePending?: boolean,
- *   dropEnabled?: boolean,
- *   removable?: boolean,
- *   removeDragDisabled?: boolean,
  *   profileFit?: null | {
  *     socketTop?: boolean,
  *     knobBottom?: boolean,
@@ -137,15 +121,11 @@ export default function PuzzlePiece({
   coolPending = false,
   onRemoveClick,
   removePending = false,
-  dropEnabled = true,
-  removable = false,
-  removeDragDisabled = false,
   profileFit = null,
   showProfileLabel = false,
 }) {
   const { t } = useTranslation(['dashboard', 'onboarding']);
   const lang = baseUILanguage();
-  const suppressClickRef = useRef(false);
   const fitContentRef = useRef(null);
   const fitted = Boolean(profileFit) && !empty && !isTipSlot;
   const [fitSize, setFitSize] = useState({ w: 0, h: 0 });
@@ -182,23 +162,8 @@ export default function PuzzlePiece({
     profileFit?.width,
   ]);
 
-  const canDragRemove = Boolean(removable && node && !node.locked && !removeDragDisabled);
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
-    id: pathTipDragId(node?.instanceId || 'none'),
-    data: {
-      type: 'path-tip',
-      piece: pieceFromPathNode(node),
-      instanceId: node?.instanceId,
-    },
-    disabled: !canDragRemove || removePending,
-  });
-
-  useEffect(() => {
-    if (isDragging) suppressClickRef.current = true;
-  }, [isDragging]);
-
   if (empty || isTipSlot) {
-    return <TipSlot onClick={onClick} dropEnabled={dropEnabled} />;
+    return <TipSlot onClick={onClick} />;
   }
 
   const category = node?.snapshot?.category || node?.piece?.category || '';
@@ -222,11 +187,22 @@ export default function PuzzlePiece({
   const canCool = Boolean(onToggleCool);
   const canRemove = Boolean(!locked && onRemoveClick);
   const showActions = canCool || canMore || canRemove || canEdit;
-  const actionCount = Number(canCool) + Number(canMore) + Number(canEdit) + Number(canRemove);
-  const twoActionRows = actionCount >= 4;
-  const tileActionSx = twoActionRows
-    ? { ...PATH_ACTION_BTN_SX, width: '100%', minWidth: 0, maxWidth: '100%' }
-    : PATH_ACTION_BTN_SX;
+  const tileActionSx = {
+    ...PATH_ACTION_BTN_SX,
+    flex: '1 1 auto',
+    minWidth: 'min(100%, max-content)',
+    maxWidth: '100%',
+    boxSizing: 'border-box',
+  };
+  const removeActionSx = {
+    ...tileActionSx,
+    flex: '1 1 100%',
+    width: '100%',
+    minWidth: 0,
+    whiteSpace: 'normal',
+    height: 'auto',
+    textAlign: 'center',
+  };
   const endDateLabel = formatEndDate(node?.snapshot?.endDate, t, lang);
   const credential = node?.snapshot?.credential;
   const qualificationLabel = credential?.qualification
@@ -253,10 +229,6 @@ export default function PuzzlePiece({
   })();
 
   const handlePieceClick = () => {
-    if (suppressClickRef.current) {
-      suppressClickRef.current = false;
-      return;
-    }
     onClick?.();
   };
 
@@ -337,29 +309,17 @@ export default function PuzzlePiece({
             width: '100%',
             minWidth: 0,
             maxWidth: '100%',
+            display: 'flex',
+            flexWrap: 'wrap',
             alignItems: 'stretch',
-            ...(twoActionRows
-              ? {
-                  display: 'grid',
-                  gridTemplateColumns: '1fr 1fr',
-                  gap: 1,
-                }
-              : {
-                  display: 'flex',
-                  flexWrap: fitted ? 'wrap' : 'nowrap',
-                  gap: 1,
-                }),
+            gap: 1,
           }}
-          onPointerDown={stopDragPropagation}
-          onMouseDown={stopDragPropagation}
-          onTouchStart={stopDragPropagation}
         >
           {canCool ? (
             <PuzzleCoolButton
               selected={coolSelected}
               disabled={removePending || coolPending}
               onClick={onToggleCool}
-              fullWidth={twoActionRows}
             />
           ) : null}
           {canMore ? (
@@ -409,9 +369,16 @@ export default function PuzzlePiece({
                 onRemoveClick?.();
               }}
               disabled={removePending || coolPending}
-              sx={tileActionSx}
+              sx={removeActionSx}
             >
-              {removePending ? '…' : t('careerPuzzle.removeFromPath')}
+              {removePending ? '…' : (
+                <Box
+                  component="span"
+                  sx={{ minWidth: 0, whiteSpace: 'normal', textAlign: 'center' }}
+                >
+                  {t('careerPuzzle.removeFromPath')}
+                </Box>
+              )}
             </Button>
           ) : null}
         </Box>
@@ -534,9 +501,7 @@ export default function PuzzlePiece({
 
   return (
     <Box
-      ref={canDragRemove ? setNodeRef : undefined}
       onClick={handlePieceClick}
-      {...(canDragRemove ? { ...listeners, ...attributes } : {})}
       sx={{
         width: '100%',
         borderRadius: 3,
@@ -547,20 +512,12 @@ export default function PuzzlePiece({
         py: 1.75,
         position: 'relative',
         boxShadow: '0 8px 18px rgba(15, 23, 42, 0.10)',
-        animation: isDragging ? 'none' : `${snapIn} 0.35s ease-out`,
-        cursor: canDragRemove
-          ? isDragging
-            ? 'grabbing'
-            : 'grab'
-          : onClick
-            ? 'pointer'
-            : 'default',
+        animation: `${snapIn} 0.35s ease-out`,
+        cursor: onClick ? 'pointer' : 'default',
         transition: 'transform 0.15s ease, box-shadow 0.15s ease',
-        opacity: isDragging ? 0.35 : 1,
-        touchAction: canDragRemove ? 'none' : undefined,
-        '&:hover': onClick || canDragRemove
+        '&:hover': onClick
           ? {
-              transform: isDragging ? undefined : 'translateY(-2px)',
+              transform: 'translateY(-2px)',
               boxShadow: '0 12px 24px rgba(15, 23, 42, 0.14)',
             }
           : undefined,

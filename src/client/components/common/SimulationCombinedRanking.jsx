@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Box,
@@ -68,7 +67,6 @@ export default function SimulationCombinedRanking({
   simulationIdForCards,
   onPlanPath,
 }) {
-  const navigate = useNavigate();
   const { t } = useTranslation('dashboard');
   const lang = baseUILanguage();
   const [catalogRow, setCatalogRow] = useState(null);
@@ -126,11 +124,6 @@ export default function SimulationCombinedRanking({
 
   const rankingsComplete = areBothSimulationRankingsComplete(evaluationFlow);
   if (!combinedRows.length && !catalogCoolRows.length && !rankingsComplete) return null;
-
-  const openPuzzlePath = () => {
-    const go = guardedNavigate || navigate;
-    go('/puzzle-path');
-  };
 
   const moveCatalogItem = (row, userEvaluation) => {
     saveMutation.mutate({
@@ -212,29 +205,26 @@ export default function SimulationCombinedRanking({
   };
 
   const planCatalogItem = (row) => {
-    if (row?.entityType === 'role' && typeof onPlanPath === 'function') {
-      const title = typeof row.title === 'string'
-        ? row.title
-        : (row.title?.en || row.title?.de || row.entityId);
-      onPlanPath({
-        escoId: row.entityId,
-        id: row.entityId,
-        title,
-        step: { escoId: row.entityId, title },
-      });
-      return;
-    }
-    openPuzzlePath();
+    if (row?.entityType !== 'role' || typeof onPlanPath !== 'function') return;
+    const title = typeof row.title === 'string'
+      ? row.title
+      : (row.title?.en || row.title?.de || row.entityId);
+    onPlanPath({
+      escoId: row.entityId,
+      id: row.entityId,
+      title,
+      step: { escoId: row.entityId, title },
+    });
   };
 
   return (
     <Box
       sx={{
         mb: 4,
-        p: { xs: 2, sm: 2.5, md: 3 },
-        borderRadius: 2,
-        bgcolor: 'var(--color-ranking-panel-bg)',
-        boxShadow: (theme) => theme.shadows[1],
+        p: { xs: 0, md: 3 },
+        borderRadius: { xs: 0, md: 2 },
+        bgcolor: { xs: 'transparent', md: 'var(--color-ranking-panel-bg)' },
+        boxShadow: { xs: 'none', md: 1 },
       }}
     >
       <RankedGroupsView
@@ -263,6 +253,25 @@ export default function SimulationCombinedRanking({
         open={Boolean(catalogRow)}
         onClose={() => setCatalogRow(null)}
         showAdd={false}
+        onPlanPath={
+          catalogRow?.entityType === 'role'
+            ? () => {
+                const row = catalogRow;
+                setCatalogRow(null);
+                planCatalogItem(row);
+              }
+            : undefined
+        }
+        onRemove={
+          catalogRow
+            ? () => {
+                const row = catalogRow;
+                setCatalogRow(null);
+                setRowPendingRemove({ ...row, overviewRemove: 'saved' });
+              }
+            : undefined
+        }
+        removeLabel={t('simulation.addToPuzzleJob.remove')}
       />
       <Dialog
         open={Boolean(rowPendingRemove)}

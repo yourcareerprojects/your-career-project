@@ -24,6 +24,7 @@ import {
 } from '../../../constants/studyCredentials';
 import { fosDirectEntry } from '../../../constants/apprenticeshipFields';
 import { baseUILanguage } from '../../hooks/useProfileQueries';
+import { usePuzzleOverlayDismiss } from './PuzzleDomainFilter';
 
 const LABEL_SX = {
   color: '#950202',
@@ -123,6 +124,7 @@ export default function SchoolCredentialDialog({
     if (saving) return;
     onClose?.();
   };
+  usePuzzleOverlayDismiss(open, handleClose);
 
   const handleConfirm = () => {
     if (saving) return;
