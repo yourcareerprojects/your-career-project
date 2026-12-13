@@ -146,7 +146,9 @@ function buildExplorationMatchingProfile(profile, identityCache = null) {
       identityCache?.fingerprint
       || active.embeddingUserIdentitySourceFingerprint
       || undefined,
-    identityEmbeddingText: String(profile?.who_are_you?.identity_embedding_text || '').trim(),
+    desiredWorkLines: Array.isArray(profile?.desiredWorkReflection?.lines)
+      ? profile.desiredWorkReflection.lines
+      : [],
   };
 
   return buildUserProfileForHybrid(scoringProfile);

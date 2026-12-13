@@ -63,6 +63,14 @@ const puzzleJobSaveSchema = new mongoose.Schema({
     type: String,
     enum: ['manual'],
   },
+  /**
+   * True when this row was written because a ranking marked the role Cool.
+   * Those marks stay on the overview and do not start another role proposal.
+   */
+  fromRanking: {
+    type: Boolean,
+    default: false,
+  },
 }, { _id: false });
 
 const narrativeDimensionSchema = new mongoose.Schema({
@@ -151,7 +159,7 @@ const userSchema = new mongoose.Schema({
      * Display layer prefers these in GET profile when resolving userIdentity for req.language.
      */
     cvExtractLocalization: mongoose.Schema.Types.Mixed,
-    /** Canonical answers for user identity embedding (Who are you?) */
+    /** Five who-are-you answers. Profile narratives only; not the identity embedding text. */
     userIdentityAnswers: {
       workEnjoyMost: { type: String, default: '' },
       topicsIndustriesInterest: { type: String, default: '' },
@@ -159,13 +167,63 @@ const userSchema = new mongoose.Schema({
       workEnvironmentFit: { type: String, default: '' },
       workingLifeAchievement: { type: String, default: '' },
     },
+    /**
+     * "What work do you want to spend your days doing?"
+     * Collected in onboarding, on the profile, and on PuzzleYOU.
+     * Kept off the five identity answers. These phrases are the only source
+     * of the user identity embedding text.
+     */
+    desiredWorkReflection: {
+      lines: { type: [String], default: [] },
+      updatedAt: { type: Date, default: null },
+    },
+    /**
+     * PuzzleYOU "My values" coaching only.
+     * Kept off user identity, embeddings, profile completion, and the profile page.
+     */
+    valuesReflection: {
+      lines: { type: [String], default: [] },
+      updatedAt: { type: Date, default: null },
+    },
+    /**
+     * PuzzleYOU "How you like to learn" coaching only.
+     * Kept off user identity, embeddings, onboarding, profile completion, and the profile page.
+     */
+    learningReflection: {
+      lines: { type: [String], default: [] },
+      updatedAt: { type: Date, default: null },
+    },
+    /**
+     * PuzzleYOU "Your everyday life in 10 years" coaching only.
+     * Kept off user identity, embeddings, onboarding, profile completion, and the profile page.
+     */
+    futureLifeReflection: {
+      lines: { type: [String], default: [] },
+      updatedAt: { type: Date, default: null },
+    },
+    /**
+     * PuzzleYOU "Your role models" coaching only.
+     * Kept off user identity, embeddings, onboarding, profile completion, and the profile page.
+     */
+    roleModelReflection: {
+      lines: { type: [String], default: [] },
+      updatedAt: { type: Date, default: null },
+    },
+    /**
+     * PuzzleYOU "What slows you down" coaching only.
+     * Kept off user identity, embeddings, onboarding, profile completion, and the profile page.
+     */
+    slowdownReflection: {
+      lines: { type: [String], default: [] },
+      updatedAt: { type: Date, default: null },
+    },
     who_are_you: {
       raw_answers: { type: [String], default: [] },
       summary_text: {
         type: mongoose.Schema.Types.Mixed,
         default: () => ({ original_language: 'en', original: null, translations: {} })
       },
-      // This field is intentionally English-only (canonical for embeddings).
+      // English copy of the identity embedding text. Matching builds that text from desired-work phrases.
       identity_embedding_text: { type: String, default: '' },
     },
     documents: [{

@@ -118,11 +118,18 @@ describe('profileController narrative layer', () => {
     expect(payload.success).toBe(true);
     expect(payload.completion).toEqual(
       expect.objectContaining({
-        overall: expect.any(Number),
-        seniority: expect.any(Number),
-        structuredUserInfo: expect.any(Number),
-        userIdentity: expect.any(Number),
-        documents: expect.any(Number),
+        overall: 27,
+        desiredWork: 0,
+        skillDomains: 0,
+        domains: 100,
+        keyResponsibilities: 100,
+        skills: 100,
+        skillsInDevelopment: 0,
+        currentStatus: 0,
+        yearsOfExperience: 0,
+        highestDegree: 0,
+        mostSeniorWorkExperience: 0,
+        documents: 0,
       })
     );
 
@@ -305,6 +312,48 @@ describe('profileController narrative layer', () => {
       persistedSummary.translations?.en ||
       persistedSummary.original
     );
+  });
+
+  test('updateUserIdentity keeps other answers when only one coaching is saved', async () => {
+    const created = await User.create({
+      email: 'who-are-you-partial@example.com',
+      password: 'password123!',
+      profile: {
+        personalInfo: {},
+        userIdentityAnswers: {
+          workEnjoyMost: 'Teaching',
+          topicsIndustriesInterest: 'Education',
+        },
+        structuredUserInfo: {},
+        careerSimulationInputs: { structuredUserInfo: {} },
+        documents: [],
+      },
+    });
+
+    const req = {
+      user: { userId: String(created._id) },
+      language: 'de',
+      body: {
+        naturallyGoodAt: 'Explaining things clearly',
+        forceRegenerateWhoAreYouField: 'naturallyGoodAt',
+      },
+    };
+    const res = mockRes();
+
+    await profileController.updateUserIdentity(req, res);
+
+    expect(res.status).not.toHaveBeenCalledWith(400);
+    const payload = res.json.mock.calls[0][0];
+    expect(payload.userIdentity.naturallyGoodAt).toBe('Explaining things clearly');
+    expect(payload.userIdentity.workEnjoyMost).toBe('Teaching');
+    expect(payload.userIdentity.topicsIndustriesInterest).toBe('Education');
+    expect(payload.userIdentity.workEnvironmentFit).toBe('');
+    expect(payload.userIdentity.workingLifeAchievement).toBe('');
+
+    const persisted = await User.findById(created._id).lean();
+    expect(persisted.profile.userIdentityAnswers.naturallyGoodAt).toBe('Explaining things clearly');
+    expect(persisted.profile.userIdentityAnswers.workEnjoyMost).toBe('Teaching');
+    expect(persisted.profile.structuredUserInfo.skillDomains?.raw_items || []).toEqual([]);
   });
 
   test('updateStructuredUserInfo reuses unchanged dimension narratives on partial edit', async () => {

@@ -66,6 +66,7 @@ export default function SimulationCombinedRanking({
   savedSimulationId,
   simulationIdForCards,
   onPlanPath,
+  expandRankGroups = false,
 }) {
   const { t } = useTranslation('dashboard');
   const lang = baseUILanguage();
@@ -136,6 +137,7 @@ export default function SimulationCombinedRanking({
       degreeLevel: row.degreeLevel,
       careerPathId: row.careerPathId,
       syncRanking: false,
+      fromRanking: true,
     });
   };
 
@@ -145,6 +147,7 @@ export default function SimulationCombinedRanking({
       entityId: row.entityId,
       saved: false,
       syncRanking: false,
+      fromRanking: true,
     });
   };
 
@@ -163,6 +166,7 @@ export default function SimulationCombinedRanking({
       entityId: save.entityId,
       saved: false,
       syncRanking: false,
+      fromRanking: true,
     });
   };
 
@@ -200,6 +204,7 @@ export default function SimulationCombinedRanking({
         degreeLevel: save.degreeLevel,
         careerPathId: save.careerPathId,
         syncRanking: false,
+        fromRanking: true,
       });
     });
   };
@@ -246,6 +251,7 @@ export default function SimulationCombinedRanking({
         onRemoveRankedRole={(row) => setRowPendingRemove({ ...row, overviewRemove: 'ranked' })}
         puzzleCategoryColors
         catalogSeenReady={savesQuery.isFetched}
+        expandRankGroups={expandRankGroups}
       />
       <PuzzlePieceDetailDialog
         pieceId={null}

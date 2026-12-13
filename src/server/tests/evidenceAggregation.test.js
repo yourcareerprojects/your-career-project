@@ -24,7 +24,7 @@ describe('evidenceAggregation', () => {
     const user = {
       updatedAt: new Date('2026-01-10'),
       profile: {
-        userIdentityAnswers: { workEnjoyMost: 'helping patients' },
+        userIdentityAnswers: { workingLifeAchievement: 'helping patients' },
         structuredUserInfo: {
           skills: { raw_items: ['teamwork'], summary_text: 'collaboration' },
         },
@@ -61,7 +61,7 @@ describe('evidenceAggregation', () => {
     expect(evidenceByTrait.size).toBeGreaterThan(0);
 
     const reflection = (evidenceByTrait.get('helping_others') || []).find(
-      (e) => e.sourceType === 'reflection'
+      (e) => e.sourceType === 'coaching'
     );
     const profile = (evidenceByTrait.get('teamwork') || []).find((e) => e.sourceType === 'profile');
     const cv = (evidenceByTrait.get('helping_others') || []).find((e) => e.sourceType === 'cv');

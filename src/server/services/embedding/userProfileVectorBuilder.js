@@ -36,8 +36,7 @@ const { normalizeForEmbedding } = require('../ai/normalizeForEmbedding');
 const {
   resolveUserIdentityEmbeddingText,
   FALLBACK_IDENTITY_TEXT,
-  buildUserIdentityTextLegacy,
-  answersFromFlatUserProfile,
+  buildDesiredWorkIdentityTextLegacy,
 } = require('./userIdentityEmbeddingTextService');
 const {
   WEIGHTS_NEXT_ROLE,
@@ -379,13 +378,17 @@ async function resolveIdentityTextOnce(userProfile) {
 }
 
 /**
- * Deterministic fallback string (legacy concatenation). For embedding, use {@link resolveIdentityTextOnce}.
+ * Deterministic fallback string from the desired-work phrases.
+ * For embedding, use {@link resolveIdentityTextOnce}.
  *
- * @param {object} userProfile – flat matching shape (userIdentityAnswers and/or legacy bio, userInterests, careerGoal)
+ * @param {object} userProfile – flat matching shape
  * @returns {string}
  */
 function buildUserIdentityText(userProfile) {
-  return buildUserIdentityTextLegacy(answersFromFlatUserProfile(userProfile));
+  const lines = Array.isArray(userProfile?.desiredWorkLines)
+    ? userProfile.desiredWorkLines
+    : userProfile?.desiredWorkReflection?.lines;
+  return buildDesiredWorkIdentityTextLegacy(lines);
 }
 
 /**

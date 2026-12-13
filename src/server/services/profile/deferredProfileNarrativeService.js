@@ -11,7 +11,6 @@ const {
   generateWhoAreYouNarratives,
   PLACEHOLDER: WHO_ARE_YOU_PLACEHOLDER,
 } = require('../jobAnalysis/whoAreYouNarrativeGenerator');
-const { generateWhoAreYouIdentityEmbeddingText, PLACEHOLDER: WHO_ARE_YOU_IDENTITY_PLACEHOLDER } = require('../jobAnalysis/whoAreYouIdentityEmbeddingTextGenerator');
 const { filterIndustryDomainRawItems } = require('../../constants/industryDomainFilters');
 const { getRawItems } = require('./profileReviewSaveService');
 const { meetsWhoAreYouLineQuality, meetsDimensionSummaryQuality } = require('./narrativeQualityGate');
@@ -280,13 +279,11 @@ async function refreshDeferredWhoAreYouOnUser(user, options = {}) {
     }
   }
   const needsNarratives = indicesNeedingRegen.length > 0;
-  const needsIdentity = !String(who.identity_embedding_text || '').trim()
-    || who.identity_embedding_text === WHO_ARE_YOU_IDENTITY_PLACEHOLDER;
   const needsTranslation = SUPPORTED_NARRATIVE_LANGS.some(
     (lang) => whoAreYouSummaryMissingLanguage(who.summary_text, lang, rawAnswers)
   );
 
-  if (!needsNarratives && !needsIdentity) {
+  if (!needsNarratives) {
     if (needsTranslation && summaryRaw) {
       try {
         who.summary_text = await ensureBilingualWhoAreYouSummaryField(
@@ -351,9 +348,6 @@ async function refreshDeferredWhoAreYouOnUser(user, options = {}) {
         localizedMap,
         rawAnswers
       );
-    }
-    if (needsIdentity) {
-      who.identity_embedding_text = await generateWhoAreYouIdentityEmbeddingText(rawAnswers);
     }
     user.profile.who_are_you = who;
     user.markModified('profile.who_are_you');

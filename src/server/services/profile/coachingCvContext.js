@@ -8,6 +8,12 @@ const COACHING_KEYS = new Set([
   'strengths',
   'workEnvironment',
   'workingLifeAchievement',
+  'values',
+  'learning',
+  'futureLife',
+  'roleModels',
+  'slowdown',
+  'desiredWork',
 ]);
 
 const IDENTITY_HINT_KEYS = [
@@ -277,6 +283,68 @@ function formatWorkingLifeAchievementBlock(cvContext, lang) {
   ], lang, guidance, true);
 }
 
+function formatLearningBlock(cvContext, lang) {
+  const structured = cvContext.structuredUserInfo || {};
+  const isDe = String(lang || 'de').toLowerCase().startsWith('de');
+  const guidance = isDe
+    ? 'Nutze den Lebenslauf nur als Situationen, in denen die Person etwas lernen musste. Frage nicht, ob ein Skill, ein Kurs, ein Abschluss oder ein Jobtitel die Lernmethode ist. Frage, wie die Person an das Lernen herangegangen ist.'
+    : 'Use the CV only as situations where the person had to learn something. Do not ask whether a skill, course, degree, or job title is their learning method. Ask how they approached picking it up.';
+  return joinCvBlockParts([
+    isDe
+      ? 'Lebenslauf-Kontext für Lernfragen (Situationen, keine Methoden):'
+      : 'CV context for learning questions (situations, not methods):',
+    formatSeniorityCvBlock(cvContext, lang),
+    listBlock(
+      isDe ? 'Situationen aus dem Lebenslauf' : 'Situations from the CV',
+      structured.keyResponsibilities,
+      lang
+    ),
+    listBlock(
+      isDe ? 'Skills, die noch im Aufbau sind' : 'Skills they are still building',
+      structured.skillsInDevelopment,
+      lang
+    ),
+  ], lang, guidance, true);
+}
+
+function formatDesiredWorkBlock(cvContext, lang) {
+  const structured = cvContext.structuredUserInfo || {};
+  const isDe = String(lang || 'de').toLowerCase().startsWith('de');
+  const guidance = isDe
+    ? 'Nutze den Lebenslauf nur als Hinweis auf Arbeit, die die Person schon kennt. Frage nach der Arbeit, die sie den Großteil ihrer Tage machen will. Übernimm keinen Jobtitel als Antwort.'
+    : 'Use the CV only as a hint about work the person already knows. Ask about the work they want to spend their days doing. Do not treat a job title as the answer.';
+  return joinCvBlockParts([
+    isDe
+      ? 'Lebenslauf-Kontext für die gewünschte Tagesarbeit:'
+      : 'CV context for the work they want to spend their days doing:',
+    formatSeniorityCvBlock(cvContext, lang),
+    listBlock(
+      isDe ? 'Heutige Aufgaben aus dem Lebenslauf' : 'Current tasks from the CV',
+      structured.keyResponsibilities,
+      lang
+    ),
+  ], lang, guidance, true);
+}
+
+function formatValuesBlock(cvContext, lang) {
+  const structured = cvContext.structuredUserInfo || {};
+  const isDe = String(lang || 'de').toLowerCase().startsWith('de');
+  const guidance = isDe
+    ? 'Nutze den Lebenslauf nur als Situationen, die die Person erlebt hat. Frage nicht, ob ein Jobtitel, eine Fähigkeit oder eine Branche ein Wert ist. Werte zeigen sich in Entscheidungen, Grenzen und dem, was jemand schützen würde.'
+    : 'Use the CV only as situations the person has lived through. Do not ask whether a job title, skill, or industry is a value. Values show up in choices, boundaries, and what someone would protect.';
+  return joinCvBlockParts([
+    isDe
+      ? 'Lebenslauf-Kontext für Wertefragen (Situationen, keine Werte):'
+      : 'CV context for values questions (situations, not values):',
+    formatSeniorityCvBlock(cvContext, lang),
+    listBlock(
+      isDe ? 'Situationen aus dem Lebenslauf' : 'Situations from the CV',
+      structured.keyResponsibilities,
+      lang
+    ),
+  ], lang, guidance, true);
+}
+
 /**
  * Extra user-turn hint for the first coaching question when CV context is present.
  */
@@ -293,6 +361,63 @@ function buildCvAwareFirstQuestionTurnHint(lang, cvContext) {
  * @param {object|null|undefined} cvContext
  * @param {string} [lang]
  */
+function formatFutureLifeBlock(cvContext, lang) {
+  const structured = cvContext.structuredUserInfo || {};
+  const isDe = String(lang || 'de').toLowerCase().startsWith('de');
+  const guidance = isDe
+    ? 'Nutze den Lebenslauf nur als Form des heutigen Alltags. Frage nicht nach einem zukünftigen Jobtitel, einem Gehalt oder einer Branche. Frage, was vom heutigen Tag bleiben soll und wo die Arbeit in dem Leben sitzen müsste, das sich nach der Person anfühlt.'
+    : 'Use the CV only as the shape of the day they have now. Do not ask them to name a future job title, salary, or industry. Ask what of today they would keep, and where work would have to sit for the life to feel like theirs.';
+  return joinCvBlockParts([
+    isDe
+      ? 'Lebenslauf-Kontext für Fragen zum Alltag in zehn Jahren (heutiger Tag, kein Wunschberuf):'
+      : 'CV context for questions about everyday life in ten years (today’s day, not a dream job):',
+    formatSeniorityCvBlock(cvContext, lang),
+    listBlock(
+      isDe ? 'Wie der heutige Arbeitstag aussieht' : 'What today’s workday looks like',
+      structured.keyResponsibilities,
+      lang
+    ),
+  ], lang, guidance, true);
+}
+
+function formatRoleModelsBlock(cvContext, lang) {
+  const structured = cvContext.structuredUserInfo || {};
+  const isDe = String(lang || 'de').toLowerCase().startsWith('de');
+  const guidance = isDe
+    ? 'Nutze den Lebenslauf nur als Orte, an denen die Person andere Menschen bei der Arbeit erlebt hat. Frage nicht nach einer berühmten Person aus der Branche und nicht danach, einen Job zu kopieren. Frage, zu wem die Person aufschaut und was diese Bewunderung über sie selbst sagt.'
+    : 'Use the CV only as places where the person has seen other people at work. Do not ask them to name a famous person from their industry or to copy a job. Ask who they look up to, and what that admiration says about them.';
+  return joinCvBlockParts([
+    isDe
+      ? 'Lebenslauf-Kontext für Vorbild-Fragen (Menschen in der Nähe, keine Prominenz):'
+      : 'CV context for role-model questions (people nearby, not fame):',
+    formatSeniorityCvBlock(cvContext, lang),
+    listBlock(
+      isDe ? 'Orte, an denen andere Menschen zu sehen waren' : 'Places where other people were visible',
+      structured.keyResponsibilities,
+      lang
+    ),
+  ], lang, guidance, true);
+}
+
+function formatSlowdownBlock(cvContext, lang) {
+  const structured = cvContext.structuredUserInfo || {};
+  const isDe = String(lang || 'de').toLowerCase().startsWith('de');
+  const guidance = isDe
+    ? 'Nutze den Lebenslauf nur als Situationen, in denen Arbeit ins Stocken geraten sein kann. Frage nicht, ob ein Jobtitel oder ein Skill die Bremse ist. Frage, was in so einer Situation den Antrieb genommen hat und was die Person daraus braucht.'
+    : 'Use the CV only as situations where work may have stalled. Do not ask whether a job title or a skill is what slows them down. Ask what in a situation like that drained them, and what that means they need.';
+  return joinCvBlockParts([
+    isDe
+      ? 'Lebenslauf-Kontext für Fragen zu Bremsen (Situationen, keine Schwächen):'
+      : 'CV context for questions about what slows someone down (situations, not weaknesses):',
+    formatSeniorityCvBlock(cvContext, lang),
+    listBlock(
+      isDe ? 'Situationen, in denen Arbeit stocken kann' : 'Situations where work can stall',
+      structured.keyResponsibilities,
+      lang
+    ),
+  ], lang, guidance, true);
+}
+
 function formatCoachingCvContextBlock(coachingKey, cvContext, lang = 'de') {
   const key = String(coachingKey || '').trim();
   if (!COACHING_KEYS.has(key) || !hasCoachingCvContext(cvContext)) return '';
@@ -307,6 +432,18 @@ function formatCoachingCvContextBlock(coachingKey, cvContext, lang = 'de') {
       return formatWorkEnvironmentBlock(cvContext, lang);
     case 'workingLifeAchievement':
       return formatWorkingLifeAchievementBlock(cvContext, lang);
+    case 'values':
+      return formatValuesBlock(cvContext, lang);
+    case 'learning':
+      return formatLearningBlock(cvContext, lang);
+    case 'futureLife':
+      return formatFutureLifeBlock(cvContext, lang);
+    case 'roleModels':
+      return formatRoleModelsBlock(cvContext, lang);
+    case 'slowdown':
+      return formatSlowdownBlock(cvContext, lang);
+    case 'desiredWork':
+      return formatDesiredWorkBlock(cvContext, lang);
     default:
       return '';
   }

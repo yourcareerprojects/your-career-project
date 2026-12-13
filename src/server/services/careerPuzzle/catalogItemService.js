@@ -166,7 +166,7 @@ function resolveSearchLimit(limit) {
  * A limit of 0 returns every match. Any other limit stays within 50.
  * @param {{ entityType: string, query: string, lang?: string, limit?: number }} args
  */
-async function searchCatalogItems({ entityType, query, lang = 'de', limit = 12 }) {
+async function searchCatalogItems({ entityType, query, lang = 'de', limit = 12, withTitles = false }) {
   if (!SEARCHABLE_ENTITY_TYPES.includes(entityType)) {
     const err = new Error('entityType must be schoolform, apprenticeship, or studyProgram');
     err.status = 400;
@@ -204,6 +204,9 @@ async function searchCatalogItems({ entityType, query, lang = 'de', limit = 12 }
       title: displayText(doc.title, language),
       puzzleCategory: puzzleCategoryForProfileCatalog(entityType, doc),
       degreeLevel: entityType === 'studyProgram' ? doc.degreeLevel || null : null,
+      ...(withTitles ? {
+        titles: [doc.title?.en, doc.title?.de].filter((value) => typeof value === 'string' && value),
+      } : {}),
       matchedBy: match.matchedBy,
       matchedValue: match.matchedValue,
       matchQuality: match.matchQuality,

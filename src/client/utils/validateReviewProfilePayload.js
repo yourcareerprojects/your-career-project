@@ -5,6 +5,7 @@ const {
   getProfileStructuredListMaxItems,
 } = require('../../constants/profileReviewFieldLimits');
 const { normalizeStructuredListItemLabel } = require('../../constants/structuredListItemLabel');
+const { normalizeIndustryDomains } = require('../../constants/industries');
 
 const USER_IDENTITY_KEYS = [
   'workEnjoyMost',
@@ -51,9 +52,23 @@ function buildStructuredGoodAtFromReview(reviewProfile, acceptedFields = {}) {
     return out;
   };
 
+  const pickIndustryDomains = () => {
+    const items = structuredUserInfo.domains || [];
+    const labels = [];
+    for (let i = 0; i < items.length; i += 1) {
+      if (acceptedFields['structuredUserInfo.domains.' + i] === false) continue;
+      const label = normalizeStructuredListItemLabel(items[i]);
+      if (label) labels.push(label);
+    }
+    return normalizeIndustryDomains(labels, {
+      keepUnknown: false,
+      maxItems: getProfileStructuredListMaxItems('domains'),
+    });
+  };
+
   return {
     skillDomains: pickStrings('skillDomains'),
-    domains: pickStrings('domains'),
+    domains: pickIndustryDomains(),
     keyResponsibilities: pickStrings('keyResponsibilities'),
     skillsInDevelopment: pickStrings('skillsInDevelopment'),
     skills: pickStrings('skills'),
@@ -83,10 +98,12 @@ function countCategoryItems(structuredUserInfo, arrayKey) {
 }
 
 /** Each “What are you good at?” subcategory needs ≥1 accepted non-empty entry. */
-function validateAllGoodAtCategoriesFilled(reviewProfile = {}, acceptedFields = {}) {
+function validateAllGoodAtCategoriesFilled(reviewProfile = {}, acceptedFields = {}, optionalKeys = []) {
   const fieldErrors = {};
   const built = buildStructuredGoodAtFromReview(reviewProfile, acceptedFields);
+  const skip = new Set(Array.isArray(optionalKeys) ? optionalKeys : []);
   for (const arrayKey of PROFILE_REVIEW_STRUCTURED_KEYS) {
+    if (skip.has(arrayKey)) continue;
     const items = built[arrayKey];
     const len = Array.isArray(items) ? items.length : 0;
     if (len === 0) {
@@ -99,8 +116,10 @@ function validateAllGoodAtCategoriesFilled(reviewProfile = {}, acceptedFields = 
   return fieldErrors;
 }
 
-function validateSavePayloadCategoriesRequired(structuredUserInfo = {}, fieldErrors) {
+function validateSavePayloadCategoriesRequired(structuredUserInfo = {}, fieldErrors, optionalKeys = []) {
+  const skip = new Set(Array.isArray(optionalKeys) ? optionalKeys : []);
   for (const arrayKey of PROFILE_REVIEW_STRUCTURED_KEYS) {
+    if (skip.has(arrayKey)) continue;
     if (countCategoryItems(structuredUserInfo, arrayKey) === 0) {
       addFieldError(fieldErrors, `structuredUserInfo.${arrayKey}`, {
         i18nKey: 'documentUpload.review.errors.structuredCategoryRequired',
@@ -126,7 +145,7 @@ function validateUserIdentityLengths(userIdentity = {}, fieldErrors) {
   }
 }
 
-/** Each identity prompt must have a non-empty trimmed answer (review step 2). */
+/** Each identity prompt must have a non-empty trimmed answer (CV review step 2). */
 function validateUserIdentityRequired(userIdentity = {}, fieldErrors) {
   for (const key of USER_IDENTITY_KEYS) {
     if (!String(userIdentity[key] || '').trim()) {
@@ -140,12 +159,16 @@ function validateUserIdentityRequired(userIdentity = {}, fieldErrors) {
 
 /**
  * Validate step 2 identity answers (required + max length).
+ * Manual profile setup does not collect these answers, so required can be turned off.
  * @param {{ userIdentity?: object }} reviewProfile
+ * @param {{ required?: boolean }} [options]
  */
-function validateReviewIdentityStep(reviewProfile = {}) {
+function validateReviewIdentityStep(reviewProfile = {}, options = {}) {
   const fieldErrors = {};
   const userIdentity = reviewProfile.userIdentity || {};
-  validateUserIdentityRequired(userIdentity, fieldErrors);
+  if (options.required !== false) {
+    validateUserIdentityRequired(userIdentity, fieldErrors);
+  }
   validateUserIdentityLengths(userIdentity, fieldErrors);
   const firstField = Object.keys(fieldErrors)[0] || null;
   return {
@@ -208,11 +231,14 @@ function validateStructuredPayloadLengths(structuredUserInfo = {}, fieldErrors) 
  * Validate review dialog state (respects accepted-field checkboxes).
  * @param {object} reviewProfile
  * @param {Record<string, boolean>} acceptedFields
- * @param {{ requireGoodAt?: boolean }} [options]
+ * @param {{ requireGoodAt?: boolean, optionalStructuredKeys?: string[] }} [options]
  */
 function validateReviewProfileInDialog(reviewProfile = {}, acceptedFields = {}, options = {}) {
   const fieldErrors = {};
   const isAccepted = (fieldKey) => acceptedFields[fieldKey] !== false;
+  const optionalStructuredKeys = Array.isArray(options.optionalStructuredKeys)
+    ? options.optionalStructuredKeys
+    : [];
 
   validateUserIdentityLengths(reviewProfile.userIdentity || {}, fieldErrors);
 
@@ -229,7 +255,10 @@ function validateReviewProfileInDialog(reviewProfile = {}, acceptedFields = {}, 
   }
 
   if (options.requireGoodAt) {
-    Object.assign(fieldErrors, validateAllGoodAtCategoriesFilled(reviewProfile, acceptedFields));
+    Object.assign(
+      fieldErrors,
+      validateAllGoodAtCategoriesFilled(reviewProfile, acceptedFields, optionalStructuredKeys)
+    );
   }
 
   const firstField = Object.keys(fieldErrors)[0] || null;
@@ -244,12 +273,17 @@ function validateReviewProfileInDialog(reviewProfile = {}, acceptedFields = {}, 
 /**
  * Validate payload passed to review-save API.
  * @param {{ userIdentity?: object, structuredUserInfo?: object }} payload
+ * @param {{ optionalStructuredKeys?: string[] }} [options]
  */
-function validateReviewSavePayload(payload = {}) {
+function validateReviewSavePayload(payload = {}, options = {}) {
   const fieldErrors = {};
   validateUserIdentityLengths(payload.userIdentity || {}, fieldErrors);
   validateStructuredPayloadLengths(payload.structuredUserInfo || {}, fieldErrors);
-  validateSavePayloadCategoriesRequired(payload.structuredUserInfo || {}, fieldErrors);
+  validateSavePayloadCategoriesRequired(
+    payload.structuredUserInfo || {},
+    fieldErrors,
+    options.optionalStructuredKeys
+  );
   const firstField = Object.keys(fieldErrors)[0] || null;
   return {
     ok: firstField === null,

@@ -686,6 +686,11 @@
       "title": "Email verification required",
       "description": "Confirm your email address to build your job path puzzle."
     },
+    "simulationGate": {
+      "title": "Start with a simulation",
+      "description": "There is no path to work on until you complete a career simulation. Start the simulation on PuzzleJOB.",
+      "cta": "Go to simulation"
+    },
     "emptySlot": "Your next step",
     "emptySlotAria": "Open next step choices",
     "chooseNext": "Your next step",
@@ -918,6 +923,157 @@
     "menuLabel": "PuzzleYOU",
     "pageTitle": "PuzzleYOU",
     "pageSubtitle": "Your professional life is a puzzle. Every experience adds new insights to the picture, helping you get to know yourself better.",
+    "aiCoachings": {
+      "title": "AI Coachings",
+      "openTitle": "Open AI Coachings",
+      "cards": {
+        "desiredWork": "The work you want",
+        "workEnjoyMost": "What you enjoy doing",
+        "topicsIndustriesInterest": "What interests you",
+        "naturallyGoodAt": "Your strengths",
+        "workEnvironmentFit": "Your environment",
+        "workingLifeAchievement": "Your goals",
+        "myValues": "Your values",
+        "howYouLearn": "How you like to learn",
+        "everydayInTenYears": "Your everyday life in 10 years",
+        "yourRoleModels": "Your role models",
+        "whatSlowsYouDown": "What slows you down"
+      },
+      "desiredWork": {
+        "chat": {
+          "intro": "A short coaching chat helps you describe the work you want to spend your days doing. Three questions look at the activities and their result, what the work is about, and how a good day is arranged.",
+          "loading": "Preparing your first question…",
+          "thinking": "Thinking…",
+          "inputPlaceholder": "Type your answer…",
+          "sendCta": "Send"
+        },
+        "summary": {
+          "intro": "From your answers, these are short points for the work you want to spend your days doing:",
+          "confirmCta": "Save these points",
+          "lineLabel": "Point {{index}}"
+        },
+        "errors": {
+          "loadFailed": "Could not start the coaching chat. Please try again.",
+          "sendFailed": "Could not send your answer. Please try again.",
+          "emptyQuestion": "Received an empty question. Please try again.",
+          "invalid": "Enter 1 to 5 short points, with at most 80 characters and 6 words each.",
+          "saveFailed": "Could not save this description. Please try again."
+        }
+      },
+      "slowdown": {
+        "chat": {
+          "intro": "A short coaching chat helps you see what slows you down, what takes your motivation away, and what that means for you. Three questions look at a moment you stalled, the pattern behind it, and what you need in order to get moving again.",
+          "loading": "Preparing your first question…",
+          "thinking": "Thinking…",
+          "inputPlaceholder": "Type your answer…",
+          "sendCta": "Send"
+        },
+        "summary": {
+          "intro": "From your answers, this is what seems to slow you down:",
+          "confirmCta": "Save what slows me down",
+          "lineLabel": "Brake {{index}}"
+        },
+        "errors": {
+          "loadFailed": "Could not start the coaching chat. Please try again.",
+          "sendFailed": "Could not send your answer. Please try again.",
+          "emptyQuestion": "Received an empty question. Please try again.",
+          "invalid": "Enter 1 to 6 brakes, with at most 180 characters each."
+        }
+      },
+      "roleModels": {
+        "chat": {
+          "intro": "A short coaching chat helps you see who you look up to, why, and what that says about you. Three questions look at one concrete person, a different role model, and what that admiration reveals about you.",
+          "loading": "Preparing your first question…",
+          "thinking": "Thinking…",
+          "inputPlaceholder": "Type your answer…",
+          "sendCta": "Send"
+        },
+        "summary": {
+          "intro": "From your answers, this is what that admiration seems to say about you:",
+          "confirmCta": "Save what this says about me",
+          "lineLabel": "Insight {{index}}"
+        },
+        "errors": {
+          "loadFailed": "Could not start the coaching chat. Please try again.",
+          "sendFailed": "Could not send your answer. Please try again.",
+          "emptyQuestion": "Received an empty question. Please try again.",
+          "invalid": "Enter 1 to 6 insights, with at most 180 characters each."
+        }
+      },
+      "futureLife": {
+        "chat": {
+          "intro": "A short coaching chat helps you picture an ordinary day ten years from now: how you want to live, and where work sits inside that life. Three questions look at that day, what has to be true in it, and how work fits.",
+          "loading": "Preparing your first question…",
+          "thinking": "Thinking…",
+          "inputPlaceholder": "Type your answer…",
+          "sendCta": "Send"
+        },
+        "summary": {
+          "intro": "From your answers, this is what a day ten years from now seems to look like:",
+          "confirmCta": "Save this everyday life",
+          "lineLabel": "Wish {{index}}"
+        },
+        "errors": {
+          "loadFailed": "Could not start the coaching chat. Please try again.",
+          "sendFailed": "Could not send your answer. Please try again.",
+          "emptyQuestion": "Received an empty question. Please try again.",
+          "invalid": "Enter 1 to 6 wishes, with at most 180 characters each."
+        }
+      },
+      "learning": {
+        "chat": {
+          "intro": "A short coaching chat helps you see how you like to approach something new. Three questions look at how you start, what helps it stick, and how you know it has landed.",
+          "loading": "Preparing your first question…",
+          "thinking": "Thinking…",
+          "inputPlaceholder": "Type your answer…",
+          "sendCta": "Send"
+        },
+        "summary": {
+          "intro": "From your answers, this is how learning seems to work best for you:",
+          "confirmCta": "Save how I learn",
+          "lineLabel": "Learning approach {{index}}"
+        },
+        "errors": {
+          "loadFailed": "Could not start the coaching chat. Please try again.",
+          "sendFailed": "Could not send your answer. Please try again.",
+          "emptyQuestion": "Received an empty question. Please try again.",
+          "invalid": "Enter 1 to 6 learning approaches, with at most 180 characters each."
+        }
+      },
+      "values": {
+        "chat": {
+          "intro": "A short coaching chat helps you name what intrinsically moves you. Three questions look at a moment that felt right, a moment that felt wrong, and what you would protect.",
+          "loading": "Preparing your first question…",
+          "thinking": "Thinking…",
+          "inputPlaceholder": "Type your answer…",
+          "sendCta": "Send"
+        },
+        "summary": {
+          "intro": "From your answers, these values seem to move you:",
+          "confirmCta": "Save my values",
+          "lineLabel": "Value {{index}}"
+        },
+        "errors": {
+          "loadFailed": "Could not start the coaching chat. Please try again.",
+          "sendFailed": "Could not send your answer. Please try again.",
+          "emptyQuestion": "Received an empty question. Please try again.",
+          "invalid": "Enter 1 to 6 values, with at most 180 characters each."
+        }
+      },
+      "newCoaching": "New coaching",
+      "newCoachingEmpty": "You have completed every coaching.",
+      "start": "Start",
+      "update": "Repeat coaching",
+      "edit": "Edit",
+      "loadError": "Could not load your coachings.",
+      "saveError": "Could not save this coaching.",
+      "close": "Close"
+    },
+    "yourPuzzle": {
+      "open": "Your puzzle",
+      "title": "Your puzzle",
+      "close": "Close"
+    },
     "profileGate": {
       "title": "Profile completion required",
       "description": "Your profile is {{current}}% complete. Reach at least {{min}}% to unlock your career identity puzzle."
@@ -991,7 +1147,6 @@
       "helpText": "Your activities in the app update your puzzle. That unlocks new career suggestions. What would you like to do next?",
       "completeSimulationFirst": "Complete your career simulation first. After that, your activities in the app can unlock new careers to discover.",
       "ctaCompleteSimulation": "Go to simulation",
-      "ctaUpdateProfile": "Update profile",
       "ctaPuzzlePath": "Puzzle my path",
       "ctaRateIdentity": "Rate my identity puzzle",
       "ctaRateIdentityDisabled": "All puzzle pieces already have your feedback.",
@@ -1005,7 +1160,6 @@
       "continueBody": "You rated {{evaluated}} of {{total}} roles. Continue where you left off.",
       "discoverTitle": "New careers for you",
       "discoverSubtitle": "Based on how your Career Identity just changed, these roles are newly worth exploring.",
-      "roleIntro": "Review this role and choose Keep, Skip, or Dislike — just like after a simulation.",
       "preparingRoles": "Preparing your new role suggestions…",
       "rankingTitle": "Your ranking",
       "rankingDescription": "Drag roles between Keep, Skip, and Dislike to refine your ranking.",

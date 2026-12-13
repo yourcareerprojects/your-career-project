@@ -45,7 +45,7 @@ import {
   WIZARD_NARRATIVE_WARM_SLOW_WARNING_MS,
 } from '../../utils/profileReviewSaveFlow';
 import { getProfileApiLangQuery } from '../../utils/profileApiLangQuery';
-import { prefetchRoleSkillRecommendations } from '../../utils/roleSkillSearchApi';
+import { postRoleSkillSearch, prefetchRoleSkillRecommendations } from '../../utils/roleSkillSearchApi';
 import {
   validateReviewProfileInDialog,
   validateReviewIdentityStep,
@@ -98,28 +98,30 @@ import {
 import ProfileCreationProgress from './ProfileCreationProgress';
 import ProfileReviewStepTitle from './ProfileReviewStepTitle';
 import HomeGetStartedButton from '../home/HomeGetStartedButton';
-import WorkEnjoyMostCoaching, {
-  parseActivitiesFromText,
-} from './WorkEnjoyMostCoaching';
-import TopicsIndustriesCoaching, {
+import DesiredWorkCoaching from '../aiCoachings/DesiredWorkCoaching';
+import ProfileCareerPathSection from './ProfileCareerPathSection';
+import { queryClient } from '../../queryClient';
+import { careerPuzzleQueryKey, useCareerPuzzleQuery } from '../../hooks/useCareerPuzzleQueries';
+import {
+  appendCoachingContextTexts,
+  buildSkillDomainRecommendationContext,
+  buildLearningGoalRecommendationContext,
+  collectSkillLabels,
+  collectProfilePathTitles,
+} from '../../utils/strengthsRecommendationContext';
+import { saveDesiredWorkReflection } from '../../utils/saveDesiredWorkReflection';
+import { discardOnboardingServerProgress } from '../../utils/discardOnboardingProgress';
+import {
   formatInterestTopicsAsText,
   parseInterestTopicsFromText,
 } from './TopicsIndustriesCoaching';
-import NaturallyGoodAtCoaching, {
-  formatNaturallyGoodAtAsText,
-  parseNaturallyGoodAtFromText,
-} from './NaturallyGoodAtCoaching';
-import WorkEnvironmentCoaching, {
-  parseWorkEnvironmentFromText,
-} from './WorkEnvironmentCoaching';
-import WorkingLifeAchievementCoaching, {
-  parseWorkingLifeAchievementFromText,
-} from './WorkingLifeAchievementCoaching';
 import SkillSelectionStep from './SkillSelectionStep';
+import StrengthsSelectionStep from './StrengthsSelectionStep';
 import SkillPicker from './SkillPicker';
 import TasksResponsibilitiesStep from './TasksResponsibilitiesStep';
 import SkillDomainPicker from './SkillDomainPicker';
 import IndustrySectorPicker from './IndustrySectorPicker';
+import DomainsSelectionStep from './DomainsSelectionStep';
 import { normalizeIndustryDomains } from '../../../constants/industries';
 import {
   qualityDiagnosisFingerprint,
@@ -143,6 +145,7 @@ import {
   MANUAL_FILL_STEP_COUNT,
   MANUAL_FILL_STEP_ORDER,
   MANUAL_FILL_REVIEW_STEPS,
+  RETIRED_MANUAL_FILL_STEPS,
   manualFillProgressIndex,
   nextManualFillStep,
   prevManualFillStep,
@@ -162,7 +165,6 @@ import {
   applyManualFillCvExtraction,
   mergeStructuredFromCvSnapshot,
   buildCvSkillSelectionCandidates,
-  buildCvSkillsToLearnCandidates,
 } from '../../utils/manualFillCvSnapshot';
 import { resolveRoleSkillLabels } from '../../utils/resolveRoleSkillLabels';
 import { normalizeGermanCvResponsibilityList } from '../../../constants/normalizeGermanCvResponsibilities';
@@ -238,11 +240,9 @@ function buildProtectedIdentityFollowUpFields(
   if (workEnjoyMostUserEdited) fields.push('userIdentity.workEnjoyMost');
   if (topicsIndustriesUserEdited) {
     fields.push('userIdentity.topicsIndustriesInterest');
-    fields.push('structuredUserInfo.domains');
   }
   if (naturallyGoodAtUserEdited) {
     fields.push('userIdentity.naturallyGoodAt');
-    fields.push('structuredUserInfo.skillDomains');
   }
   if (workEnvironmentFitUserEdited) fields.push('userIdentity.workEnvironmentFit');
   if (workingLifeAchievementUserEdited) fields.push('userIdentity.workingLifeAchievement');
@@ -267,8 +267,6 @@ function filterProtectedIdentityFollowUps(
   return (Array.isArray(followUps) ? followUps : []).filter((row) => {
     const field = String(row?.field || '').trim();
     if (blocked.has(field)) return false;
-    if (topicsIndustriesUserEdited && field.startsWith('structuredUserInfo.domains.')) return false;
-    if (naturallyGoodAtUserEdited && field.startsWith('structuredUserInfo.skillDomains.')) return false;
     return true;
   });
 }
@@ -330,6 +328,8 @@ function skillLabelsFromProfile(skills = []) {
     .filter(Boolean);
 }
 
+const LEARNING_GOAL_PRESELECT_LIMIT = 5;
+
 /** Map validation field keys to a manual-fill step (CV-only steps 2–4 are not used). */
 function mapManualFillReviewStepFromField(firstField, fallbackStep) {
   const field = String(firstField || '').trim();
@@ -343,25 +343,13 @@ function mapManualFillReviewStepFromField(firstField, fallbackStep) {
     return MANUAL_FILL_REVIEW_STEPS.TASKS_RESPONSIBILITIES;
   }
   if (field.startsWith('structuredUserInfo.skillDomains')) {
-    return MANUAL_FILL_REVIEW_STEPS.STRENGTHS_COACHING;
+    return MANUAL_FILL_REVIEW_STEPS.STRENGTHS;
   }
   if (field.startsWith('structuredUserInfo.domains')) {
-    return MANUAL_FILL_REVIEW_STEPS.TOPICS_COACHING;
+    return MANUAL_FILL_REVIEW_STEPS.DOMAINS;
   }
-  if (field === 'userIdentity.workEnjoyMost') {
-    return MANUAL_FILL_REVIEW_STEPS.WORK_ENJOY_COACHING;
-  }
-  if (field === 'userIdentity.topicsIndustriesInterest') {
-    return MANUAL_FILL_REVIEW_STEPS.TOPICS_COACHING;
-  }
-  if (field === 'userIdentity.naturallyGoodAt') {
-    return MANUAL_FILL_REVIEW_STEPS.STRENGTHS_COACHING;
-  }
-  if (field === 'userIdentity.workEnvironmentFit') {
-    return MANUAL_FILL_REVIEW_STEPS.WORK_ENVIRONMENT_COACHING;
-  }
-  if (field === 'userIdentity.workingLifeAchievement') {
-    return MANUAL_FILL_REVIEW_STEPS.WORKING_LIFE_ACHIEVEMENT_COACHING;
+  if (field.startsWith('userIdentity.')) {
+    return MANUAL_FILL_REVIEW_STEPS.DESIRED_WORK_COACHING;
   }
   if (field.startsWith('seniority.')) {
     return MANUAL_FILL_REVIEW_STEPS.SENIORITY;
@@ -386,6 +374,16 @@ function buildAcceptedKeyResponsibilityFields(keyResponsibilities = []) {
 function reviewProfileHasKeyResponsibilities(reviewProfile = {}) {
   const items = reviewProfile?.structuredUserInfo?.keyResponsibilities || [];
   return items.some((item) => String(item || '').trim());
+}
+
+function reviewProfileHasStrengths(reviewProfile = {}) {
+  const items = reviewProfile?.structuredUserInfo?.skillDomains || [];
+  return items.some((item) => String(typeof item === 'string' ? item : item?.name || '').trim());
+}
+
+function reviewProfileHasDomains(reviewProfile = {}) {
+  const items = reviewProfile?.structuredUserInfo?.domains || [];
+  return items.some((item) => String(typeof item === 'string' ? item : item?.name || '').trim());
 }
 
 function capGoodAtList(arr, arrayKey) {
@@ -613,7 +611,7 @@ function restoreReviewDraftUiState(draft, setters) {
     inputQualityDiagnosisAppliedFingerprintRef,
   } = setters;
   if (typeof draft.reviewStep === 'number') {
-    let step = draft.reviewStep;
+    let step = draft.reviewStep === 2 ? 3 : draft.reviewStep;
     // Step order: 4 = context follow-ups, 5 = seniority. Migrate legacy drafts (4=seniority, 5=context).
     const hasContextFollowUps =
       Array.isArray(draft.step3FollowUps) && draft.step3FollowUps.length > 0;
@@ -687,6 +685,8 @@ function restoreManualFillDraftUiState(draft, setters) {
     // Manual fill does not use CV-only identity (2), good-at overview (3), or context follow-up (4).
     if (step === 2 || step === 3 || step === 4) {
       step = MANUAL_FILL_REVIEW_STEPS.SKILLS_TO_LEARN;
+    } else if (RETIRED_MANUAL_FILL_STEPS.includes(step)) {
+      step = MANUAL_FILL_REVIEW_STEPS.TASKS_RESPONSIBILITIES;
     } else if (!MANUAL_FILL_STEP_ORDER.includes(step)) {
       step = MANUAL_FILL_STEP_ORDER[0];
     }
@@ -757,106 +757,26 @@ function resolveCoachingInitialMessages(coachingDraft, stepKey) {
   return entry.messages;
 }
 
-function resolveWorkEnjoyInitialActivities(reviewProfile, coachingDraft, manualFillCvSnapshot) {
-  const fromProfile = parseActivitiesFromText(reviewProfile?.userIdentity?.workEnjoyMost);
-  if (fromProfile.length > 0 && !hasManualFillCvSnapshot(manualFillCvSnapshot)) return fromProfile;
-  const entry = coachingDraft?.workEnjoy;
-  if (entry?.phase === 'summary' && Array.isArray(entry.activities)) {
-    return entry.activities.filter((item) => String(item || '').trim());
+function resolveDesiredWorkInitialLines(coachingDraft) {
+  const entry = coachingDraft?.desiredWork;
+  if (entry?.phase === 'summary' && Array.isArray(entry.lines)) {
+    return entry.lines.map((item) => String(item || '').trim()).filter(Boolean);
   }
   return [];
-}
-
-function resolveTopicsInitialInterest(reviewProfile, coachingDraft, manualFillCvSnapshot) {
-  const fromProfile = parseInterestTopicsFromText(reviewProfile?.userIdentity?.topicsIndustriesInterest);
-  if (fromProfile.length > 0 && !hasManualFillCvSnapshot(manualFillCvSnapshot)) return fromProfile;
-  const entry = coachingDraft?.topics;
-  if (entry?.phase === 'summary' && Array.isArray(entry.interestTopics)) {
-    return entry.interestTopics.filter((item) => String(item || '').trim());
-  }
-  return [];
-}
-
-function resolveTopicsInitialIndustries(reviewProfile, coachingDraft, manualFillCvSnapshot) {
-  const fromProfile = (reviewProfile?.structuredUserInfo?.domains || [])
-    .map((item) => (typeof item === 'string' ? item : item?.name || ''))
-    .filter((item) => String(item || '').trim());
-  if (fromProfile.length > 0 && !hasManualFillCvSnapshot(manualFillCvSnapshot)) return fromProfile;
-  const entry = coachingDraft?.topics;
-  if (entry?.phase === 'summary' && Array.isArray(entry.industries)) {
-    return entry.industries.filter((item) => String(item || '').trim());
-  }
-  return [];
-}
-
-function resolveStrengthsInitialStrengths(reviewProfile, coachingDraft, manualFillCvSnapshot) {
-  const parsed = parseNaturallyGoodAtFromText(reviewProfile?.userIdentity?.naturallyGoodAt);
-  if (parsed.strengths.length > 0 && !hasManualFillCvSnapshot(manualFillCvSnapshot)) {
-    return parsed.strengths;
-  }
-  const entry = coachingDraft?.strengths;
-  if (entry?.phase === 'summary' && Array.isArray(entry.strengths)) {
-    return entry.strengths.filter((item) => String(item || '').trim());
-  }
-  return [];
-}
-
-function resolveStrengthsInitialSkillDomains(reviewProfile, coachingDraft, manualFillCvSnapshot) {
-  const fromProfile = (reviewProfile?.structuredUserInfo?.skillDomains || [])
-    .map((item) => (typeof item === 'string' ? item : item?.name || ''))
-    .filter((item) => String(item || '').trim());
-  if (fromProfile.length > 0 && !hasManualFillCvSnapshot(manualFillCvSnapshot)) return fromProfile;
-  const entry = coachingDraft?.strengths;
-  if (entry?.phase === 'summary' && Array.isArray(entry.skillDomains)) {
-    return entry.skillDomains.filter((item) => String(item || '').trim());
-  }
-  return [];
-}
-
-function appendCoachingContextTexts(texts, coachingDraft, stepKey) {
-  const entry = coachingDraft?.[stepKey];
-  if (!entry) return;
-  if (Array.isArray(entry.messages)) {
-    entry.messages
-      .filter((msg) => msg?.role === 'user')
-      .forEach((msg) => texts.push(String(msg.content || '').trim()));
-  }
-  if (entry.phase !== 'summary') return;
-  if (stepKey === 'workEnjoy' && Array.isArray(entry.activities)) {
-    entry.activities.forEach((item) => texts.push(String(item || '').trim()));
-  }
-  if (stepKey === 'topics') {
-    if (Array.isArray(entry.interestTopics)) {
-      entry.interestTopics.forEach((item) => texts.push(String(item || '').trim()));
-    }
-    if (Array.isArray(entry.industries)) {
-      entry.industries.forEach((item) => texts.push(String(item || '').trim()));
-    }
-  }
-}
-
-function buildSkillDomainRecommendationContext(reviewProfile, coachingDraft) {
-  const texts = [];
-  const seniority = reviewProfile?.seniority || {};
-  Object.values(seniority).forEach((value) => {
-    if (value == null || value === '') return;
-    texts.push(String(value).trim());
-  });
-  const workEnjoy = reviewProfile?.userIdentity?.workEnjoyMost;
-  if (workEnjoy) texts.push(String(workEnjoy).trim());
-  const topics = reviewProfile?.userIdentity?.topicsIndustriesInterest;
-  if (topics) texts.push(String(topics).trim());
-  (reviewProfile?.structuredUserInfo?.domains || []).forEach((item) => {
-    texts.push(typeof item === 'string' ? item : String(item?.name || '').trim());
-  });
-  appendCoachingContextTexts(texts, coachingDraft, 'workEnjoy');
-  appendCoachingContextTexts(texts, coachingDraft, 'topics');
-  appendCoachingContextTexts(texts, coachingDraft, 'strengths');
-  return texts.map((item) => String(item || '').trim()).filter(Boolean);
 }
 
 function buildSkillSelectionRecommendationContext(reviewProfile, coachingDraft) {
-  const texts = [...buildSkillDomainRecommendationContext(reviewProfile, coachingDraft)];
+  // Skill picks are the step's own selection. Including them re-ranks and reloads
+  // the suggestion list on every click.
+  const profileForSuggestions = {
+    ...reviewProfile,
+    structuredUserInfo: {
+      ...(reviewProfile?.structuredUserInfo || {}),
+      skills: [],
+      skillsInDevelopment: [],
+    },
+  };
+  const texts = [...buildSkillDomainRecommendationContext(profileForSuggestions, coachingDraft)];
   const naturallyGoodAt = reviewProfile?.userIdentity?.naturallyGoodAt;
   if (naturallyGoodAt) texts.push(String(naturallyGoodAt).trim());
   const workEnvironment = reviewProfile?.userIdentity?.workEnvironmentFit;
@@ -883,38 +803,6 @@ function buildSkillSelectionRecommendationContext(reviewProfile, coachingDraft) 
     });
 }
 
-function resolveWorkEnvironmentInitial(reviewProfile, coachingDraft, manualFillCvSnapshot) {
-  const parsed = parseWorkEnvironmentFromText(reviewProfile?.userIdentity?.workEnvironmentFit);
-  if ((parsed.workStyles.length > 0 || parsed.workEnvironments.length > 0)
-    && !hasManualFillCvSnapshot(manualFillCvSnapshot)) {
-    return parsed;
-  }
-  const entry = coachingDraft?.workEnvironment;
-  if (entry?.phase === 'summary') {
-    return {
-      workStyles: Array.isArray(entry.workStyles) ? entry.workStyles : [],
-      workEnvironments: Array.isArray(entry.workEnvironments) ? entry.workEnvironments : [],
-    };
-  }
-  return { workStyles: [], workEnvironments: [] };
-}
-
-function resolveWorkingLifeAchievementInitial(reviewProfile, coachingDraft, manualFillCvSnapshot) {
-  const parsed = parseWorkingLifeAchievementFromText(reviewProfile?.userIdentity?.workingLifeAchievement);
-  if ((parsed.careerGoals.length > 0 || parsed.priorities.length > 0)
-    && !hasManualFillCvSnapshot(manualFillCvSnapshot)) {
-    return parsed;
-  }
-  const entry = coachingDraft?.workingLifeAchievement;
-  if (entry?.phase === 'summary') {
-    return {
-      careerGoals: Array.isArray(entry.careerGoals) ? entry.careerGoals : [],
-      priorities: Array.isArray(entry.priorities) ? entry.priorities : [],
-    };
-  }
-  return { careerGoals: [], priorities: [] };
-}
-
 const DocumentUploadForm = ({
   documents = [],
   onDocumentsUpdate,
@@ -924,6 +812,7 @@ const DocumentUploadForm = ({
   defaultDocumentType = '',
   showSectionTitle = true,
   reviewSaveMode = 'merge',
+  resetIdentityCoachings = false,
   parentSavingReview = false,
   hideDocumentList = false,
   openReviewForDocumentId = null,
@@ -999,6 +888,9 @@ const DocumentUploadForm = ({
     setReviewStep1Advancing(false);
     advancingToIdentityStepRef.current = false;
     cvPollSnapshotRef.current = null;
+    manualFillCvSnapshotApplyRef.current = null;
+    manualFillCvSnapshotRef.current = null;
+    setOptionalCvProfilePrep('idle');
   }, []);
   const [step3FollowUps, setStep3FollowUps] = useState([]);
   const [step3FollowUpAnswers, setStep3FollowUpAnswers] = useState({});
@@ -1041,6 +933,16 @@ const DocumentUploadForm = ({
   const [naturallyGoodAtUserEdited, setNaturallyGoodAtUserEdited] = useState(false);
   const [workEnvironmentFitUserEdited, setWorkEnvironmentFitUserEdited] = useState(false);
   const [workingLifeAchievementUserEdited, setWorkingLifeAchievementUserEdited] = useState(false);
+  const [manualDesiredWorkComplete, setManualDesiredWorkComplete] = useState(false);
+  const [profilePathReady, setProfilePathReady] = useState(false);
+  const [settledProfilePathSeedKey, setSettledProfilePathSeedKey] = useState(null);
+  const [desiredWorkSummaryFooter, setDesiredWorkSummaryFooter] = useState({
+    canConfirm: false,
+    isEditing: false,
+    hasSummary: false,
+  });
+  const desiredWorkConfirmRef = useRef(() => {});
+  const desiredWorkSaveLock = useRef(false);
   const [workEnjoySummaryFooter, setWorkEnjoySummaryFooter] = useState({
     canConfirm: false,
     isEditing: false,
@@ -1079,6 +981,9 @@ const DocumentUploadForm = ({
   const skillsUserEditedRef = useRef(false);
   const skillsToLearnUserEditedRef = useRef(false);
   const manualFillCvSnapshotApplyRef = useRef(null);
+  const manualFillCvSnapshotRef = useRef(null);
+  /** idle | running | ready | failed — last optional-CV step before Weiter. */
+  const [optionalCvProfilePrep, setOptionalCvProfilePrep] = useState('idle');
   const manualFillModeRef = useRef(false);
   /** Validation/save errors shown inside the review dialog (not hidden behind the modal). */
   const [reviewDialogError, setReviewDialogError] = useState('');
@@ -1111,15 +1016,50 @@ const DocumentUploadForm = ({
     setHasSavedManualFillDraft(hasMeaningfulManualFillDraft(draft));
   }, [reviewUserId]);
 
+  const profilePathPuzzleQuery = useCareerPuzzleQuery({ enabled: manualFillMode });
+  const profilePathTitles = useMemo(
+    () => collectProfilePathTitles(profilePathPuzzleQuery.data),
+    [profilePathPuzzleQuery.data]
+  );
   const strengthsSkillDomainRecommendationContext = useMemo(
-    () => buildSkillDomainRecommendationContext(reviewProfile, manualFillCoachingDraft),
-    [reviewProfile, manualFillCoachingDraft]
+    () => buildSkillDomainRecommendationContext(reviewProfile, manualFillCoachingDraft, {
+      cvSnapshot: manualFillCvSnapshot,
+      profilePathTitles,
+    }),
+    [reviewProfile, manualFillCoachingDraft, manualFillCvSnapshot, profilePathTitles]
   );
 
   const skillSelectionRecommendationContext = useMemo(
     () => buildSkillSelectionRecommendationContext(reviewProfile, manualFillCoachingDraft),
     [reviewProfile, manualFillCoachingDraft]
   );
+
+  const learningGoalRecommendationContext = useMemo(
+    () => buildLearningGoalRecommendationContext(reviewProfile, manualFillCoachingDraft, {
+      cvSnapshot: manualFillCvSnapshot,
+      profilePathTitles,
+    }),
+    [reviewProfile, manualFillCoachingDraft, manualFillCvSnapshot, profilePathTitles]
+  );
+
+  const selectedSkillLabelsForLearning = useMemo(
+    () => skillLabelsFromProfile(reviewProfile.structuredUserInfo?.skills || []),
+    [reviewProfile.structuredUserInfo?.skills]
+  );
+
+  const ownedSkillLabelsForLearning = useMemo(() => {
+    const seen = new Set();
+    const labels = [
+      ...selectedSkillLabelsForLearning,
+      ...collectSkillLabels(manualFillCvSnapshot?.structuredUserInfo?.skills),
+    ];
+    return labels.filter((label) => {
+      const key = label.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }, [selectedSkillLabelsForLearning, manualFillCvSnapshot]);
 
   useEffect(() => {
     if (!showManualFillOption) return undefined;
@@ -1215,6 +1155,7 @@ const DocumentUploadForm = ({
     setManualFillCvSnapshot(null);
     setOptionalCvSkipped(false);
     setManualFillCoachingDraft({});
+    setManualDesiredWorkComplete(false);
     setManualWorkEnjoyComplete(false);
     setManualTopicsComplete(false);
     setManualStrengthsComplete(false);
@@ -1225,11 +1166,14 @@ const DocumentUploadForm = ({
     setNaturallyGoodAtUserEdited(false);
     setWorkEnvironmentFitUserEdited(false);
     setWorkingLifeAchievementUserEdited(false);
+    setDesiredWorkSummaryFooter({ canConfirm: false, isEditing: false, hasSummary: false });
     setWorkEnjoySummaryFooter({ canConfirm: false, isEditing: false, hasActivities: false });
     setTopicsSummaryFooter({ canConfirm: false, isEditing: false, hasSummary: false });
     setStrengthsSummaryFooter({ canConfirm: false, isEditing: false, hasSummary: false });
     setWorkEnvironmentSummaryFooter({ canConfirm: false, isEditing: false, hasSummary: false });
     setWorkingLifeAchievementSummaryFooter({ canConfirm: false, isEditing: false, hasSummary: false });
+    desiredWorkConfirmRef.current = () => {};
+    desiredWorkSaveLock.current = false;
     workEnjoyConfirmRef.current = () => {};
     topicsConfirmRef.current = () => {};
     strengthsConfirmRef.current = () => {};
@@ -1378,10 +1322,56 @@ const DocumentUploadForm = ({
     buildCurrentManualFillDraft,
   ]);
 
-  /** Merge CV structured suggestions when entering tasks step (coaching edits take precedence). */
+  const profilePathSeedKey = useMemo(() => JSON.stringify({
+    seniority: reviewProfile?.seniority || {},
+    education: manualFillCvSnapshot?.education || [],
+    workExperience: manualFillCvSnapshot?.workExperience || [],
+    skillDomains: manualFillCvSnapshot?.structuredUserInfo?.skillDomains || [],
+    documentId: manualFillCvSnapshot?.pendingUploadedDocId || null,
+  }), [reviewProfile?.seniority, manualFillCvSnapshot]);
+
   useEffect(() => {
-    if (!manualFillMode || reviewStep !== MANUAL_FILL_REVIEW_STEPS.TASKS_RESPONSIBILITIES) {
-      if (reviewStep !== MANUAL_FILL_REVIEW_STEPS.TASKS_RESPONSIBILITIES) {
+    if (!manualFillMode || reviewStep !== MANUAL_FILL_REVIEW_STEPS.PROFILE_PATH) {
+      return undefined;
+    }
+    let cancelled = false;
+    const token = localStorage.getItem('token');
+    const payload = JSON.parse(profilePathSeedKey);
+    if (!payload.documentId) {
+      setSettledProfilePathSeedKey(profilePathSeedKey);
+    }
+    fetch(`/api/career-puzzle/seed-profile-steps?${getProfileApiLangQuery()}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(payload),
+    })
+      .catch(() => null)
+      .finally(() => {
+        if (cancelled) return;
+        const refresh = payload.documentId
+          ? queryClient.invalidateQueries(careerPuzzleQueryKey)
+          : Promise.resolve();
+        Promise.resolve(refresh).finally(() => {
+          if (!cancelled) setSettledProfilePathSeedKey(profilePathSeedKey);
+        });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [manualFillMode, reviewStep, profilePathSeedKey]);
+
+  /** Merge CV structured suggestions when strengths, industries, or tasks open. */
+  useEffect(() => {
+    const mergesCvStructured = [
+      MANUAL_FILL_REVIEW_STEPS.STRENGTHS,
+      MANUAL_FILL_REVIEW_STEPS.DOMAINS,
+      MANUAL_FILL_REVIEW_STEPS.TASKS_RESPONSIBILITIES,
+    ].includes(reviewStep);
+    if (!manualFillMode || !mergesCvStructured) {
+      if (!mergesCvStructured) {
         structuredCvMergeAppliedRef.current = false;
       }
       return undefined;
@@ -1506,7 +1496,7 @@ const DocumentUploadForm = ({
     };
   }, [manualFillMode, reviewStep, manualFillCvSnapshot]);
 
-  /** Match remaining CV skills to catalog for learning goals (exclude step-9 selections). */
+  /** Pre-select next learning steps that fit this profile, not leftover unselected skills. */
   useEffect(() => {
     if (!manualFillMode || reviewStep !== MANUAL_FILL_REVIEW_STEPS.SKILLS_TO_LEARN) {
       if (reviewStep !== MANUAL_FILL_REVIEW_STEPS.SKILLS_TO_LEARN) {
@@ -1514,30 +1504,40 @@ const DocumentUploadForm = ({
       }
       return undefined;
     }
-    if (
-      cvSkillsToLearnResolvedRef.current
-      || skillsToLearnUserEditedRef.current
-      || !hasManualFillCvSnapshot(manualFillCvSnapshot)
-    ) {
-      return undefined;
-    }
-    const excludeLabels = skillLabelsFromProfile(reviewProfile.structuredUserInfo?.skills || []);
-    const candidates = buildCvSkillsToLearnCandidates(manualFillCvSnapshot, excludeLabels);
-    if (candidates.length === 0) {
-      cvSkillsToLearnResolvedRef.current = true;
+    if (cvSkillsToLearnResolvedRef.current || skillsToLearnUserEditedRef.current) {
       return undefined;
     }
     let cancelled = false;
     const token = localStorage.getItem('token');
-    resolveRoleSkillLabels({
-      labels: candidates,
+    postRoleSkillSearch({
       token,
-      langQuery: getProfileApiLangQuery(),
+      query: '',
+      contextTexts: learningGoalRecommendationContext,
+      excludeLabels: ownedSkillLabelsForLearning,
+      anchorLabels: selectedSkillLabelsForLearning,
+      purpose: 'learning',
+      selectedLabels: [],
     })
-      .then((matched) => {
-        if (cancelled || matched.length === 0) return;
+      .then((data) => {
+        if (cancelled) return;
         cvSkillsToLearnResolvedRef.current = true;
-        const nextSkills = capGoodAtList(matched.map((name) => ({ name })), 'skillsInDevelopment');
+        const ranked = [
+          ...(Array.isArray(data?.requiredSkills) ? data.requiredSkills : []),
+          ...(Array.isArray(data?.optionalSkills) ? data.optionalSkills : []),
+        ];
+        const labels = [];
+        const seen = new Set();
+        for (const skill of ranked) {
+          const label = String(skill?.label || skill?.key || '').trim();
+          if (!label) continue;
+          const key = label.toLowerCase();
+          if (seen.has(key)) continue;
+          seen.add(key);
+          labels.push(label);
+          if (labels.length >= LEARNING_GOAL_PRESELECT_LIMIT) break;
+        }
+        if (labels.length === 0) return;
+        const nextSkills = capGoodAtList(labels, 'skillsInDevelopment');
         setReviewProfile((prev) => ({
           ...prev,
           structuredUserInfo: {
@@ -1559,8 +1559,9 @@ const DocumentUploadForm = ({
   }, [
     manualFillMode,
     reviewStep,
-    manualFillCvSnapshot,
-    reviewProfile.structuredUserInfo?.skills,
+    learningGoalRecommendationContext,
+    ownedSkillLabelsForLearning,
+    selectedSkillLabelsForLearning,
   ]);
 
   /** Polish German CV responsibility bullets when entering tasks step (also fixes legacy extractions). */
@@ -1670,17 +1671,29 @@ const DocumentUploadForm = ({
     || cvRecoveryUxPhase === 'slow'
   );
   const optionalCvShowDropzone = !uploading && !uploadSucceeded && !pendingUploadedDocId && !selectedFile;
-  const manualOptionalCvCanContinue = Boolean(pendingUploadedDocId) && (
+  /** Profile prep is the last step after “CV processed”; Weiter stays off until it settles. */
+  const optionalCvProfilePrepPending = (
+    cvPipelinePhase === 'completed'
+    && Boolean(pendingUploadedDocId)
+    && !manualFillCvSnapshot
+    && optionalCvProfilePrep !== 'failed'
+  );
+  const manualOptionalCvCanContinue = Boolean(pendingUploadedDocId) && !optionalCvProfilePrepPending && (
     cvPipelinePhase === 'completed'
     || cvPipelinePhase === 'failed'
     || Boolean(cvPollFailedDocId)
     || Boolean(cvPollTimedOutDocId)
   );
-  const inManualWorkEnjoyCoaching = manualFillMode && reviewStep === MANUAL_FILL_REVIEW_STEPS.WORK_ENJOY_COACHING;
-  const inManualTopicsCoaching = manualFillMode && reviewStep === MANUAL_FILL_REVIEW_STEPS.TOPICS_COACHING;
-  const inManualStrengthsCoaching = manualFillMode && reviewStep === MANUAL_FILL_REVIEW_STEPS.STRENGTHS_COACHING;
-  const inManualWorkEnvironmentCoaching = manualFillMode && reviewStep === MANUAL_FILL_REVIEW_STEPS.WORK_ENVIRONMENT_COACHING;
-  const inManualWorkingLifeAchievementCoaching = manualFillMode && reviewStep === MANUAL_FILL_REVIEW_STEPS.WORKING_LIFE_ACHIEVEMENT_COACHING;
+  const inManualDesiredWorkCoaching = manualFillMode && reviewStep === MANUAL_FILL_REVIEW_STEPS.DESIRED_WORK_COACHING;
+  const inManualProfilePath = manualFillMode && reviewStep === MANUAL_FILL_REVIEW_STEPS.PROFILE_PATH;
+  const profilePathFromCv = Boolean(
+    pendingUploadedDocId || manualFillCvSnapshot?.pendingUploadedDocId
+  );
+  const profilePathSeedPending = inManualProfilePath
+    && profilePathFromCv
+    && settledProfilePathSeedKey !== profilePathSeedKey;
+  const inManualStrengths = manualFillMode && reviewStep === MANUAL_FILL_REVIEW_STEPS.STRENGTHS;
+  const inManualDomains = manualFillMode && reviewStep === MANUAL_FILL_REVIEW_STEPS.DOMAINS;
   const inManualTasksResponsibilities = manualFillMode && reviewStep === MANUAL_FILL_REVIEW_STEPS.TASKS_RESPONSIBILITIES;
   const inManualSkillsSelection = manualFillMode && reviewStep === MANUAL_FILL_REVIEW_STEPS.SKILLS_SELECTION;
   const inManualSkillsToLearn = manualFillMode && reviewStep === MANUAL_FILL_REVIEW_STEPS.SKILLS_TO_LEARN;
@@ -1693,17 +1706,17 @@ const DocumentUploadForm = ({
       : MANUAL_FILL_STEP_ORDER.includes(reviewStep) && !isManualFillLastStep(reviewStep))
     : reviewStep >= 2 && reviewStep <= 4;
 
-  const hideReviewPrimaryAction = (inManualWorkEnjoyCoaching && !workEnjoySummaryFooter.canConfirm)
-    || (inManualTopicsCoaching && !topicsSummaryFooter.canConfirm)
-    || (inManualStrengthsCoaching && !strengthsSummaryFooter.canConfirm)
-    || (inManualWorkEnvironmentCoaching && !workEnvironmentSummaryFooter.canConfirm)
-    || (inManualWorkingLifeAchievementCoaching && !workingLifeAchievementSummaryFooter.canConfirm);
+  const hideReviewPrimaryAction = inManualDesiredWorkCoaching && !desiredWorkSummaryFooter.canConfirm;
 
-  const showWorkEnjoySummaryConfirm = inManualWorkEnjoyCoaching && workEnjoySummaryFooter.canConfirm;
-  const showTopicsSummaryConfirm = inManualTopicsCoaching && topicsSummaryFooter.canConfirm;
-  const showStrengthsSummaryConfirm = inManualStrengthsCoaching && strengthsSummaryFooter.canConfirm;
-  const showWorkEnvironmentSummaryConfirm = inManualWorkEnvironmentCoaching && workEnvironmentSummaryFooter.canConfirm;
-  const showWorkingLifeAchievementSummaryConfirm = inManualWorkingLifeAchievementCoaching && workingLifeAchievementSummaryFooter.canConfirm;
+  const showDesiredWorkSummaryConfirm = inManualDesiredWorkCoaching && desiredWorkSummaryFooter.canConfirm;
+
+  const handleBindDesiredWorkConfirm = useCallback((confirm) => {
+    desiredWorkConfirmRef.current = typeof confirm === 'function' ? confirm : () => {};
+  }, []);
+
+  const handleDesiredWorkSummaryFooterStateChange = useCallback((state) => {
+    setDesiredWorkSummaryFooter(state);
+  }, []);
 
   const handleBindWorkEnjoyConfirm = useCallback((confirm) => {
     workEnjoyConfirmRef.current = typeof confirm === 'function' ? confirm : () => {};
@@ -1775,21 +1788,24 @@ const DocumentUploadForm = ({
     clearReviewFieldError('structuredUserInfo.skillsInDevelopment');
   }, [clearReviewFieldError]);
 
-  const excludedSkillLabelsForLearning = useMemo(
-    () => skillLabelsFromProfile(reviewProfile.structuredUserInfo?.skills || []),
-    [reviewProfile.structuredUserInfo?.skills]
-  );
+  const excludedSkillLabelsForLearning = ownedSkillLabelsForLearning;
 
   const skillSelectionContextKey = useMemo(
     () => JSON.stringify(skillSelectionRecommendationContext),
     [skillSelectionRecommendationContext]
   );
-
-  const prefetchSkillSelectionRecommendations = useCallback((profile = reviewProfile) => {
-    prefetchRoleSkillRecommendations({
-      contextTexts: buildSkillSelectionRecommendationContext(profile, manualFillCoachingDraft),
-    });
-  }, [reviewProfile, manualFillCoachingDraft]);
+  const learningGoalContextKey = useMemo(
+    () => JSON.stringify(learningGoalRecommendationContext),
+    [learningGoalRecommendationContext]
+  );
+  const ownedSkillLabelsKey = useMemo(
+    () => JSON.stringify(ownedSkillLabelsForLearning),
+    [ownedSkillLabelsForLearning]
+  );
+  const selectedSkillLabelsKey = useMemo(
+    () => JSON.stringify(selectedSkillLabelsForLearning),
+    [selectedSkillLabelsForLearning]
+  );
 
   useEffect(() => {
     if (!manualFillMode) return undefined;
@@ -1800,22 +1816,31 @@ const DocumentUploadForm = ({
 
   useEffect(() => {
     if (!manualFillMode) return undefined;
+    if (reviewStep === MANUAL_FILL_REVIEW_STEPS.SKILLS_TO_LEARN) {
+      prefetchRoleSkillRecommendations({
+        contextTexts: learningGoalRecommendationContext,
+        excludeLabels: ownedSkillLabelsForLearning,
+        anchorLabels: selectedSkillLabelsForLearning,
+        purpose: 'learning',
+      });
+      return undefined;
+    }
     const shouldPrefetch = [
-      MANUAL_FILL_REVIEW_STEPS.STRENGTHS_COACHING,
-      MANUAL_FILL_REVIEW_STEPS.WORK_ENVIRONMENT_COACHING,
-      MANUAL_FILL_REVIEW_STEPS.WORKING_LIFE_ACHIEVEMENT_COACHING,
       MANUAL_FILL_REVIEW_STEPS.TASKS_RESPONSIBILITIES,
       MANUAL_FILL_REVIEW_STEPS.SKILLS_SELECTION,
-      MANUAL_FILL_REVIEW_STEPS.SKILLS_TO_LEARN,
     ].includes(reviewStep);
     if (!shouldPrefetch) return undefined;
-    prefetchSkillSelectionRecommendations();
+    prefetchRoleSkillRecommendations({
+      contextTexts: skillSelectionRecommendationContext,
+    });
     return undefined;
   }, [
     manualFillMode,
     reviewStep,
     skillSelectionContextKey,
-    prefetchSkillSelectionRecommendations,
+    learningGoalContextKey,
+    ownedSkillLabelsKey,
+    selectedSkillLabelsKey,
   ]);
 
   const handleTasksResponsibilitiesChange = useCallback((items) => {
@@ -1867,7 +1892,7 @@ const DocumentUploadForm = ({
 
   const handleIndustryDomainsChange = useCallback((domains) => {
     const capped = capGoodAtList(
-      normalizeIndustryDomains(domains, { keepUnknown: true }),
+      normalizeIndustryDomains(domains, { keepUnknown: false }),
       'domains'
     );
     setReviewProfile((prev) => ({
@@ -1885,7 +1910,7 @@ const DocumentUploadForm = ({
   }, [clearReviewFieldError]);
 
   const reviewIndustryDomainValues = useMemo(
-    () => normalizeIndustryDomains(reviewProfile.structuredUserInfo?.domains || [], { keepUnknown: true }),
+    () => normalizeIndustryDomains(reviewProfile.structuredUserInfo?.domains || [], { keepUnknown: false }),
     [reviewProfile.structuredUserInfo?.domains]
   );
 
@@ -1921,7 +1946,7 @@ const DocumentUploadForm = ({
 
   const showReviewBackButton = manualFillMode
     ? !isManualFillFirstStep(reviewStep)
-    : reviewStep > 2;
+    : reviewStep > 3;
 
   const seniorityFieldErrorKey = (field) => {
     const keys = {
@@ -1947,7 +1972,7 @@ const DocumentUploadForm = ({
         setReviewDialogOpen,
       });
     } else {
-      setReviewStep(2);
+      setReviewStep(3);
       setStep3FollowUps([]);
       setStep3FollowUpAnswers({});
       inputQualityDiagnosisAppliedFingerprintRef.current = '';
@@ -2015,7 +2040,11 @@ const DocumentUploadForm = ({
           : [], 'keyResponsibilities'),
         domains: capGoodAtList(Array.isArray(structuredUserInfo.domains)
           ? structuredUserInfo.domains
-          : [], 'domains')
+          : [], 'domains'),
+        education: Array.isArray(structuredUserInfo.education) ? structuredUserInfo.education : [],
+        workExperience: Array.isArray(structuredUserInfo.workExperience)
+          ? structuredUserInfo.workExperience
+          : [],
       }
     };
   };
@@ -2151,11 +2180,21 @@ const DocumentUploadForm = ({
     setReviewDialogOpen(true);
   }, [clearCvExtractionUiState, resetManualFillUiState]);
 
-  const startManualFillFresh = useCallback(() => {
+  const clearUnfinishedOnboardingProgress = useCallback(async () => {
+    await discardOnboardingServerProgress();
     if (reviewUserId) clearManualFillDraft(reviewUserId);
     setHasSavedManualFillDraft(false);
+  }, [reviewUserId]);
+
+  const startManualFillFresh = useCallback(async () => {
+    try {
+      await clearUnfinishedOnboardingProgress();
+    } catch {
+      setUploadError(t('profileCreation.manualFill.discardFailed'));
+      return;
+    }
     openManualFillDialog(null);
-  }, [reviewUserId, openManualFillDialog]);
+  }, [clearUnfinishedOnboardingProgress, openManualFillDialog, t]);
 
   const handleStartManualFillClick = useCallback(() => {
     if (hasSavedManualFillDraft) {
@@ -2175,10 +2214,13 @@ const DocumentUploadForm = ({
     openManualFillDialog(draft);
   }, [reviewUserId, openManualFillDialog, refreshSavedManualFillDraftFlag]);
 
-  const discardSavedManualFillDraft = useCallback(() => {
-    if (reviewUserId) clearManualFillDraft(reviewUserId);
-    setHasSavedManualFillDraft(false);
-  }, [reviewUserId]);
+  const discardSavedManualFillDraft = useCallback(async () => {
+    try {
+      await clearUnfinishedOnboardingProgress();
+    } catch {
+      setUploadError(t('profileCreation.manualFill.discardFailed'));
+    }
+  }, [clearUnfinishedOnboardingProgress, t]);
 
   const queueFileForUpload = useCallback((file) => {
     if (!file) return;
@@ -2189,6 +2231,7 @@ const DocumentUploadForm = ({
     if (enableExtractionReview) {
       cvWizardUserCanceledRef.current = false;
       clearCvExtractionUiState();
+      setManualFillCvSnapshot(null);
       setPendingUploadedDocId(null);
       setAutoStartUpload(true);
       setReviewDialogOpen(true);
@@ -2462,21 +2505,22 @@ const DocumentUploadForm = ({
 
       if (manualFillModeRef.current) {
         const normalizedData = normalizeExtractedProfileData(extractedPayload);
-        setCvExtractLocalization(localization);
-        setPendingUploadedDocId(String(docId));
-        let applied = null;
-        setReviewProfile((prev) => {
-          applied = applyManualFillCvExtraction(ensureReviewProfileShape(prev), normalizedData, {
+        const applied = applyManualFillCvExtraction(
+          ensureReviewProfileShape(reviewProfileRef.current),
+          normalizedData,
+          {
             pendingUploadedDocId: docId,
             cvExtractLocalization: localization,
-          });
-          return applied.reviewProfile;
-        });
-        if (applied) {
-          setManualFillCvSnapshot(applied.snapshot);
-          setCvExtractLocalization(applied.cvExtractLocalization);
-          setOptionalCvSkipped(false);
-        }
+          }
+        );
+        reviewProfileRef.current = applied.reviewProfile;
+        manualFillCvSnapshotRef.current = applied.snapshot;
+        setCvExtractLocalization(localization);
+        setPendingUploadedDocId(String(docId));
+        setReviewProfile(applied.reviewProfile);
+        setManualFillCvSnapshot(applied.snapshot);
+        setCvExtractLocalization(applied.cvExtractLocalization);
+        setOptionalCvSkipped(false);
         setReviewDialogOpen(true);
         setReviewStep((prev) => (
           prev === MANUAL_FILL_REVIEW_STEPS.OPTIONAL_CV
@@ -2569,25 +2613,26 @@ const DocumentUploadForm = ({
       : null;
     // Keep structured CV fields for coaching context — do not strip heuristic lists here.
     const normalizedData = normalizeExtractedProfileData(extractedPayload);
-    let applied = null;
-    setReviewProfile((prev) => {
-      applied = applyManualFillCvExtraction(ensureReviewProfileShape(prev), normalizedData, {
+    const applied = applyManualFillCvExtraction(
+      ensureReviewProfileShape(reviewProfileRef.current),
+      normalizedData,
+      {
         pendingUploadedDocId: docId,
         cvExtractLocalization: localization,
-      });
-      return applied.reviewProfile;
-    });
-    if (applied) {
-      setManualFillCvSnapshot(applied.snapshot);
-      setPendingUploadedDocId(applied.pendingUploadedDocId);
-      setCvExtractLocalization(applied.cvExtractLocalization);
-      setOptionalCvSkipped(false);
-    }
+      }
+    );
+    reviewProfileRef.current = applied.reviewProfile;
+    manualFillCvSnapshotRef.current = applied.snapshot;
+    setReviewProfile(applied.reviewProfile);
+    setManualFillCvSnapshot(applied.snapshot);
+    setPendingUploadedDocId(applied.pendingUploadedDocId);
+    setCvExtractLocalization(applied.cvExtractLocalization);
+    setOptionalCvSkipped(false);
     const mergedList = (documentsRef.current || []).map((d) =>
       String(d.id) === String(docId) ? { ...d, ...document, id: document.id || d.id } : d
     );
     onDocumentsUpdate(normalizeDocuments(mergedList));
-    return Boolean(applied);
+    return true;
   }, [uiLangCode, ensureStructuredSemanticForReview, onDocumentsUpdate]);
 
   const handleManualFillOptionalCvSkip = useCallback(() => {
@@ -2603,31 +2648,76 @@ const DocumentUploadForm = ({
 
   const handleManualFillOptionalCvContinue = useCallback(async () => {
     setReviewDialogError('');
-    if (pendingUploadedDocId) {
+    if (
+      cvPipelinePhase === 'completed'
+      && pendingUploadedDocId
+      && !manualFillCvSnapshot
+      && optionalCvProfilePrep !== 'failed'
+    ) {
       try {
-        await applyManualFillCvFromDocument(String(pendingUploadedDocId));
+        const applied = await applyManualFillCvFromDocument(String(pendingUploadedDocId));
+        if (!applied) setOptionalCvProfilePrep('failed');
       } catch {
+        setOptionalCvProfilePrep('failed');
         setReviewDialogError(t('documentUpload.errors.refreshAfterExtractionFailed'));
         return;
       }
     }
     setReviewStep(MANUAL_FILL_REVIEW_STEPS.SENIORITY);
   }, [
+    cvPipelinePhase,
     pendingUploadedDocId,
+    manualFillCvSnapshot,
+    optionalCvProfilePrep,
     applyManualFillCvFromDocument,
     t,
   ]);
 
-  /** Pre-build CV snapshot when extraction completes on optional CV step (draft persistence). */
+  /** Last optional-CV step: build the profile snapshot before Weiter can be used. */
   useEffect(() => {
     if (!manualFillMode || reviewStep !== MANUAL_FILL_REVIEW_STEPS.OPTIONAL_CV) return undefined;
-    if (!pendingUploadedDocId || manualFillCvSnapshot) return undefined;
-    if (cvPipelinePhase !== 'completed') return undefined;
+    if (manualFillCvSnapshot) {
+      setOptionalCvProfilePrep((prev) => (prev === 'ready' ? prev : 'ready'));
+      return undefined;
+    }
+    if (!pendingUploadedDocId || cvPipelinePhase !== 'completed') {
+      setOptionalCvProfilePrep((prev) => (prev === 'idle' ? prev : 'idle'));
+      return undefined;
+    }
     if (manualFillCvSnapshotApplyRef.current === String(pendingUploadedDocId)) return undefined;
-    manualFillCvSnapshotApplyRef.current = String(pendingUploadedDocId);
-    void applyManualFillCvFromDocument(String(pendingUploadedDocId)).catch(() => {
-      manualFillCvSnapshotApplyRef.current = null;
-    });
+    const docId = String(pendingUploadedDocId);
+    manualFillCvSnapshotApplyRef.current = docId;
+    setOptionalCvProfilePrep('running');
+    const retryDelaysMs = [0, 800, 1600, 3000];
+    void (async () => {
+      try {
+        for (let attempt = 0; attempt < retryDelaysMs.length; attempt += 1) {
+          if (manualFillCvSnapshotApplyRef.current !== docId) return;
+          if (retryDelaysMs[attempt] > 0) {
+            await new Promise((resolve) => setTimeout(resolve, retryDelaysMs[attempt]));
+          }
+          if (manualFillCvSnapshotApplyRef.current !== docId) return;
+          if (manualFillCvSnapshotRef.current) {
+            setOptionalCvProfilePrep('ready');
+            return;
+          }
+          const applied = await applyManualFillCvFromDocument(docId);
+          if (manualFillCvSnapshotApplyRef.current !== docId) return;
+          if (applied || manualFillCvSnapshotRef.current) {
+            setOptionalCvProfilePrep('ready');
+            return;
+          }
+        }
+        if (manualFillCvSnapshotApplyRef.current === docId) {
+          setOptionalCvProfilePrep('failed');
+        }
+      } catch {
+        if (manualFillCvSnapshotApplyRef.current === docId) {
+          manualFillCvSnapshotApplyRef.current = null;
+          setOptionalCvProfilePrep('failed');
+        }
+      }
+    })();
     return undefined;
   }, [
     manualFillMode,
@@ -2758,6 +2848,9 @@ const DocumentUploadForm = ({
     reviewProfileRef.current = reviewProfile;
   }, [reviewProfile]);
   useEffect(() => {
+    manualFillCvSnapshotRef.current = manualFillCvSnapshot;
+  }, [manualFillCvSnapshot]);
+  useEffect(() => {
     reviewStepRef.current = reviewStep;
   }, [reviewStep]);
 
@@ -2836,7 +2929,7 @@ const DocumentUploadForm = ({
     }
     if (reviewDialogOpen) return;
     setReviewDialogOpen(true);
-    setReviewStep(2);
+    setReviewStep(3);
     try {
       await hydrateFromDocument(String(targetId));
     } catch {
@@ -2869,7 +2962,7 @@ const DocumentUploadForm = ({
     (async () => {
       try {
         await hydrateFromDocument(String(pendingUploadedDocId));
-        if (!cancelled) setReviewStep(2);
+        if (!cancelled) setReviewStep(3);
       } catch {
         if (!cancelled) {
           setReviewDialogError(t('documentUpload.errors.refreshAfterExtractionFailed'));
@@ -3297,12 +3390,12 @@ const DocumentUploadForm = ({
         queueReviewFieldScroll(seniorityReviewFieldKey(seniorityCheck.field));
         return;
       }
-      if (!applyReviewValidationToUi(validateReviewIdentityStep(profileForSave))) {
-        return;
-      }
       if (
         !applyReviewValidationToUi(
-          validateReviewProfileInDialog(profileForSave, acceptedFields, { requireGoodAt: true })
+          validateReviewProfileInDialog(profileForSave, acceptedFields, {
+            requireGoodAt: true,
+            optionalStructuredKeys: [],
+          })
         )
       ) {
         return;
@@ -3316,9 +3409,20 @@ const DocumentUploadForm = ({
           keyResponsibilities: structuredGoodAt.keyResponsibilities,
           skillsInDevelopment: structuredGoodAt.skillsInDevelopment
         },
-        userIdentity: profileForSave.userIdentity || {},
+        userIdentity: {
+          workEnjoyMost: '',
+          topicsIndustriesInterest: '',
+          naturallyGoodAt: '',
+          workEnvironmentFit: '',
+          workingLifeAchievement: '',
+        },
         seniority: seniorityCheck.value,
-        __reviewOptions: { mode: reviewSaveMode },
+        __reviewOptions: {
+          mode: reviewSaveMode,
+          requireIdentityAnswers: false,
+          resetIdentityCoachings: Boolean(resetIdentityCoachings),
+          optionalStructuredKeys: [],
+        },
         ...(pendingUploadedDocId ? { documentId: String(pendingUploadedDocId) } : {}),
         ...(acceptedFields && typeof acceptedFields === 'object' ? { acceptedFields } : {}),
         ...(cvExtractLocalization && typeof cvExtractLocalization === 'object'
@@ -3765,20 +3869,8 @@ const DocumentUploadForm = ({
     setReviewDialogError('');
     if (manualFillMode) {
       const prev = prevManualFillStep(reviewStep);
-      if (prev === MANUAL_FILL_REVIEW_STEPS.SENIORITY && reviewStep === MANUAL_FILL_REVIEW_STEPS.WORK_ENJOY_COACHING) {
-        setManualWorkEnjoyComplete(false);
-      }
-      if (prev === MANUAL_FILL_REVIEW_STEPS.WORK_ENJOY_COACHING && reviewStep === MANUAL_FILL_REVIEW_STEPS.TOPICS_COACHING) {
-        setManualTopicsComplete(false);
-      }
-      if (prev === MANUAL_FILL_REVIEW_STEPS.TOPICS_COACHING && reviewStep === MANUAL_FILL_REVIEW_STEPS.STRENGTHS_COACHING) {
-        setManualStrengthsComplete(false);
-      }
-      if (prev === MANUAL_FILL_REVIEW_STEPS.STRENGTHS_COACHING && reviewStep === MANUAL_FILL_REVIEW_STEPS.WORK_ENVIRONMENT_COACHING) {
-        setManualWorkEnvironmentComplete(false);
-      }
-      if (prev === MANUAL_FILL_REVIEW_STEPS.WORK_ENVIRONMENT_COACHING && reviewStep === MANUAL_FILL_REVIEW_STEPS.WORKING_LIFE_ACHIEVEMENT_COACHING) {
-        setManualWorkingLifeAchievementComplete(false);
+      if (reviewStep === MANUAL_FILL_REVIEW_STEPS.DESIRED_WORK_COACHING) {
+        setManualDesiredWorkComplete(false);
       }
       if (prev != null) setReviewStep(prev);
       return;
@@ -3788,7 +3880,7 @@ const DocumentUploadForm = ({
       setReviewStep(4);
       return;
     }
-    if (reviewStep > 2) {
+    if (reviewStep > 3) {
       setReviewStep(reviewStep - 1);
     }
   };
@@ -3806,65 +3898,39 @@ const DocumentUploadForm = ({
       if (next != null) setReviewStep(next);
       return;
     }
-    if (manualFillMode && reviewStep === MANUAL_FILL_REVIEW_STEPS.WORK_ENJOY_COACHING) {
-      if (!manualWorkEnjoyComplete) {
-        if (workEnjoySummaryFooter.canConfirm) {
-          workEnjoyConfirmRef.current();
+    if (manualFillMode && reviewStep === MANUAL_FILL_REVIEW_STEPS.PROFILE_PATH) {
+      if (!profilePathReady) return;
+      const next = nextManualFillStep(reviewStep);
+      if (next != null) setReviewStep(next);
+      return;
+    }
+    if (manualFillMode && reviewStep === MANUAL_FILL_REVIEW_STEPS.DESIRED_WORK_COACHING) {
+      if (!manualDesiredWorkComplete) {
+        if (desiredWorkSummaryFooter.canConfirm) {
+          desiredWorkConfirmRef.current();
           return;
         }
-        setReviewDialogError(t('workEnjoyCoaching.errors.completeCoachingFirst'));
+        setReviewDialogError(t('desiredWorkCoaching.errors.completeCoachingFirst'));
         return;
       }
       const next = nextManualFillStep(reviewStep);
       if (next != null) setReviewStep(next);
       return;
     }
-    if (manualFillMode && reviewStep === MANUAL_FILL_REVIEW_STEPS.TOPICS_COACHING) {
-      if (!manualTopicsComplete) {
-        if (topicsSummaryFooter.canConfirm) {
-          topicsConfirmRef.current();
-          return;
-        }
-        setReviewDialogError(t('topicsIndustriesCoaching.errors.completeCoachingFirst'));
+    if (manualFillMode && reviewStep === MANUAL_FILL_REVIEW_STEPS.STRENGTHS) {
+      if (!reviewProfileHasStrengths(reviewProfile)) {
+        setReviewDialogError(t('strengthsSelection.errors.selectAtLeastOne'));
+        queueReviewFieldScroll('structuredUserInfo.skillDomains');
         return;
       }
       const next = nextManualFillStep(reviewStep);
       if (next != null) setReviewStep(next);
       return;
     }
-    if (manualFillMode && reviewStep === MANUAL_FILL_REVIEW_STEPS.STRENGTHS_COACHING) {
-      if (!manualStrengthsComplete) {
-        if (strengthsSummaryFooter.canConfirm) {
-          strengthsConfirmRef.current();
-          return;
-        }
-        setReviewDialogError(t('naturallyGoodAtCoaching.errors.completeCoachingFirst'));
-        return;
-      }
-      const next = nextManualFillStep(reviewStep);
-      if (next != null) setReviewStep(next);
-      return;
-    }
-    if (manualFillMode && reviewStep === MANUAL_FILL_REVIEW_STEPS.WORK_ENVIRONMENT_COACHING) {
-      if (!manualWorkEnvironmentComplete) {
-        if (workEnvironmentSummaryFooter.canConfirm) {
-          workEnvironmentConfirmRef.current();
-          return;
-        }
-        setReviewDialogError(t('workEnvironmentCoaching.errors.completeCoachingFirst'));
-        return;
-      }
-      const next = nextManualFillStep(reviewStep);
-      if (next != null) setReviewStep(next);
-      return;
-    }
-    if (manualFillMode && reviewStep === MANUAL_FILL_REVIEW_STEPS.WORKING_LIFE_ACHIEVEMENT_COACHING) {
-      if (!manualWorkingLifeAchievementComplete) {
-        if (workingLifeAchievementSummaryFooter.canConfirm) {
-          workingLifeAchievementConfirmRef.current();
-          return;
-        }
-        setReviewDialogError(t('workingLifeAchievementCoaching.errors.completeCoachingFirst'));
+    if (manualFillMode && reviewStep === MANUAL_FILL_REVIEW_STEPS.DOMAINS) {
+      if (!reviewProfileHasDomains(reviewProfile)) {
+        setReviewDialogError(t('domainsSelection.errors.selectAtLeastOne'));
+        queueReviewFieldScroll('structuredUserInfo.domains');
         return;
       }
       const next = nextManualFillStep(reviewStep);
@@ -4441,6 +4507,26 @@ const DocumentUploadForm = ({
                   </Typography>
                 </Alert>
               )}
+              {manualFillMode && !uploading && optionalCvExtractionComplete && Boolean(pendingUploadedDocId) && (
+                <Alert
+                  severity={
+                    optionalCvProfilePrep === 'failed'
+                      ? 'warning'
+                      : optionalCvProfilePrepPending
+                        ? 'info'
+                        : 'success'
+                  }
+                >
+                  <Typography variant="body2" sx={{ mb: optionalCvProfilePrepPending ? 1 : 0 }}>
+                    {optionalCvProfilePrep === 'failed'
+                      ? t('profileCreation.manualFill.optionalCv.profilePrepFailed')
+                      : optionalCvProfilePrepPending
+                        ? t('profileCreation.manualFill.optionalCv.preparingProfile')
+                        : t('profileCreation.manualFill.optionalCv.profileReady')}
+                  </Typography>
+                  {optionalCvProfilePrepPending && <LinearProgress />}
+                </Alert>
+              )}
               {optionalCvShowDropzone && (
                 <Box sx={{ textAlign: 'center' }}>
                   <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
@@ -4467,263 +4553,98 @@ const DocumentUploadForm = ({
           )}
           {(extractedProfileData || manualFillMode) ? (
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
-              {reviewStep === MANUAL_FILL_REVIEW_STEPS.WORK_ENJOY_COACHING && manualFillMode && (
+              {reviewStep === MANUAL_FILL_REVIEW_STEPS.DESIRED_WORK_COACHING && manualFillMode && (
                 <>
-                  {!workEnjoySummaryFooter.canConfirm && (
+                  {!desiredWorkSummaryFooter.canConfirm && (
                     <>
                       <Typography
                         variant="body2"
                         color="text.secondary"
                         sx={{ mb: { xs: 0.5, sm: 1 }, fontSize: { xs: '0.8125rem', sm: '0.875rem' } }}
                       >
-                        {t('workEnjoyCoaching.chat.intro')}
+                        {t('desiredWorkCoaching.chat.intro')}
                       </Typography>
                       <Divider sx={{ mb: { xs: 1, sm: 2 }, display: { xs: 'none', sm: 'block' } }} />
                     </>
                   )}
-                  <Box {...reviewFieldAnchorProps('userIdentity.workEnjoyMost')} sx={{ mb: 2.5 }}>
-                    <WorkEnjoyMostCoaching
+                  <Box sx={{ mb: 2.5 }}>
+                    <DesiredWorkCoaching
                       seniority={reviewProfile.seniority || {}}
                       cvContext={coachingCvContext}
                       confirmInFooter
-                      initialActivities={resolveWorkEnjoyInitialActivities(reviewProfile, manualFillCoachingDraft, manualFillCvSnapshot)}
-                      initialMessages={resolveCoachingInitialMessages(manualFillCoachingDraft, 'workEnjoy')}
-                      initialManualEntry={Boolean(manualFillCoachingDraft?.workEnjoy?.manualEntry)}
-                      onChatPersist={(snapshot) => handleManualFillCoachingPersist('workEnjoy', snapshot)}
-                      onSummaryFooterStateChange={handleWorkEnjoySummaryFooterStateChange}
-                      onBindConfirm={handleBindWorkEnjoyConfirm}
-                      onComplete={(_activities, workEnjoyMostText, meta = {}) => {
-                        clearReviewFieldError('userIdentity.workEnjoyMost');
-                        setReviewProfile((prev) => ({
-                          ...prev,
-                          userIdentity: {
-                            ...(prev.userIdentity || {}),
-                            workEnjoyMost: workEnjoyMostText,
-                          },
-                        }));
-                        setWorkEnjoyMostUserEdited(Boolean(meta.userEdited));
-                        setManualWorkEnjoyComplete(true);
-                        setWorkEnjoySummaryFooter({ canConfirm: false, isEditing: false, hasActivities: false });
+                      layout="dialog"
+                      initialLines={resolveDesiredWorkInitialLines(manualFillCoachingDraft)}
+                      initialMessages={resolveCoachingInitialMessages(manualFillCoachingDraft, 'desiredWork')}
+                      initialManualEntry={Boolean(manualFillCoachingDraft?.desiredWork?.manualEntry)}
+                      onChatPersist={(snapshot) => handleManualFillCoachingPersist('desiredWork', snapshot)}
+                      onSummaryFooterStateChange={handleDesiredWorkSummaryFooterStateChange}
+                      onBindConfirm={handleBindDesiredWorkConfirm}
+                      onComplete={async (lines) => {
+                        if (desiredWorkSaveLock.current) return;
+                        desiredWorkSaveLock.current = true;
+                        try {
+                          await saveDesiredWorkReflection({ lines });
+                        } catch (err) {
+                          desiredWorkSaveLock.current = false;
+                          setReviewDialogError(t('desiredWorkCoaching.errors.saveFailed'));
+                          return;
+                        }
+                        desiredWorkSaveLock.current = false;
+                        setManualDesiredWorkComplete(true);
+                        setDesiredWorkSummaryFooter({ canConfirm: false, isEditing: false, hasSummary: false });
                         setReviewDialogError('');
-                        const next = nextManualFillStep(MANUAL_FILL_REVIEW_STEPS.WORK_ENJOY_COACHING);
+                        const next = nextManualFillStep(MANUAL_FILL_REVIEW_STEPS.DESIRED_WORK_COACHING);
                         if (next != null) setReviewStep(next);
                       }}
                     />
                   </Box>
                 </>
               )}
-              {reviewStep === MANUAL_FILL_REVIEW_STEPS.TOPICS_COACHING && manualFillMode && (
-                <>
-                  {!topicsSummaryFooter.canConfirm && (
-                    <>
-                      <Typography
-                        variant="body2"
-                        color="text.secondary"
-                        sx={{ mb: { xs: 0.5, sm: 1 }, fontSize: { xs: '0.8125rem', sm: '0.875rem' } }}
-                      >
-                        {t('topicsIndustriesCoaching.chat.intro')}
-                      </Typography>
-                      <Divider sx={{ mb: { xs: 1, sm: 2 }, display: { xs: 'none', sm: 'block' } }} />
-                    </>
-                  )}
-                  <Box {...reviewFieldAnchorProps('userIdentity.topicsIndustriesInterest')} sx={{ mb: 2.5 }}>
-                    <TopicsIndustriesCoaching
-                      seniority={reviewProfile.seniority || {}}
-                      cvContext={coachingCvContext}
-                      confirmInFooter
-                      initialInterestTopics={resolveTopicsInitialInterest(reviewProfile, manualFillCoachingDraft, manualFillCvSnapshot)}
-                      initialIndustries={resolveTopicsInitialIndustries(reviewProfile, manualFillCoachingDraft, manualFillCvSnapshot)}
-                      initialMessages={resolveCoachingInitialMessages(manualFillCoachingDraft, 'topics')}
-                      initialManualEntry={Boolean(manualFillCoachingDraft?.topics?.manualEntry)}
-                      onChatPersist={(snapshot) => handleManualFillCoachingPersist('topics', snapshot)}
-                      onSummaryFooterStateChange={handleTopicsSummaryFooterStateChange}
-                      onBindConfirm={handleBindTopicsConfirm}
-                      onComplete={(summary, meta = {}) => {
-                        clearReviewFieldError('userIdentity.topicsIndustriesInterest');
-                        const interestTopics = (summary?.interestTopics || [])
-                          .map((item) => String(item || '').trim())
-                          .filter(Boolean);
-                        const industries = capGoodAtList((summary?.industries || [])
-                          .map((item) => String(item || '').trim())
-                          .filter(Boolean), 'domains');
-                        setReviewProfile((prev) => ({
-                          ...prev,
-                          userIdentity: {
-                            ...(prev.userIdentity || {}),
-                            topicsIndustriesInterest: formatInterestTopicsAsText(interestTopics),
-                          },
-                          structuredUserInfo: {
-                            ...(prev.structuredUserInfo || {}),
-                            domains: industries,
-                          },
-                        }));
-                        setAcceptedFields((prev) => ({
-                          ...prev,
-                          ...buildAcceptedDomainFields(industries),
-                        }));
-                        setTopicsIndustriesUserEdited(Boolean(meta.userEdited));
-                        setManualTopicsComplete(true);
-                        setTopicsSummaryFooter({ canConfirm: false, isEditing: false, hasSummary: false });
-                        setReviewDialogError('');
-                        const next = nextManualFillStep(MANUAL_FILL_REVIEW_STEPS.TOPICS_COACHING);
-                        if (next != null) setReviewStep(next);
-                      }}
-                    />
-                  </Box>
-                </>
+              {inManualProfilePath && (
+                <Box sx={{ mb: 2.5 }}>
+                  {profilePathFromCv && !profilePathSeedPending ? (
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                      {t('profilePathStep.intro')}
+                    </Typography>
+                  ) : null}
+                  <ProfileCareerPathSection
+                    embedded
+                    canEdit
+                    emphasizeAdd={!profilePathFromCv}
+                    seedPending={profilePathSeedPending}
+                    onReadyChange={({ ready }) => setProfilePathReady(ready)}
+                  />
+                </Box>
               )}
-              {reviewStep === MANUAL_FILL_REVIEW_STEPS.STRENGTHS_COACHING && manualFillMode && (
-                <>
-                  {!strengthsSummaryFooter.canConfirm && (
-                    <>
-                      <Typography
-                        variant="body2"
-                        color="text.secondary"
-                        sx={{ mb: { xs: 0.5, sm: 1 }, fontSize: { xs: '0.8125rem', sm: '0.875rem' } }}
-                      >
-                        {t('naturallyGoodAtCoaching.chat.intro')}
-                      </Typography>
-                      <Divider sx={{ mb: { xs: 1, sm: 2 }, display: { xs: 'none', sm: 'block' } }} />
-                    </>
+              {inManualStrengths && (
+                <Box {...reviewFieldAnchorProps('structuredUserInfo.skillDomains')} sx={{ mb: 2.5 }}>
+                  <StrengthsSelectionStep
+                    value={reviewSkillDomainValues}
+                    onChange={handleSkillDomainsChange}
+                    maxItems={getProfileStructuredListMaxItems('skillDomains')}
+                    recommendationContextTexts={strengthsSkillDomainRecommendationContext}
+                  />
+                  {reviewFieldErrors['structuredUserInfo.skillDomains'] && (
+                    <Typography variant="caption" color="error" sx={{ display: 'block', mt: 1 }}>
+                      {reviewFieldErrors['structuredUserInfo.skillDomains']}
+                    </Typography>
                   )}
-                  <Box {...reviewFieldAnchorProps('userIdentity.naturallyGoodAt')} sx={{ mb: 2.5 }}>
-                    <NaturallyGoodAtCoaching
-                      seniority={reviewProfile.seniority || {}}
-                      cvContext={coachingCvContext}
-                      confirmInFooter
-                      recommendationContextTexts={strengthsSkillDomainRecommendationContext}
-                      initialStrengths={resolveStrengthsInitialStrengths(reviewProfile, manualFillCoachingDraft, manualFillCvSnapshot)}
-                      initialSkillDomains={resolveStrengthsInitialSkillDomains(reviewProfile, manualFillCoachingDraft, manualFillCvSnapshot)}
-                      initialMessages={resolveCoachingInitialMessages(manualFillCoachingDraft, 'strengths')}
-                      initialManualEntry={Boolean(manualFillCoachingDraft?.strengths?.manualEntry)}
-                      onChatPersist={(snapshot) => handleManualFillCoachingPersist('strengths', snapshot)}
-                      onSummaryFooterStateChange={handleStrengthsSummaryFooterStateChange}
-                      onBindConfirm={handleBindStrengthsConfirm}
-                      onComplete={(summary, naturallyGoodAtText, meta = {}) => {
-                        clearReviewFieldError('userIdentity.naturallyGoodAt');
-                        const strengths = (summary?.strengths || [])
-                          .map((item) => String(item || '').trim())
-                          .filter(Boolean);
-                        const skillDomains = capGoodAtList((summary?.skillDomains || [])
-                          .map((item) => String(item || '').trim())
-                          .filter(Boolean), 'skillDomains');
-                        setReviewProfile((prev) => ({
-                          ...prev,
-                          userIdentity: {
-                            ...(prev.userIdentity || {}),
-                            naturallyGoodAt: naturallyGoodAtText || formatNaturallyGoodAtAsText({ strengths }),
-                          },
-                          structuredUserInfo: {
-                            ...(prev.structuredUserInfo || {}),
-                            skillDomains,
-                          },
-                        }));
-                        setAcceptedFields((prev) => ({
-                          ...prev,
-                          ...buildAcceptedSkillDomainFields(skillDomains),
-                        }));
-                        setNaturallyGoodAtUserEdited(Boolean(meta.userEdited));
-                        setManualStrengthsComplete(true);
-                        setStrengthsSummaryFooter({ canConfirm: false, isEditing: false, hasSummary: false });
-                        setReviewDialogError('');
-                        const next = nextManualFillStep(MANUAL_FILL_REVIEW_STEPS.STRENGTHS_COACHING);
-                        if (next != null) setReviewStep(next);
-                      }}
-                    />
-                  </Box>
-                </>
+                </Box>
               )}
-              {reviewStep === MANUAL_FILL_REVIEW_STEPS.WORK_ENVIRONMENT_COACHING && manualFillMode && (
-                <>
-                  {!workEnvironmentSummaryFooter.canConfirm && (
-                    <>
-                      <Typography
-                        variant="body2"
-                        color="text.secondary"
-                        sx={{ mb: { xs: 0.5, sm: 1 }, fontSize: { xs: '0.8125rem', sm: '0.875rem' } }}
-                      >
-                        {t('workEnvironmentCoaching.chat.intro')}
-                      </Typography>
-                      <Divider sx={{ mb: { xs: 1, sm: 2 }, display: { xs: 'none', sm: 'block' } }} />
-                    </>
+              {inManualDomains && (
+                <Box {...reviewFieldAnchorProps('structuredUserInfo.domains')} sx={{ mb: 2.5 }}>
+                  <DomainsSelectionStep
+                    value={reviewIndustryDomainValues}
+                    onChange={handleIndustryDomainsChange}
+                    lang={uiLangCode}
+                    maxItems={getProfileStructuredListMaxItems('domains')}
+                  />
+                  {reviewFieldErrors['structuredUserInfo.domains'] && (
+                    <Typography variant="caption" color="error" sx={{ display: 'block', mt: 1 }}>
+                      {reviewFieldErrors['structuredUserInfo.domains']}
+                    </Typography>
                   )}
-                  <Box {...reviewFieldAnchorProps('userIdentity.workEnvironmentFit')} sx={{ mb: 2.5 }}>
-                    <WorkEnvironmentCoaching
-                      seniority={reviewProfile.seniority || {}}
-                      cvContext={coachingCvContext}
-                      confirmInFooter
-                      initialWorkStyles={resolveWorkEnvironmentInitial(reviewProfile, manualFillCoachingDraft, manualFillCvSnapshot).workStyles}
-                      initialWorkEnvironments={resolveWorkEnvironmentInitial(reviewProfile, manualFillCoachingDraft, manualFillCvSnapshot).workEnvironments}
-                      initialMessages={resolveCoachingInitialMessages(manualFillCoachingDraft, 'workEnvironment')}
-                      initialManualEntry={Boolean(manualFillCoachingDraft?.workEnvironment?.manualEntry)}
-                      onChatPersist={(snapshot) => handleManualFillCoachingPersist('workEnvironment', snapshot)}
-                      onSummaryFooterStateChange={handleWorkEnvironmentSummaryFooterStateChange}
-                      onBindConfirm={handleBindWorkEnvironmentConfirm}
-                      onComplete={(_summary, workEnvironmentFitText, meta = {}) => {
-                        clearReviewFieldError('userIdentity.workEnvironmentFit');
-                        setReviewProfile((prev) => ({
-                          ...prev,
-                          userIdentity: {
-                            ...(prev.userIdentity || {}),
-                            workEnvironmentFit: workEnvironmentFitText,
-                          },
-                        }));
-                        setWorkEnvironmentFitUserEdited(Boolean(meta.userEdited));
-                        setManualWorkEnvironmentComplete(true);
-                        setWorkEnvironmentSummaryFooter({ canConfirm: false, isEditing: false, hasSummary: false });
-                        setReviewDialogError('');
-                        const next = nextManualFillStep(MANUAL_FILL_REVIEW_STEPS.WORK_ENVIRONMENT_COACHING);
-                        if (next != null) setReviewStep(next);
-                      }}
-                    />
-                  </Box>
-                </>
-              )}
-              {reviewStep === MANUAL_FILL_REVIEW_STEPS.WORKING_LIFE_ACHIEVEMENT_COACHING && manualFillMode && (
-                <>
-                  {!workingLifeAchievementSummaryFooter.canConfirm && (
-                    <>
-                      <Typography
-                        variant="body2"
-                        color="text.secondary"
-                        sx={{ mb: { xs: 0.5, sm: 1 }, fontSize: { xs: '0.8125rem', sm: '0.875rem' } }}
-                      >
-                        {t('workingLifeAchievementCoaching.chat.intro')}
-                      </Typography>
-                      <Divider sx={{ mb: { xs: 1, sm: 2 }, display: { xs: 'none', sm: 'block' } }} />
-                    </>
-                  )}
-                  <Box {...reviewFieldAnchorProps('userIdentity.workingLifeAchievement')} sx={{ mb: 2.5 }}>
-                    <WorkingLifeAchievementCoaching
-                      seniority={reviewProfile.seniority || {}}
-                      cvContext={coachingCvContext}
-                      confirmInFooter
-                      initialCareerGoals={resolveWorkingLifeAchievementInitial(reviewProfile, manualFillCoachingDraft, manualFillCvSnapshot).careerGoals}
-                      initialPriorities={resolveWorkingLifeAchievementInitial(reviewProfile, manualFillCoachingDraft, manualFillCvSnapshot).priorities}
-                      initialMessages={resolveCoachingInitialMessages(manualFillCoachingDraft, 'workingLifeAchievement')}
-                      initialManualEntry={Boolean(manualFillCoachingDraft?.workingLifeAchievement?.manualEntry)}
-                      onChatPersist={(snapshot) => handleManualFillCoachingPersist('workingLifeAchievement', snapshot)}
-                      onSummaryFooterStateChange={handleWorkingLifeAchievementSummaryFooterStateChange}
-                      onBindConfirm={handleBindWorkingLifeAchievementConfirm}
-                      onComplete={(_summary, workingLifeAchievementText, meta = {}) => {
-                        clearReviewFieldError('userIdentity.workingLifeAchievement');
-                        setReviewProfile((prev) => ({
-                          ...prev,
-                          userIdentity: {
-                            ...(prev.userIdentity || {}),
-                            workingLifeAchievement: workingLifeAchievementText,
-                          },
-                        }));
-                        setWorkingLifeAchievementUserEdited(Boolean(meta.userEdited));
-                        setManualWorkingLifeAchievementComplete(true);
-                        setWorkingLifeAchievementSummaryFooter({ canConfirm: false, isEditing: false, hasSummary: false });
-                        setReviewDialogError('');
-                        const next = nextManualFillStep(MANUAL_FILL_REVIEW_STEPS.WORKING_LIFE_ACHIEVEMENT_COACHING);
-                        if (next != null) setReviewStep(next);
-                      }}
-                    />
-                  </Box>
-                </>
+                </Box>
               )}
               {inManualTasksResponsibilities && (
                 <Box {...reviewFieldAnchorProps('structuredUserInfo.keyResponsibilities')} sx={{ mb: 2.5 }}>
@@ -4756,8 +4677,10 @@ const DocumentUploadForm = ({
                     selectedSkills={reviewProfile.structuredUserInfo?.skillsInDevelopment || []}
                     onSelectedSkillsChange={handleSkillsToLearnChange}
                     maxSelected={getProfileStructuredListMaxItems('skillsInDevelopment')}
-                    recommendationContextTexts={skillSelectionRecommendationContext}
+                    recommendationContextTexts={learningGoalRecommendationContext}
                     excludeLabels={excludedSkillLabelsForLearning}
+                    anchorLabels={selectedSkillLabelsForLearning}
+                    recommendationPurpose="learning"
                     translationKeyPrefix="skillsToLearnSelection"
                   />
                   {reviewFieldErrors['structuredUserInfo.skillsInDevelopment'] && (
@@ -4989,7 +4912,7 @@ const DocumentUploadForm = ({
                     value={reviewLearningGoalValues}
                     onChange={handleSkillsToLearnChange}
                     maxItems={getProfileStructuredListMaxItems('skillsInDevelopment')}
-                    recommendationContextTexts={skillSelectionRecommendationContext}
+                    recommendationContextTexts={learningGoalRecommendationContext}
                     excludeLabels={excludedSkillLabelsForLearning}
                     translationKeyPrefix="skillsToLearnSelection"
                   />
@@ -5257,8 +5180,8 @@ const DocumentUploadForm = ({
           )}
           {inManualOptionalCv && (
             <>
-              {!optionalCvExtractionComplete && (
-                <Button onClick={handleManualFillOptionalCvSkip} disabled={savingReviewActive || uploading}>
+              {optionalCvShowDropzone && (
+                <Button onClick={handleManualFillOptionalCvSkip} disabled={savingReviewActive}>
                   {t('profileCreation.manualFill.optionalCv.skipCta')}
                 </Button>
               )}
@@ -5266,6 +5189,7 @@ const DocumentUploadForm = ({
                 onClick={() => void handleManualFillOptionalCvContinue()}
                 variant="contained"
                 disabled={savingReviewActive || uploading || !manualOptionalCvCanContinue}
+                startIcon={optionalCvProfilePrepPending ? <CircularProgress size={16} color="inherit" /> : null}
               >
                 {(cvPipelinePhase === 'failed' || cvPollFailedDocId || cvPollTimedOutDocId)
                   ? t('profileCreation.manualFill.optionalCv.continueWithoutCvCta')
@@ -5283,46 +5207,31 @@ const DocumentUploadForm = ({
                 || (reviewStep === 2 && !manualFillMode && (structuredReviewLoading || !structuredExtractionReady))
                 || (reviewStep === 4 && !step3FollowUpsAnsweredFully)
                 || (manualFillMode && reviewStep === 5 && !step3SeniorityComplete)
-                || (showWorkEnjoySummaryConfirm && (
-                  workEnjoySummaryFooter.isEditing || !workEnjoySummaryFooter.hasActivities
+                || (showDesiredWorkSummaryConfirm && (
+                  desiredWorkSummaryFooter.isEditing || !desiredWorkSummaryFooter.hasSummary
                 ))
-                || (showTopicsSummaryConfirm && (
-                  topicsSummaryFooter.isEditing || !topicsSummaryFooter.hasSummary
-                ))
-                || (showStrengthsSummaryConfirm && (
-                  strengthsSummaryFooter.isEditing || !strengthsSummaryFooter.hasSummary
-                ))
-                || (showWorkEnvironmentSummaryConfirm && (
-                  workEnvironmentSummaryFooter.isEditing || !workEnvironmentSummaryFooter.hasSummary
-                ))
-                || (showWorkingLifeAchievementSummaryConfirm && (
-                  workingLifeAchievementSummaryFooter.isEditing || !workingLifeAchievementSummaryFooter.hasSummary
-                ))
+                || (inManualProfilePath && (profilePathSeedPending || !profilePathReady))
+                || (inManualStrengths && !reviewProfileHasStrengths(reviewProfile))
+                || (inManualDomains && !reviewProfileHasDomains(reviewProfile))
                 || (inManualTasksResponsibilities && !reviewProfileHasKeyResponsibilities(reviewProfile))
                 || (inManualSkillsSelection && !reviewProfileHasSelectedSkill(reviewProfile))
                 || (inManualSkillsToLearn && !reviewProfileHasSkillsInDevelopment(reviewProfile))
               }
               startIcon={
-                (reviewContinueBusy || (reviewStep === 2 && !manualFillMode && structuredReviewLoading))
+                (reviewContinueBusy
+                  || profilePathSeedPending
+                  || (reviewStep === 2 && !manualFillMode && structuredReviewLoading))
                   ? <CircularProgress size={16} color="inherit" />
                   : null
               }
             >
               {reviewContinueBusy
                 ? t('documentUpload.review.analyzing')
-                : showWorkEnjoySummaryConfirm
-                  ? t('workEnjoyCoaching.summary.confirmCta')
-                  : showTopicsSummaryConfirm
-                    ? t('topicsIndustriesCoaching.summary.confirmCta')
-                    : showStrengthsSummaryConfirm
-                      ? t('naturallyGoodAtCoaching.summary.confirmCta')
-                      : showWorkEnvironmentSummaryConfirm
-                        ? t('workEnvironmentCoaching.summary.confirmCta')
-                      : showWorkingLifeAchievementSummaryConfirm
-                        ? t('workingLifeAchievementCoaching.summary.confirmCta')
-                      : reviewStep === 2 && !manualFillMode && (structuredReviewLoading || !structuredExtractionReady)
-                      ? t('documentUpload.review.structuredLoading')
-                      : t('documentUpload.common.continue')}
+                : showDesiredWorkSummaryConfirm
+                  ? t('desiredWorkCoaching.summary.confirmCta')
+                  : reviewStep === 2 && !manualFillMode && (structuredReviewLoading || !structuredExtractionReady)
+                    ? t('documentUpload.review.structuredLoading')
+                    : t('documentUpload.common.continue')}
             </Button>
           ) : (
             <Button

@@ -5,8 +5,18 @@
  * Exploration computation runs for any meaningful change (≥ MEANINGFUL floor).
  */
 
-/** Minimum changeScore before any exploration computation runs. */
-const EXPLORATION_MEANINGFUL_CHANGE_SCORE = 5;
+/**
+ * Change-score that fills the Discover progress bar and unlocks the next roles.
+ * Sized above one typical activity (a confidence nudge is a few points, a new
+ * puzzle piece is 12) so the bar moves through intermediate percents.
+ */
+const EXPLORATION_MEANINGFUL_CHANGE_SCORE = 20;
+
+/**
+ * Unranked Discover roles from later unlocks join the waiting set until this
+ * many roles are waiting. Further unlocks wait until the user finishes ranking.
+ */
+const EXPLORATION_PENDING_ROLE_CAP = 15;
 
 /**
  * Bands evaluated highest minChangeScore first.
@@ -79,6 +89,7 @@ const EXPLORATION_PRESENTATION_FATIGUE = Object.freeze({
 
 module.exports = {
   EXPLORATION_MEANINGFUL_CHANGE_SCORE,
+  EXPLORATION_PENDING_ROLE_CAP,
   EXPLORATION_PRESENTATION_BANDS,
   EXPLORATION_PRESENTATION_FATIGUE,
 };

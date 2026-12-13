@@ -6,7 +6,6 @@ import {
   CardContent,
   Chip,
   Button,
-  Tooltip,
   CircularProgress,
   Divider,
 } from '@mui/material';
@@ -44,23 +43,14 @@ function SkillDomainsSection({ items, visibleItems, unfolded, showAll, onToggle,
       </Typography>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
         {visibleItems.map((domain, index) => (
-          <Tooltip
-            key={index}
-            title={Array.isArray(domain.items) && domain.items.length > 0
-              ? t('details.roleSections.includes', {
-                items: domain.items.map((item) => item.label || item.key || '').filter(Boolean).join(', '),
-              })
-              : ''}
-            arrow
-          >
-            <Chip
-              label={domain.label || domain.domain}
-              color="primary"
-              variant="outlined"
-              size="small"
-              sx={WRAP_CHIP_LABEL_SX}
-            />
-          </Tooltip>
+          <Chip
+            key={domain.key || domain.domain || domain.label || index}
+            label={domain.label || domain.domain}
+            color="primary"
+            variant="outlined"
+            size="small"
+            sx={WRAP_CHIP_LABEL_SX}
+          />
         ))}
       </Box>
       {onToggle ? (

@@ -21,6 +21,7 @@
 const crypto = require('crypto');
 const logger = require('../../../utils/logger');
 const { IDENTITY_PIPELINE_MODES } = require('../../../../constants/identityPipelineModes');
+const { EXPLORATION_PENDING_ROLE_CAP } = require('../../../../constants/explorationPresentationConfig');
 const { IDENTITY_PIPELINE_EVENTS } = require('./identityEventBus');
 const { emitIdentityEvent } = require('./identityEventBus');
 
@@ -29,7 +30,10 @@ const { createCurrentSnapshotStep } = require('./steps/createCurrentSnapshotStep
 const { evaluateExplorationGateStep } = require('./steps/evaluateExplorationGateStep');
 const { runJobMatchingStep } = require('./steps/runJobMatchingStep');
 const { generateExplorationStep } = require('./steps/generateExplorationStep');
-const { storeExplorationSessionStep } = require('./steps/storeExplorationSessionStep');
+const {
+  storeExplorationSessionStep,
+  appendExplorationJobsToSession,
+} = require('./steps/storeExplorationSessionStep');
 const { saveIdentitySnapshotStep } = require('./steps/saveIdentitySnapshotStep');
 const { getUnreadExplorationSession } = require('./explorationSessionService');
 const {
@@ -67,9 +71,9 @@ function resolveExplorationMode(previousSnapshot) {
  * is the intended UX until roles can be delivered or the user consumes a
  * successful delivery (baseline reset on mark-seen).
  *
- * Successful `completed` sessions also do **not** advance the baseline here —
- * reset happens when the user consumes the delivered roles
- * (`resetExplorationProgressBaseline` on mark-seen / consume).
+ * A successful delivery that is still under the pending-role cap advances the
+ * baseline in the caller, so later identity changes can append more roles to
+ * the same unread set. Mark-seen still resets the baseline when ranking ends.
  *
  * @param {{
  *   previousSnapshot: object|null|undefined,
@@ -81,6 +85,10 @@ function resolveExplorationMode(previousSnapshot) {
  * }} options
  * @returns {boolean}
  */
+function pendingJobCount(session) {
+  return Array.isArray(session?.explorationJobs) ? session.explorationJobs.length : 0;
+}
+
 function shouldPersistExplorationBaseline(options = {}) {
   if (!options.previousSnapshot) return true;
   // While locked, only reseed when identity actually moved. Identical baselines
@@ -125,9 +133,14 @@ async function runIdentityExplorationPipeline(options = {}) {
   });
 
   try {
-    // Never stack another Discover delivery while one is still unread.
+    // Keep adding roles to an unread Discover set until the cap. At the cap,
+    // further unlocks wait until the user finishes ranking.
     const pendingUnread = await getUnreadExplorationSession(userId);
-    if (pendingUnread) {
+    const pendingCount = pendingJobCount(pendingUnread);
+    const appendToSession = pendingUnread && pendingCount < EXPLORATION_PENDING_ROLE_CAP
+      ? pendingUnread
+      : null;
+    if (pendingUnread && !appendToSession) {
       const session = await storeExplorationSessionStep({
         userId,
         pipelineId,
@@ -136,7 +149,8 @@ async function runIdentityExplorationPipeline(options = {}) {
         reasons: [],
         triggerLevel: 'none',
         explanation:
-          'Skipped because an unread role-suggestion delivery is still waiting for the user.',
+          'Skipped because the unread role suggestions are already at the maximum of '
+          + `${EXPLORATION_PENDING_ROLE_CAP}.`,
         explorationJobs: [],
         deltaMatchCount: 0,
         rolePoolSize: 0,
@@ -347,6 +361,7 @@ async function runIdentityExplorationPipeline(options = {}) {
         pipelineId,
         status: result.status,
         changeScore: result.changeScore,
+        threshold: change.gate?.threshold ?? null,
         sessionId: result.sessionId,
         jobCount: 0,
         explorationMode,
@@ -445,6 +460,10 @@ async function runIdentityExplorationPipeline(options = {}) {
       return result;
     }
 
+    const slotLimit = appendToSession
+      ? EXPLORATION_PENDING_ROLE_CAP - pendingJobCount(appendToSession)
+      : EXPLORATION_PENDING_ROLE_CAP;
+
     const exploration = await generateExplorationStep({
       userId,
       pipelineId,
@@ -457,10 +476,19 @@ async function runIdentityExplorationPipeline(options = {}) {
       recentlyRatedJobIds: options.recentlyRatedJobIds,
       acceptedJobIds: options.acceptedJobIds,
       explorationSize: change.gate?.explorationSize,
+      jobSlotLimit: slotLimit,
       gate: change.gate,
     });
 
-    if (!exploration.explorationJobs.length) {
+    const appended = appendToSession && exploration.explorationJobs.length
+      ? await appendExplorationJobsToSession({
+        userId,
+        sessionId: appendToSession._id,
+        explorationJobs: exploration.explorationJobs,
+      })
+      : null;
+
+    if (!exploration.explorationJobs.length || (appended && appended.added === 0)) {
       const session = await storeExplorationSessionStep({
         userId,
         pipelineId,
@@ -524,32 +552,39 @@ async function runIdentityExplorationPipeline(options = {}) {
       return result;
     }
 
-    const session = await storeExplorationSessionStep({
-      userId,
-      pipelineId,
-      status: 'completed',
-      changeScore: change.changeScore,
-      reasons: change.reasons,
-      triggerLevel: exploration.triggerLevel,
-      explanation: exploration.explanation,
-      gate: {
-        ...change.gate,
-        ranking: exploration.ranking,
-      },
-      explorationJobs: exploration.explorationJobs,
-      deltaMatchCount: deltaJobMatches.length,
-      rolePoolSize,
-      language,
-      triggerSource,
-    });
+    let session;
+    let accumulatedJobCount;
+    if (appended && appended.added > 0) {
+      session = appended.session;
+      accumulatedJobCount = appended.jobCount;
+    } else {
+      session = await storeExplorationSessionStep({
+        userId,
+        pipelineId,
+        status: 'completed',
+        changeScore: change.changeScore,
+        reasons: change.reasons,
+        triggerLevel: exploration.triggerLevel,
+        explanation: exploration.explanation,
+        gate: {
+          ...change.gate,
+          ranking: exploration.ranking,
+        },
+        explorationJobs: exploration.explorationJobs,
+        deltaMatchCount: deltaJobMatches.length,
+        rolePoolSize,
+        language,
+        triggerSource,
+      });
+      accumulatedJobCount = pendingJobCount(session);
+    }
 
+    // Room left under the cap: start the next accumulation cycle now, while
+    // the unread roles stay waiting. At the cap the baseline stays put so the
+    // bar does not offer another unlock that cannot add roles.
     if (
       !options.skipSaveSnapshot
-      && shouldPersistExplorationBaseline({
-        previousSnapshot,
-        sessionStatus: session.status,
-        shouldExplore: true,
-      })
+      && accumulatedJobCount < EXPLORATION_PENDING_ROLE_CAP
     ) {
       await saveIdentitySnapshotStep({ userId, pipelineId, currentSnapshot });
     }
@@ -582,7 +617,7 @@ async function runIdentityExplorationPipeline(options = {}) {
       pipelineId,
       status: result.status,
       triggerLevel: result.triggerLevel,
-      jobCount: result.explorationJobs.length,
+      jobCount: accumulatedJobCount,
       changeScore: result.changeScore,
       sessionId: result.sessionId,
       explorationMode,
@@ -594,7 +629,7 @@ async function runIdentityExplorationPipeline(options = {}) {
       explorationMode,
       status: result.status,
       triggerLevel: result.triggerLevel,
-      jobCount: result.explorationJobs.length,
+      jobCount: accumulatedJobCount,
       changeScore: result.changeScore,
       durationMs: result.durationMs,
     });

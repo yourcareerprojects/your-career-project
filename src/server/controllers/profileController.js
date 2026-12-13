@@ -4,8 +4,10 @@ const CareerPathPlan = require('../models/CareerPathPlan');
 const {
   getCachedProfileResponse,
   setCachedProfileResponse,
+  evictProfileResponseCacheForUser,
 } = require('../services/profileGetResponseCache');
 const { getDisplayLimits } = require('../config/displayLimits');
+const { isCvDocumentType } = require('../../constants/documentTypes');
 const { validationResult } = require('express-validator');
 const fs = require('fs');
 const path = require('path');
@@ -32,6 +34,7 @@ const {
 } = require('../services/careerIdentity/scheduleIdentityExplorationAfterActivity');
 const {
   ensureExplorationAccumulationUnlocked,
+  isExplorationAccumulationUnlocked,
 } = require('../services/careerIdentity/explorationUnlockService');
 const identityEngine = require('../services/careerIdentity/identityEngine');
 const {
@@ -55,10 +58,6 @@ const {
   PLACEHOLDER: WHO_ARE_YOU_PLACEHOLDER,
   generateWhoAreYouNarratives,
 } = require('../services/jobAnalysis/whoAreYouNarrativeGenerator');
-const {
-  PLACEHOLDER: WHO_ARE_YOU_IDENTITY_PLACEHOLDER,
-  generateWhoAreYouIdentityEmbeddingText,
-} = require('../services/jobAnalysis/whoAreYouIdentityEmbeddingTextGenerator');
 const { evaluateProfileReviewFollowUps } = require('../services/jobAnalysis/inputQualityDiagnosisService');
 const { normalizeCoachingCvContext } = require('../services/profile/coachingCvContext');
 const { advanceWorkEnjoyCoaching } = require('../services/profile/workEnjoyCoachingService');
@@ -66,6 +65,19 @@ const { advanceTopicsIndustriesCoaching } = require('../services/profile/topicsI
 const { advanceNaturallyGoodAtCoaching } = require('../services/profile/naturallyGoodAtCoachingService');
 const { advanceWorkEnvironmentCoaching } = require('../services/profile/workEnvironmentCoachingService');
 const { advanceWorkingLifeAchievementCoaching } = require('../services/profile/workingLifeAchievementCoachingService');
+const { advanceValuesCoaching } = require('../services/profile/valuesCoachingService');
+const { normalizeValuesReflectionLines } = require('../../constants/valuesReflection');
+const { advanceDesiredWorkCoaching } = require('../services/profile/desiredWorkCoachingService');
+const { normalizeDesiredWorkReflectionLines } = require('../../constants/desiredWorkReflection');
+const { clearOnboardingProfilePath } = require('../services/careerPuzzle/puzzleSeedService');
+const { advanceLearningCoaching } = require('../services/profile/learningCoachingService');
+const { normalizeLearningReflectionLines } = require('../../constants/learningReflection');
+const { advanceFutureLifeCoaching } = require('../services/profile/futureLifeCoachingService');
+const { normalizeFutureLifeReflectionLines } = require('../../constants/futureLifeReflection');
+const { advanceRoleModelCoaching } = require('../services/profile/roleModelCoachingService');
+const { normalizeRoleModelReflectionLines } = require('../../constants/roleModelReflection');
+const { advanceSlowdownCoaching } = require('../services/profile/slowdownCoachingService');
+const { normalizeSlowdownReflectionLines } = require('../../constants/slowdownReflection');
 const { advanceCareerPathCoaching, normalizeRole } = require('../services/profile/careerPathCoachingService');
 const {
   scheduleCareerPathEnrichmentPrefetch,
@@ -73,7 +85,11 @@ const {
 const { applyLocalizedFieldsToCareerPathPayload } = require('../utils/localizedResponse');
 const { resolveEvaluationFlowRoles, areBothSimulationRankingsComplete } = require('../utils/evaluationFlowRoles');
 const {
-  mergeLocalizedCareerPathStep,
+  isRankedOverviewRole,
+  presentSimulationRoleForClient,
+} = require('../services/simulation/simulationResultPresentation');
+const {
+  buildLocalizedSkillsResponses,
   listDistinctRoleSkillsForSelection,
   searchRoleSkillsForSelection,
   resolveRoleSkillsForSelection,
@@ -85,7 +101,6 @@ const { translateStructured } = require('../services/ai/translateStructured');
 const { getOrCreateRoleFitExplanation } = require('../services/roleFitExplanation/getOrCreateRoleFitExplanation');
 const {
   buildMergedStructuredPayloadForNormalization,
-  buildMergedUserIdentity,
   normalizeSeniorityFields,
   applySeniorityToUser,
   readSeniorityFromProfile,
@@ -282,17 +297,88 @@ function overlayStepFromCareerPathDoc(step, lang, careerPathMaps) {
 }
 
 /**
- * Localize embedded i18n on title/description, then resolve skill + skill-domain labels for `lang`
- * (Skill collection + domain i18n). Must not run `applyLocalizedFieldsToCareerPathList` for domains first,
- * or domain objects become strings and `buildLocalizedSkillsResponse` cannot run.
- * @param {{ byEsco: Map, byId: Map }|null} [careerPathMaps] — from `buildCareerPathDocMapsForSteps` for title/description overlay
+ * Attach one batched skill-label result onto a step.
+ * Skill domains stay objects here so label resolution can still read them.
+ * @param {object} step
+ * @param {object|null|undefined} skillsPayload
+ * @returns {object}
+ */
+function applyLocalizedSkillPayload(step, skillsPayload) {
+  if (!skillsPayload) return step;
+  return {
+    ...step,
+    requiredSkills: skillsPayload.requiredSkills,
+    optionalSkills: skillsPayload.optionalSkills,
+    skillDomains: skillsPayload.skillDomains,
+    skillModel: step.skillModel && typeof step.skillModel === 'object' ? {
+      ...step.skillModel,
+      core_skills: (skillsPayload.requiredSkills || []).map((skill) => skill.label),
+      optional_skills: (skillsPayload.optionalSkills || []).map((skill) => skill.label),
+    } : step.skillModel,
+  };
+}
+
+/**
+ * Localize many career-path-shaped steps with one skill-label query.
+ * Roles already on the PuzzleJOB overview skip that query: the list only
+ * shows their titles, and opening a role loads its skills then.
+ * @param {object[]} steps
+ * @param {string} language
+ * @param {{ byEsco: Map, byId: Map }|null} [careerPathMaps]
+ * @returns {Promise<object[]>}
+ */
+async function localizeCareerPathShapedSteps(steps, language, careerPathMaps = null) {
+  const list = Array.isArray(steps) ? steps : [];
+  const lang = language || 'en';
+  const prepared = list.map((step) => {
+    if (!step || typeof step !== 'object') return step;
+    const withI18nText = applyLocalizedFieldsToCareerPathPayload(step, lang, { includeSkillDomains: false });
+    return overlayStepFromCareerPathDoc(withI18nText, lang, careerPathMaps);
+  });
+
+  const skillIndexes = [];
+  prepared.forEach((step, index) => {
+    if (!step || typeof step !== 'object') return;
+    if (isRankedOverviewRole(step)) return;
+    skillIndexes.push(index);
+  });
+
+  let localizedSkills = [];
+  if (skillIndexes.length) {
+    try {
+      localizedSkills = await buildLocalizedSkillsResponses(
+        skillIndexes.map((index) => prepared[index]),
+        lang,
+        console,
+        { allowMissingKeys: true }
+      );
+    } catch (err) {
+      console.warn(`[localizeCareerPathShapedSteps] ${err.message}`);
+      localizedSkills = skillIndexes.map(() => null);
+    }
+  }
+
+  const skillByIndex = new Map();
+  skillIndexes.forEach((index, position) => {
+    skillByIndex.set(index, localizedSkills[position] || null);
+  });
+
+  return prepared.map((step, index) => {
+    if (!step || typeof step !== 'object') return step;
+    const withSkills = skillByIndex.has(index)
+      ? applyLocalizedSkillPayload(step, skillByIndex.get(index))
+      : step;
+    return presentSimulationRoleForClient(withSkills);
+  });
+}
+
+/**
+ * Localize title/description and, for a role still being rated, skill labels.
+ * @param {{ byEsco: Map, byId: Map }|null} [careerPathMaps]
  */
 async function localizeOneCareerPathShapedStep(step, language, careerPathMaps = null) {
-  if (!step || typeof step !== 'object') return step;
-  const lang = language || 'en';
-  const withI18nText = applyLocalizedFieldsToCareerPathPayload(step, lang, { includeSkillDomains: false });
-  const merged = await mergeLocalizedCareerPathStep(withI18nText, lang);
-  return overlayStepFromCareerPathDoc(merged, lang, careerPathMaps);
+  const [localized] = await localizeCareerPathShapedSteps([step], language, careerPathMaps);
+  return localized;
 }
 
 /** Persist roles[] + flags only; derived dual lists / ranked boards are client-normalized on read. */
@@ -343,27 +429,25 @@ async function localizeSimulationResults(results, language) {
     ...efRolesRaw,
   ];
   const careerPathMaps = await buildCareerPathDocMapsForSteps(allStepsForCareerPath);
-
-  const localizedNext = await Promise.all(
-    nextRaw.map((s) => localizeOneCareerPathShapedStep(s, normalizedLanguage, careerPathMaps))
+  const localizedAll = await localizeCareerPathShapedSteps(
+    allStepsForCareerPath,
+    normalizedLanguage,
+    careerPathMaps
   );
-  const localizedOutside = await Promise.all(
-    outsideRaw.map((s) => localizeOneCareerPathShapedStep(s, normalizedLanguage, careerPathMaps))
-  );
-  const localizedPrioritizedNext = await Promise.all(
-    prioritizedNextRaw.map((s) => localizeOneCareerPathShapedStep(s, normalizedLanguage, careerPathMaps))
-  );
-  const localizedPrioritizedOutside = await Promise.all(
-    prioritizedOutsideRaw.map((s) => localizeOneCareerPathShapedStep(s, normalizedLanguage, careerPathMaps))
-  );
+  let localizedCursor = 0;
+  const takeLocalized = (count) => {
+    const slice = localizedAll.slice(localizedCursor, localizedCursor + count);
+    localizedCursor += count;
+    return slice;
+  };
+  const localizedNext = takeLocalized(nextRaw.length);
+  const localizedOutside = takeLocalized(outsideRaw.length);
+  const localizedPrioritizedNext = takeLocalized(prioritizedNextRaw.length);
+  const localizedPrioritizedOutside = takeLocalized(prioritizedOutsideRaw.length);
+  const locRoles = takeLocalized(efRolesRaw.length);
 
   let localizedEvalFlow;
   if (evalFlow) {
-    const locRoles = efRolesRaw.length
-      ? await Promise.all(
-          efRolesRaw.map((s) => localizeOneCareerPathShapedStep(s, normalizedLanguage, careerPathMaps))
-        )
-      : [];
     localizedEvalFlow = stripDerivedEvaluationViews({
       ...evalFlow,
       roles: locRoles,
@@ -892,8 +976,6 @@ async function normalizeWhoAreYouForStorage(
     const placeholderSummary = JSON.stringify(Array(5).fill(WHO_ARE_YOU_PLACEHOLDER));
     if (summaryText !== placeholderSummary) changed = true;
     summaryText = placeholderSummary;
-    if (identityEmbeddingText !== WHO_ARE_YOU_IDENTITY_PLACEHOLDER) changed = true;
-    identityEmbeddingText = WHO_ARE_YOU_IDENTITY_PLACEHOLDER;
   } else {
     const parsed = parseWhoAreYouNarratives(summaryText);
     const currentSummaryIsPlaceholder = !currentSummary || parsed.every((value) => value === WHO_ARE_YOU_PLACEHOLDER);
@@ -975,14 +1057,6 @@ async function normalizeWhoAreYouForStorage(
           previousRawAnswers,
         });
       }
-      changed = true;
-    }
-    const needsIdentityGeneration = !deferLlm && (forceRegenerate || !currentIdentityEmbeddingText);
-    if (needsIdentityGeneration) {
-      identityEmbeddingText = await generateWhoAreYouIdentityEmbeddingText(rawAnswers);
-      changed = true;
-    } else if (deferLlm && (forceRegenerate || !currentIdentityEmbeddingText)) {
-      identityEmbeddingText = WHO_ARE_YOU_IDENTITY_PLACEHOLDER;
       changed = true;
     }
   }
@@ -1207,75 +1281,81 @@ const getPrioritizedItemByPosition = async ({ userId, simulationId, category, po
 /** Minimum profile completion (%) to run simulation — matches Profile page threshold. */
 const MIN_SIMULATION_PROFILE_COMPLETION_PCT = 85;
 
+/** Checklist items that make up `overall`. Each filled item has equal weight. */
+const PROFILE_COMPLETION_ITEM_KEYS = [
+  'desiredWork',
+  'skillDomains',
+  'domains',
+  'keyResponsibilities',
+  'skills',
+  'skillsInDevelopment',
+  'currentStatus',
+  'yearsOfExperience',
+  'highestDegree',
+  'mostSeniorWorkExperience',
+  'documents',
+];
+
+function profileCompletionFlag(filled) {
+  return filled ? 100 : 0;
+}
+
+function hasFilledSeniorityText(value) {
+  return Boolean(String(value || '').trim());
+}
+
+function hasFilledYearsOfExperience(value) {
+  return value !== undefined && value !== null && value !== '';
+}
+
+function hasDesiredWorkAnswer(profile) {
+  const lines = profile?.desiredWorkReflection?.lines;
+  if (!Array.isArray(lines)) return false;
+  return lines.some((line) => String(line || '').trim());
+}
+
+function hasCvUpload(documents) {
+  if (!Array.isArray(documents)) return false;
+  return documents.some((doc) => doc && isCvDocumentType(doc.type));
+}
+
 /**
- * Profile completion for gating and UI. Display name is not included (set at account creation).
- * Profile picture does not affect `overall`.
- * If there is no uploaded document, `overall` is capped at MIN_SIMULATION_PROFILE_COMPLETION_PCT (same as
- * simulation minimum, currently 85%) even when seniority / structured / identity are complete.
+ * Profile completion for gating and UI. Display name and profile picture are not included.
+ * The five who-are-you coachings are not included.
+ * Each checklist item counts equally: desired work, strengths, industries, tasks,
+ * skills, learning goals, the four seniority fields, and a CV upload.
  *
  * @param {object} profile - user.profile (may be undefined)
- * @returns {{ overall: number, seniority: number, structuredUserInfo: number, userIdentity: number, documents: number }}
+ * @returns {object} overall plus 0 or 100 for each checklist item
  */
 function computeProfileCompletion(profile) {
   const p = profile || {};
+  const senioritySource = p.seniority || {};
+  const structured = p.structuredUserInfo || {};
 
-  const calculateDocumentsCompletion = () => {
-    if (!p.documents) return 0;
-    return p.documents.length > 0 ? 100 : 0;
+  const items = {
+    desiredWork: profileCompletionFlag(hasDesiredWorkAnswer(p)),
+    skillDomains: profileCompletionFlag(readDimensionRawItems(structured.skillDomains).length > 0),
+    domains: profileCompletionFlag(resolveDomainsFromStructuredInfo(structured).length > 0),
+    keyResponsibilities: profileCompletionFlag(readDimensionRawItems(structured.keyResponsibilities).length > 0),
+    skills: profileCompletionFlag(readDimensionRawItems(structured.skills).length > 0),
+    skillsInDevelopment: profileCompletionFlag(readDimensionRawItems(structured.skillsInDevelopment).length > 0),
+    currentStatus: profileCompletionFlag(hasFilledSeniorityText(senioritySource.currentStatus)),
+    yearsOfExperience: profileCompletionFlag(hasFilledYearsOfExperience(senioritySource.yearsOfExperience)),
+    highestDegree: profileCompletionFlag(hasFilledSeniorityText(senioritySource.highestDegree)),
+    mostSeniorWorkExperience: profileCompletionFlag(hasFilledSeniorityText(senioritySource.mostSeniorWorkExperience)),
+    documents: profileCompletionFlag(hasCvUpload(p.documents)),
   };
 
-  const calculateSeniorityCompletion = () => {
-    const seniority = p.seniority || {};
-    let filled = 0;
-    const total = 4;
-    if (seniority.currentStatus) filled++;
-    if (seniority.yearsOfExperience !== undefined && seniority.yearsOfExperience !== null) filled++;
-    if (seniority.highestDegree) filled++;
-    if (seniority.mostSeniorWorkExperience) filled++;
-    return total > 0 ? Math.round((filled / total) * 100) : 0;
-  };
-
-  const calculateStructuredUserInfoCompletion = () => {
-    const s = p.structuredUserInfo || {};
-    let filled = 0;
-    const total = 5;
-    if (readDimensionRawItems(s.skillDomains).length > 0) filled++;
-    if (readDimensionRawItems(s.skills).length > 0) filled++;
-    if (readDimensionRawItems(s.skillsInDevelopment).length > 0) filled++;
-    if (readDimensionRawItems(s.keyResponsibilities).length > 0) filled++;
-    if (resolveDomainsFromStructuredInfo(s).length > 0) filled++;
-    return Math.round((filled / total) * 100);
-  };
-
-  const calculateUserIdentityCompletion = () => {
-    const u = normalizeUserIdentityAnswers(p.userIdentityAnswers || {});
-    let filled = 0;
-    const total = USER_IDENTITY_ANSWER_KEYS.length;
-    for (const k of USER_IDENTITY_ANSWER_KEYS) {
-      if (u[k]) filled++;
-    }
-    return Math.round((filled / total) * 100);
-  };
-
-  const seniority = calculateSeniorityCompletion();
-  const structuredUserInfo = calculateStructuredUserInfoCompletion();
-  const userIdentity = calculateUserIdentityCompletion();
-  const documents = calculateDocumentsCompletion();
-
-  const baseOverall = Math.round(
-    (seniority + structuredUserInfo + userIdentity) / 3
+  const filled = PROFILE_COMPLETION_ITEM_KEYS.reduce(
+    (count, key) => count + (items[key] === 100 ? 1 : 0),
+    0
   );
-  const hasUploadedDocument = documents >= 100;
-  const overall = hasUploadedDocument
-    ? baseOverall
-    : Math.min(baseOverall, MIN_SIMULATION_PROFILE_COMPLETION_PCT);
+  const overall = Math.round((filled / PROFILE_COMPLETION_ITEM_KEYS.length) * 100);
 
   return {
     overall,
-    seniority,
-    structuredUserInfo,
-    userIdentity,
-    documents,
+    ...items,
   };
 }
 
@@ -1289,6 +1369,7 @@ exports.__careerSimulationDepsForEngine = Object.freeze({
   attachDeterministicStepIdsToPrioritizedLists,
   buildCareerPathDocMapsForSteps,
   localizeOneCareerPathShapedStep,
+  localizeCareerPathShapedSteps,
   logControllerError,
   ALGORITHM_VERSION,
   SCORING_VERSION,
@@ -1955,10 +2036,13 @@ exports.updateLastSimulationResult = async (req, res) => {
     user.markModified('lastSimulationResult');
     await user.save();
 
-    // Unlock exploration accumulation once both rankings are done so the
-    // progress card starts at 0% (onboarding identity growth must not count).
-    // Refresh identity first so simulation ratings are in the baseline.
-    if (areBothSimulationRankingsComplete(storedResults.evaluationFlow)) {
+    // The first time both rankings are done, fold those ratings into the
+    // identity baseline. Later overview saves already have that stamp, so they
+    // do not recompute identity for every stored role.
+    if (
+      areBothSimulationRankingsComplete(storedResults.evaluationFlow)
+      && !(await isExplorationAccumulationUnlocked(userId))
+    ) {
       try {
         const language = req.language === 'en' ? 'en' : 'de';
         const identity = await identityEngine.forceRefreshIdentity(userId, {
@@ -1974,14 +2058,8 @@ exports.updateLastSimulationResult = async (req, res) => {
       }
     }
 
-    const localizedResults = await localizeSimulationResults(
-      user.lastSimulationResult.results,
-      req.language
-    );
-
     return res.json({
       success: true,
-      results: localizedResults,
       date: user.lastSimulationResult.date,
     });
   } catch (err) {
@@ -2020,20 +2098,16 @@ exports.updateCareerSimulationInputs = async (req, res) => {
       }
     );
 
-    const normalizedUserIdentity = normalizeUserIdentityAnswers({
-      ...(user.profile.careerSimulationInputs?.userIdentity &&
-      typeof user.profile.careerSimulationInputs.userIdentity === 'object'
-        ? user.profile.careerSimulationInputs.userIdentity
-        : {}),
-      ...(userIdentity && typeof userIdentity === 'object' ? userIdentity : {}),
-    });
+    const storedIdentity = normalizeUserIdentityAnswers(user.profile.userIdentityAnswers || {});
+    const incomingIdentity = normalizeUserIdentityAnswers(userIdentity || {});
+    const normalizedUserIdentity = normalizeUserIdentityAnswers(
+      USER_IDENTITY_ANSWER_KEYS.reduce((acc, key) => {
+        acc[key] = incomingIdentity[key] || storedIdentity[key] || '';
+        return acc;
+      }, {})
+    );
     if (!user.profile.userIdentityAnswers || typeof user.profile.userIdentityAnswers !== 'object') {
       user.profile.userIdentityAnswers = {};
-    }
-    if (USER_IDENTITY_ANSWER_KEYS.some((k) => !normalizedUserIdentity[k])) {
-      return res.status(400).json({
-        error: 'All five user identity answers are required.',
-      });
     }
     Object.assign(user.profile.userIdentityAnswers, normalizedUserIdentity);
     user.markModified('profile.userIdentityAnswers');
@@ -2655,6 +2729,489 @@ exports.postWorkingLifeAchievementCoaching = async (req, res) => {
 };
 
 /**
+ * POST body: { seniority, messages?: { role, content }[], cvContext? }
+ * Next values question, or a summary list. Does not persist.
+ */
+exports.postValuesCoaching = async (req, res) => {
+  try {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const seniority = body.seniority && typeof body.seniority === 'object' ? body.seniority : null;
+    if (!seniority) {
+      return res.status(400).json({ success: false, error: 'seniority is required' });
+    }
+    const explicitLang = body.lang || req.query?.lang || req.query?.language;
+    const result = await advanceValuesCoaching({
+      seniority,
+      messages: body.messages,
+      cvContext: normalizeCoachingCvContext(body.cvContext),
+      lang: explicitLang || req.language || 'de',
+    });
+    res.json({ success: true, ...result });
+  } catch (err) {
+    logControllerError('postValuesCoaching', err);
+    const status = /too many|answer the current/i.test(String(err.message || '')) ? 400 : 500;
+    res.status(status).json({
+      success: false,
+      error: status === 400 ? err.message : 'Failed to run values coaching',
+      details: err.message,
+    });
+  }
+};
+
+/**
+ * PUT body: { lines: string[] }
+ * Stores the PuzzleYOU values tile. Does not touch identity answers or embeddings.
+ */
+exports.updateValuesReflection = async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({
+        message: 'Validation failed',
+        errors: errors.array(),
+      });
+    }
+    const lines = normalizeValuesReflectionLines(req.body.lines);
+    if (lines.length === 0) {
+      return res.status(400).json({ success: false, error: 'At least one value is required' });
+    }
+    const user = await User.findById(req.user.userId);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    user.profile = user.profile || {};
+    user.profile.valuesReflection = {
+      lines,
+      updatedAt: new Date(),
+    };
+    user.markModified('profile.valuesReflection');
+    await user.save();
+    scheduleIdentityExplorationAfterActivity(req.user.userId, {
+      language: req.language,
+      continueWhileUnread: true,
+    });
+    res.json({
+      success: true,
+      valuesReflection: {
+        lines: user.profile.valuesReflection.lines,
+        updatedAt: user.profile.valuesReflection.updatedAt,
+      },
+    });
+  } catch (err) {
+    logControllerError('updateValuesReflection', err);
+    res.status(500).json({ error: 'Failed to save values reflection', details: err.message });
+  }
+};
+
+/**
+ * POST body: { seniority, messages?: { role, content }[], cvContext? }
+ * Next desired-work question, or a summary list. Does not persist and does not touch identity text.
+ */
+exports.postDesiredWorkCoaching = async (req, res) => {
+  try {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const seniority = body.seniority && typeof body.seniority === 'object' ? body.seniority : null;
+    if (!seniority) {
+      return res.status(400).json({ success: false, error: 'seniority is required' });
+    }
+    const explicitLang = body.lang || req.query?.lang || req.query?.language;
+    const result = await advanceDesiredWorkCoaching({
+      seniority,
+      messages: body.messages,
+      cvContext: normalizeCoachingCvContext(body.cvContext),
+      lang: explicitLang || req.language || 'de',
+    });
+    res.json({ success: true, ...result });
+  } catch (err) {
+    logControllerError('postDesiredWorkCoaching', err);
+    const status = /too many|answer the current/i.test(String(err.message || '')) ? 400 : 500;
+    res.status(status).json({
+      success: false,
+      error: status === 400 ? err.message : 'Failed to run desired work coaching',
+      details: err.message,
+    });
+  }
+};
+
+/**
+ * PUT body: { lines: string[] }
+ * Stores the desired-work coaching and refreshes the identity embedding text from these phrases.
+ */
+exports.updateDesiredWorkReflection = async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({
+        message: 'Validation failed',
+        errors: errors.array(),
+      });
+    }
+    const lines = normalizeDesiredWorkReflectionLines(req.body.lines);
+    if (lines.length === 0) {
+      return res.status(400).json({ success: false, error: 'At least one line is required' });
+    }
+    const user = await User.findById(req.user.userId);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    user.profile = user.profile || {};
+    user.profile.desiredWorkReflection = {
+      lines,
+      updatedAt: new Date(),
+    };
+    user.markModified('profile.desiredWorkReflection');
+    await user.save();
+    scheduleRefreshUserIdentityEmbeddingForUser(req.user.userId, { forceRegenerate: true });
+    scheduleIdentityExplorationAfterActivity(req.user.userId, {
+      language: req.language,
+      continueWhileUnread: true,
+    });
+    res.json({
+      success: true,
+      desiredWorkReflection: {
+        lines: user.profile.desiredWorkReflection.lines,
+        updatedAt: user.profile.desiredWorkReflection.updatedAt,
+      },
+    });
+  } catch (err) {
+    logControllerError('updateDesiredWorkReflection', err);
+    res.status(500).json({ error: 'Failed to save desired work reflection', details: err.message });
+  }
+};
+
+/**
+ * POST — drop answers saved during an unfinished profile setup.
+ * Clears the desired-work phrases and the profile path created before setup is finished.
+ */
+exports.discardOnboardingProgress = async (req, res) => {
+  try {
+    const user = await User.findById(req.user.userId);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    user.profile = user.profile || {};
+    const completion = computeProfileCompletion(user.profile);
+    if (completion.overall >= MIN_SIMULATION_PROFILE_COMPLETION_PCT) {
+      return res.json({ success: true, preservedCompletedProfile: true });
+    }
+    user.profile.desiredWorkReflection = {
+      lines: [],
+      updatedAt: null,
+    };
+    user.markModified('profile.desiredWorkReflection');
+    await user.save();
+    evictProfileResponseCacheForUser(user._id);
+    await clearOnboardingProfilePath(req.user.userId);
+    scheduleRefreshUserIdentityEmbeddingForUser(req.user.userId, { forceRegenerate: true });
+    scheduleIdentityExplorationAfterActivity(req.user.userId, { language: req.language });
+    res.json({ success: true });
+  } catch (err) {
+    logControllerError('discardOnboardingProgress', err);
+    res.status(500).json({ error: 'Failed to discard onboarding progress', details: err.message });
+  }
+};
+
+/**
+ * POST body: { seniority, messages?: { role, content }[], cvContext? }
+ * Next learning question, or a summary list. Does not persist.
+ */
+exports.postLearningCoaching = async (req, res) => {
+  try {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const seniority = body.seniority && typeof body.seniority === 'object' ? body.seniority : null;
+    if (!seniority) {
+      return res.status(400).json({ success: false, error: 'seniority is required' });
+    }
+    const explicitLang = body.lang || req.query?.lang || req.query?.language;
+    const result = await advanceLearningCoaching({
+      seniority,
+      messages: body.messages,
+      cvContext: normalizeCoachingCvContext(body.cvContext),
+      lang: explicitLang || req.language || 'de',
+    });
+    res.json({ success: true, ...result });
+  } catch (err) {
+    logControllerError('postLearningCoaching', err);
+    const status = /too many|answer the current/i.test(String(err.message || '')) ? 400 : 500;
+    res.status(status).json({
+      success: false,
+      error: status === 400 ? err.message : 'Failed to run learning coaching',
+      details: err.message,
+    });
+  }
+};
+
+/**
+ * PUT body: { lines: string[] }
+ * Stores the PuzzleYOU learning tile. Does not touch identity answers or embeddings.
+ */
+exports.updateLearningReflection = async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({
+        message: 'Validation failed',
+        errors: errors.array(),
+      });
+    }
+    const lines = normalizeLearningReflectionLines(req.body.lines);
+    if (lines.length === 0) {
+      return res.status(400).json({ success: false, error: 'At least one learning approach is required' });
+    }
+    const user = await User.findById(req.user.userId);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    user.profile = user.profile || {};
+    user.profile.learningReflection = {
+      lines,
+      updatedAt: new Date(),
+    };
+    user.markModified('profile.learningReflection');
+    await user.save();
+    scheduleIdentityExplorationAfterActivity(req.user.userId, {
+      language: req.language,
+      continueWhileUnread: true,
+    });
+    res.json({
+      success: true,
+      learningReflection: {
+        lines: user.profile.learningReflection.lines,
+        updatedAt: user.profile.learningReflection.updatedAt,
+      },
+    });
+  } catch (err) {
+    logControllerError('updateLearningReflection', err);
+    res.status(500).json({ error: 'Failed to save learning reflection', details: err.message });
+  }
+};
+
+/**
+ * POST body: { seniority, messages?: { role, content }[], cvContext? }
+ * Next future-life question, or a summary list. Does not persist.
+ */
+exports.postFutureLifeCoaching = async (req, res) => {
+  try {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const seniority = body.seniority && typeof body.seniority === 'object' ? body.seniority : null;
+    if (!seniority) {
+      return res.status(400).json({ success: false, error: 'seniority is required' });
+    }
+    const explicitLang = body.lang || req.query?.lang || req.query?.language;
+    const result = await advanceFutureLifeCoaching({
+      seniority,
+      messages: body.messages,
+      cvContext: normalizeCoachingCvContext(body.cvContext),
+      lang: explicitLang || req.language || 'de',
+    });
+    res.json({ success: true, ...result });
+  } catch (err) {
+    logControllerError('postFutureLifeCoaching', err);
+    const status = /too many|answer the current/i.test(String(err.message || '')) ? 400 : 500;
+    res.status(status).json({
+      success: false,
+      error: status === 400 ? err.message : 'Failed to run future-life coaching',
+      details: err.message,
+    });
+  }
+};
+
+/**
+ * PUT body: { lines: string[] }
+ * Stores the PuzzleYOU future-life tile. Does not touch identity answers or embeddings.
+ */
+exports.updateFutureLifeReflection = async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({
+        message: 'Validation failed',
+        errors: errors.array(),
+      });
+    }
+    const lines = normalizeFutureLifeReflectionLines(req.body.lines);
+    if (lines.length === 0) {
+      return res.status(400).json({ success: false, error: 'At least one wish for that future day is required' });
+    }
+    const user = await User.findById(req.user.userId);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    user.profile = user.profile || {};
+    user.profile.futureLifeReflection = {
+      lines,
+      updatedAt: new Date(),
+    };
+    user.markModified('profile.futureLifeReflection');
+    await user.save();
+    scheduleIdentityExplorationAfterActivity(req.user.userId, {
+      language: req.language,
+      continueWhileUnread: true,
+    });
+    res.json({
+      success: true,
+      futureLifeReflection: {
+        lines: user.profile.futureLifeReflection.lines,
+        updatedAt: user.profile.futureLifeReflection.updatedAt,
+      },
+    });
+  } catch (err) {
+    logControllerError('updateFutureLifeReflection', err);
+    res.status(500).json({ error: 'Failed to save future-life reflection', details: err.message });
+  }
+};
+
+/**
+ * POST body: { seniority, messages?: { role, content }[], cvContext? }
+ * Next role-model question, or a summary list. Does not persist.
+ */
+exports.postRoleModelCoaching = async (req, res) => {
+  try {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const seniority = body.seniority && typeof body.seniority === 'object' ? body.seniority : null;
+    if (!seniority) {
+      return res.status(400).json({ success: false, error: 'seniority is required' });
+    }
+    const explicitLang = body.lang || req.query?.lang || req.query?.language;
+    const result = await advanceRoleModelCoaching({
+      seniority,
+      messages: body.messages,
+      cvContext: normalizeCoachingCvContext(body.cvContext),
+      lang: explicitLang || req.language || 'de',
+    });
+    res.json({ success: true, ...result });
+  } catch (err) {
+    logControllerError('postRoleModelCoaching', err);
+    const status = /too many|answer the current/i.test(String(err.message || '')) ? 400 : 500;
+    res.status(status).json({
+      success: false,
+      error: status === 400 ? err.message : 'Failed to run role-model coaching',
+      details: err.message,
+    });
+  }
+};
+
+/**
+ * PUT body: { lines: string[] }
+ * Stores the PuzzleYOU role-model tile. Does not touch identity answers or embeddings.
+ */
+exports.updateRoleModelReflection = async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({
+        message: 'Validation failed',
+        errors: errors.array(),
+      });
+    }
+    const lines = normalizeRoleModelReflectionLines(req.body.lines);
+    if (lines.length === 0) {
+      return res.status(400).json({ success: false, error: 'At least one insight is required' });
+    }
+    const user = await User.findById(req.user.userId);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    user.profile = user.profile || {};
+    user.profile.roleModelReflection = {
+      lines,
+      updatedAt: new Date(),
+    };
+    user.markModified('profile.roleModelReflection');
+    await user.save();
+    scheduleIdentityExplorationAfterActivity(req.user.userId, {
+      language: req.language,
+      continueWhileUnread: true,
+    });
+    res.json({
+      success: true,
+      roleModelReflection: {
+        lines: user.profile.roleModelReflection.lines,
+        updatedAt: user.profile.roleModelReflection.updatedAt,
+      },
+    });
+  } catch (err) {
+    logControllerError('updateRoleModelReflection', err);
+    res.status(500).json({ error: 'Failed to save role-model reflection', details: err.message });
+  }
+};
+
+/**
+ * POST body: { seniority, messages?: { role, content }[], cvContext? }
+ * Next slowdown question, or a summary list. Does not persist.
+ */
+exports.postSlowdownCoaching = async (req, res) => {
+  try {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const seniority = body.seniority && typeof body.seniority === 'object' ? body.seniority : null;
+    if (!seniority) {
+      return res.status(400).json({ success: false, error: 'seniority is required' });
+    }
+    const explicitLang = body.lang || req.query?.lang || req.query?.language;
+    const result = await advanceSlowdownCoaching({
+      seniority,
+      messages: body.messages,
+      cvContext: normalizeCoachingCvContext(body.cvContext),
+      lang: explicitLang || req.language || 'de',
+    });
+    res.json({ success: true, ...result });
+  } catch (err) {
+    logControllerError('postSlowdownCoaching', err);
+    const status = /too many|answer the current/i.test(String(err.message || '')) ? 400 : 500;
+    res.status(status).json({
+      success: false,
+      error: status === 400 ? err.message : 'Failed to run slowdown coaching',
+      details: err.message,
+    });
+  }
+};
+
+/**
+ * PUT body: { lines: string[] }
+ * Stores the PuzzleYOU slowdown tile. Does not touch identity answers or embeddings.
+ */
+exports.updateSlowdownReflection = async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({
+        message: 'Validation failed',
+        errors: errors.array(),
+      });
+    }
+    const lines = normalizeSlowdownReflectionLines(req.body.lines);
+    if (lines.length === 0) {
+      return res.status(400).json({ success: false, error: 'At least one brake is required' });
+    }
+    const user = await User.findById(req.user.userId);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    user.profile = user.profile || {};
+    user.profile.slowdownReflection = {
+      lines,
+      updatedAt: new Date(),
+    };
+    user.markModified('profile.slowdownReflection');
+    await user.save();
+    scheduleIdentityExplorationAfterActivity(req.user.userId, {
+      language: req.language,
+      continueWhileUnread: true,
+    });
+    res.json({
+      success: true,
+      slowdownReflection: {
+        lines: user.profile.slowdownReflection.lines,
+        updatedAt: user.profile.slowdownReflection.updatedAt,
+      },
+    });
+  } catch (err) {
+    logControllerError('updateSlowdownReflection', err);
+    res.status(500).json({ error: 'Failed to save slowdown reflection', details: err.message });
+  }
+};
+
+/**
  * GET — distinct required/optional skills across career paths (manual profile skill picker).
  */
 exports.getRoleSkillsForSelection = async (req, res) => {
@@ -2684,6 +3241,9 @@ exports.searchRoleSkillsForSelection = async (req, res) => {
       query: body.query,
       contextTexts: body.contextTexts,
       selectedLabels: body.selectedLabels,
+      excludeLabels: body.excludeLabels,
+      anchorLabels: body.anchorLabels,
+      purpose: body.purpose,
       limit: body.limit,
     });
     res.json({ success: true, ...result });
@@ -3068,8 +3628,10 @@ exports.updateUserIdentity = async (req, res) => {
       : (forceRegenerateAll ? [0, 1, 2, 3, 4] : []);
     const wantsForceRegenerate = forceRegenerateIndices.length > 0;
 
-    const nextAnswers = normalizeUserIdentityAnswers({});
+    const storedAnswers = normalizeUserIdentityAnswers(user.profile.userIdentityAnswers || {});
+    const nextAnswers = { ...storedAnswers };
     for (const k of USER_IDENTITY_ANSWER_KEYS) {
+      if (!Object.prototype.hasOwnProperty.call(answersBody, k)) continue;
       nextAnswers[k] = String(answersBody[k] ?? '').trim();
     }
 
@@ -3188,7 +3750,10 @@ exports.updateUserIdentity = async (req, res) => {
       scheduleRefreshUserIdentityEmbeddingForUser(req.user.userId);
     }
 
-    scheduleIdentityExplorationAfterActivity(req.user.userId, { language: req.language });
+    scheduleIdentityExplorationAfterActivity(req.user.userId, {
+      language: req.language,
+      continueWhileUnread: true,
+    });
 
     logUserActivity(req.user.userId, {
       type: ACTIVITY_TYPES.PROFILE_SECTION_UPDATED,
@@ -3534,10 +4099,10 @@ exports.saveProfileReview = async (req, res) => {
     const mode = body.mode === 'replace' ? 'replace' : 'merge';
     const normalizedSeniority = normalizeSeniorityFields(body.seniority || {});
 
-    const existingIdentity = overlayIdentityAnswersWithCvLocalization(
-      normalizeUserIdentityAnswers(user.profile.userIdentityAnswers || {}),
-      user.profile.cvExtractLocalization?.userIdentity,
-      req.language
+    // The five coachings are not filled from the CV. Onboarding clears any answers extraction wrote earlier.
+    const resetIdentityCoachings = body?.resetIdentityCoachings === true;
+    const mergedIdentityAnswers = normalizeUserIdentityAnswers(
+      resetIdentityCoachings ? {} : (user.profile.userIdentityAnswers || {})
     );
     const existingStructuredForMerge =
       user.profile.structuredUserInfo && typeof user.profile.structuredUserInfo.toObject
@@ -3565,7 +4130,7 @@ exports.saveProfileReview = async (req, res) => {
       : [];
     const reuseExtractionWhoAreYou = Boolean(
       extractionBaseline
-      && userIdentityMatchesExtraction(body.userIdentity || {}, extractionBaseline.userIdentity)
+      && userIdentityMatchesExtraction(mergedIdentityAnswers, extractionBaseline.userIdentity)
       && isWhoAreYouNarrativeReady(narrativeEnrichment?.who_are_you || {}, req.language)
     );
     const mergedStructuredBody = buildMergedStructuredPayloadForNormalization(
@@ -3577,18 +4142,22 @@ exports.saveProfileReview = async (req, res) => {
         reuseExtractionNarrativeKeys,
       }
     );
-    const mergedIdentityAnswers = buildMergedUserIdentity(
-      existingIdentity,
-      body.userIdentity || {},
-      mode
-    );
     const narrativeSourceLanguage = resolveNarrativeSourceLanguage(user.profile || {}, 'en');
 
+    const coachingAnswersEmpty = USER_IDENTITY_ANSWER_KEYS.every(
+      (key) => !String(mergedIdentityAnswers[key] || '').trim()
+    );
     if (body.cvExtractLocalization && typeof body.cvExtractLocalization === 'object') {
+      const localizationPatch = { ...body.cvExtractLocalization };
+      if (coachingAnswersEmpty) delete localizationPatch.userIdentity;
       user.profile.cvExtractLocalization = mergeCvExtractLocalizationPatch(
         user.profile.cvExtractLocalization,
-        body.cvExtractLocalization
+        localizationPatch
       );
+      user.markModified('profile.cvExtractLocalization');
+    }
+    if (coachingAnswersEmpty && user.profile.cvExtractLocalization?.userIdentity) {
+      user.profile.cvExtractLocalization.userIdentity = {};
       user.markModified('profile.cvExtractLocalization');
     }
 
@@ -3658,7 +4227,7 @@ exports.saveProfileReview = async (req, res) => {
         );
       }
 
-      const storedRawAnswers = buildWhoAreYouRawAnswersFromIdentity(existingIdentity);
+      const storedRawAnswers = buildWhoAreYouRawAnswersFromIdentity(mergedIdentityAnswers);
       const mergedRawAnswers = buildWhoAreYouRawAnswersFromIdentity(mergedIdentityAnswers);
       const identityChangeClass = classifyIdentityAnswerChanges(storedRawAnswers, mergedRawAnswers);
 

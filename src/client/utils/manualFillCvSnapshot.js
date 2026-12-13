@@ -7,16 +7,43 @@ const USER_IDENTITY_HINT_KEYS = [
 ];
 
 const { normalizeGermanCvResponsibilityList } = require('../../constants/normalizeGermanCvResponsibilities');
+const { normalizeIndustryDomains } = require('../../constants/industries');
 
 function hasNonEmptyString(value) {
   return String(value || '').trim().length > 0;
 }
 
+function listFromField(value) {
+  if (Array.isArray(value)) return value;
+  if (value && typeof value === 'object' && Array.isArray(value.raw_items)) return value.raw_items;
+  return [];
+}
+
+function labeledText(item) {
+  if (typeof item === 'string' || typeof item === 'number') return String(item).trim();
+  if (!item || typeof item !== 'object') return '';
+  const direct = item.description || item.name || item.text || item.bullet || item.task || item.responsibility;
+  if (typeof direct === 'string' || typeof direct === 'number') {
+    const text = String(direct).trim();
+    if (text) return text;
+  }
+  if (typeof item.en === 'string' || typeof item.de === 'string') {
+    return String(item.en || item.de || '').trim();
+  }
+  return '';
+}
+
 function normalizeStringList(items) {
-  if (!Array.isArray(items)) return [];
-  return items
-    .map((item) => (typeof item === 'string' ? item : item?.name || ''))
-    .map((item) => String(item || '').trim())
+  return listFromField(items).map((item) => labeledText(item)).filter(Boolean);
+}
+
+function normalizeResponsibilityList(items) {
+  return listFromField(items).map((item) => labeledText(item)).filter(Boolean);
+}
+
+function responsibilityLinesFromWorkExperience(workExperience) {
+  return listFromField(workExperience)
+    .map((row) => labeledText(row?.description) || labeledText(row?.highlights) || labeledText(row?.responsibilities))
     .filter(Boolean);
 }
 
@@ -48,7 +75,10 @@ function buildManualFillCvSnapshot(extractedProfile, options = {}) {
   const documentLanguage = options.cvExtractLocalization?.documentLanguage === 'de'
     ? 'de'
     : (options.documentLanguage === 'de' ? 'de' : 'en');
-  const rawKeyResponsibilities = normalizeStringList(structured.keyResponsibilities);
+  let rawKeyResponsibilities = normalizeResponsibilityList(structured.keyResponsibilities);
+  if (rawKeyResponsibilities.length === 0) {
+    rawKeyResponsibilities = responsibilityLinesFromWorkExperience(structured.workExperience);
+  }
 
   return {
     pendingUploadedDocId: options.pendingUploadedDocId
@@ -60,10 +90,23 @@ function buildManualFillCvSnapshot(extractedProfile, options = {}) {
       highestDegree: String(seniority.highestDegree || '').trim(),
       mostSeniorWorkExperience: String(seniority.mostSeniorWorkExperience || '').trim(),
     },
+    education: (Array.isArray(structured.education) ? structured.education : [])
+      .map((row) => ({
+        institution: String(row?.institution || '').trim(),
+        degree: String(row?.degree || '').trim(),
+        field: String(row?.field || row?.fieldOfStudy || '').trim(),
+      }))
+      .filter((row) => row.institution || row.degree || row.field),
+    workExperience: (Array.isArray(structured.workExperience) ? structured.workExperience : [])
+      .map((row) => ({
+        title: String(row?.title || '').trim(),
+        company: String(row?.company || '').trim(),
+      }))
+      .filter((row) => row.title),
     structuredUserInfo: {
       skillDomains: normalizeStringList(structured.skillDomains),
       skills: normalizeStringList(structured.skills).map((name) => ({ name })),
-      domains: normalizeStringList(structured.domains),
+      domains: normalizeIndustryDomains(listFromField(structured.domains), { keepUnknown: false }),
       keyResponsibilities: documentLanguage === 'de'
         ? normalizeGermanCvResponsibilityList(rawKeyResponsibilities, { force: true })
         : rawKeyResponsibilities,
@@ -118,7 +161,6 @@ function buildCoachingCvContextFromSnapshot(snapshot) {
   return {
     documentId: snapshot.pendingUploadedDocId ? String(snapshot.pendingUploadedDocId) : undefined,
     seniority: snapshot.seniority || {},
-    structuredUserInfo: snapshot.structuredUserInfo || {},
     identityHints: snapshot.identityHints || {},
   };
 }
@@ -157,8 +199,8 @@ function mergeStructuredFromCvSnapshot(reviewProfile, snapshot, options = {}) {
   const next = { ...existing };
 
   const mergeListIfEmpty = (key, normalize = (items) => items) => {
-    const current = Array.isArray(existing[key]) ? existing[key] : [];
-    if (current.length > 0) return;
+    const current = listFromField(existing[key]);
+    if (current.some((item) => labeledText(item))) return;
     if (options[`${key}UserEdited`]) return;
     let incoming = normalize(Array.isArray(structured[key]) ? structured[key] : []);
     if (key === 'keyResponsibilities' && (options.uiLanguage === 'de' || options.documentLanguage === 'de')) {
@@ -168,19 +210,12 @@ function mergeStructuredFromCvSnapshot(reviewProfile, snapshot, options = {}) {
   };
 
   mergeListIfEmpty('skillDomains');
-  mergeListIfEmpty('domains', (items) => {
-    if (options.topicsIndustriesUserEdited) return [];
-    return items;
-  });
+  mergeListIfEmpty('domains');
   mergeListIfEmpty('skills', (items) => items.map((item) => (
     typeof item === 'string' ? { name: item } : item
   )));
   mergeListIfEmpty('keyResponsibilities');
   // skillsInDevelopment is resolved against the role-skill catalog when entering the learning-goals step.
-
-  if (options.naturallyGoodAtUserEdited) {
-    next.skillDomains = existing.skillDomains || [];
-  }
 
   return {
     ...reviewProfile,
@@ -196,34 +231,6 @@ function buildCvSkillSelectionCandidates(snapshot) {
   const structured = snapshot?.structuredUserInfo;
   if (!structured || typeof structured !== 'object') return [];
   return normalizeStringList(structured.skills);
-}
-
-/**
- * CV skill names for learning goals: all CV skills minus those already selected.
- * @param {object|null|undefined} snapshot
- * @param {string[]} excludeLabels
- */
-function buildCvSkillsToLearnCandidates(snapshot, excludeLabels = []) {
-  const structured = snapshot?.structuredUserInfo;
-  if (!structured || typeof structured !== 'object') return [];
-  const excluded = new Set(
-    (Array.isArray(excludeLabels) ? excludeLabels : [])
-      .map((label) => String(label || '').trim().toLowerCase())
-      .filter(Boolean)
-  );
-  const combined = [
-    ...normalizeStringList(structured.skills),
-    ...normalizeStringList(structured.skillsInDevelopment),
-  ];
-  const seen = new Set();
-  const out = [];
-  for (const name of combined) {
-    const key = name.toLowerCase();
-    if (excluded.has(key) || seen.has(key)) continue;
-    seen.add(key);
-    out.push(name);
-  }
-  return out;
 }
 
 /**
@@ -260,6 +267,5 @@ module.exports = {
   applySeniorityFromCvSnapshot,
   mergeStructuredFromCvSnapshot,
   buildCvSkillSelectionCandidates,
-  buildCvSkillsToLearnCandidates,
   applyManualFillCvExtraction,
 };

@@ -44,7 +44,7 @@ const IdentityExplorationSessionSchema = new mongoose.Schema(
         'skipped_below_threshold',
         'seeded_baseline',
         'skipped_empty_pool',
-        /** A prior unread delivery is still waiting — do not stack another. */
+        /** The waiting Discover set is already at the pending-role cap. */
         'skipped_pending_delivery',
         'failed',
       ],

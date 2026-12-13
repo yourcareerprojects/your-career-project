@@ -3,7 +3,9 @@ const {
   mapExtractedToSimulationInputs,
   extractEducationInstitutionsFromText,
   extractWorkExperienceDescriptionLinesFromText,
+  extractResponsibilityBulletsFromText,
 } = require('../services/documents/documentProfileEnrichment');
+const { extractProfileDataFromDocumentTextHeuristic } = require('../services/cv/cvHeuristicExtract');
 
 describe('documentProfileEnrichment', () => {
   test('extracts skills, certifications, and experience from text', () => {
@@ -161,6 +163,30 @@ State University
     const lines = extractWorkExperienceDescriptionLinesFromText(text, { maxLines: 4, maxSectionLen: 1000 });
     expect(lines.length).toBeGreaterThanOrEqual(1);
     expect(lines[0]).toMatch(/platform modernization/i);
+  });
+
+  test('extracts German experience bullets as responsibilities when job descriptions are empty', () => {
+    const text = `
+Kenntnisse
+JavaScript, Projektleitung
+
+Berufserfahrung
+Produktmanager bei Beispiel GmbH
+2019 - 2024
+- Verantwortung für die Produktroadmap über mehrere Teams
+- Koordination der Zusammenarbeit mit Design und Entwicklung
+- Einführung eines neuen Planungsprozesses für Releases
+
+Ausbildung
+Universität Hamburg
+`;
+    const bullets = extractResponsibilityBulletsFromText(text);
+    expect(bullets.join(' ')).toMatch(/Produktroadmap/);
+    expect(bullets.join(' ')).toMatch(/Planungsprozesses/);
+    expect(bullets.some((line) => /bei Beispiel GmbH/.test(line))).toBe(false);
+
+    const heuristic = extractProfileDataFromDocumentTextHeuristic(text);
+    expect(heuristic.profile.structuredUserInfo.keyResponsibilities.join(' ')).toMatch(/Produktroadmap/);
   });
 
   test('extracts skills only from an explicit Skills section header', () => {

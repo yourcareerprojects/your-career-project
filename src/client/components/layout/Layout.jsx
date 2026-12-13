@@ -33,6 +33,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useNavigationGuardContext } from '../../contexts/NavigationGuardContext';
 import { useThemeMode } from '../../contexts/ThemeModeContext';
 import { useAppNavigation, isSavedSearchPath } from '../../hooks/useAppNavigation';
+import { useScrollDocumentToTop } from '../../utils/scrollDocumentToTop';
 import LanguageSwitcher from '../common/LanguageSwitcher';
 import { APP_BAR_TITLE_GRADIENT_SX } from '../common/PageHeader';
 import MobileBottomNav, { MOBILE_BOTTOM_NAV_HEIGHT } from './MobileBottomNav';
@@ -48,6 +49,7 @@ const Layout = ({ children }) => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const location = useLocation();
+  useScrollDocumentToTop(location.pathname);
   const { isAuthenticated, logout } = useAuth();
   const { mode, toggleMode } = useThemeMode();
   const { guardedNavigate } = useNavigationGuardContext();

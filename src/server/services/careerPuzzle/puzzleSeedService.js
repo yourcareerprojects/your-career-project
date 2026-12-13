@@ -1,4 +1,5 @@
 const CareerPuzzle = require('../../models/CareerPuzzle');
+const CareerPath = require('../../models/CareerPath');
 const PuzzlePiece = require('../../models/PuzzlePiece');
 const SchoolForm = require('../../models/SchoolForm');
 const StudyProgram = require('../../models/StudyProgram');
@@ -12,6 +13,8 @@ const {
   mapHighestDegreeToPieceKey,
   mapExperienceToPieceKey,
 } = require('../../../constants/puzzleSeedMappings');
+const { HIGHEST_DEGREE_ALLOWED } = require('../../../constants/highestDegree');
+const { MOST_SENIOR_ALLOWED } = require('../../../constants/senioritySelectOptions');
 const {
   normalizePuzzleCategory,
   getNodeDisplayCategory,
@@ -19,6 +22,15 @@ const {
 const { readPathEndpoint } = require('../../../constants/catalogEndpoint');
 const { fieldContextForNodes } = require('../../../constants/apprenticeshipFields');
 const { ensurePuzzleCatalogSeededOnce } = require('./puzzleCatalogService');
+const {
+  getCachedCvExtractedText,
+  resolveCvDocumentPlainText,
+} = require('../documents/cvExtractedTextCacheService');
+const {
+  catalogSnapshotForEndpoint,
+  searchCatalogItems,
+} = require('./catalogItemService');
+const { mergeSimulationPoolFilter } = require('../simulation/simulationCareerPathPoolFilter');
 const {
   serializePiece,
   newId,
@@ -488,8 +500,794 @@ async function serializeWorkspace(puzzle) {
   };
 }
 
+function draftProfilePath(puzzle) {
+  return (puzzle?.paths || []).find((path) => !path.isFavorite && !path.editSourcePathId) || null;
+}
+
+/**
+ * Profile-path state after onboarding progress is discarded.
+ * Saved favorite paths stay. A puzzle that only holds the onboarding draft is removed.
+ * @param {object|null|undefined} puzzle
+ * @returns {{ paths: object[], activePathId: string }|null}
+ */
+function retainPuzzlePathsAfterOnboardingDiscard(puzzle) {
+  const paths = Array.isArray(puzzle?.paths) ? puzzle.paths : [];
+  const kept = paths.filter((path) => path.isFavorite || path.editSourcePathId);
+  if (kept.length === 0) return null;
+  const activeStillKept = kept.some((path) => path.pathId === puzzle.activePathId);
+  return {
+    paths: kept,
+    activePathId: activeStillKept ? puzzle.activePathId : kept[0].pathId,
+  };
+}
+
+/**
+ * Remove the profile path created while onboarding is still in progress.
+ * @param {string|import('mongoose').Types.ObjectId} userId
+ */
+async function clearOnboardingProfilePath(userId) {
+  const puzzle = await CareerPuzzle.findOne({ userId });
+  if (!puzzle) return { deleted: false };
+  const next = retainPuzzlePathsAfterOnboardingDiscard(puzzle);
+  if (!next) {
+    await CareerPuzzle.deleteOne({ _id: puzzle._id });
+    return { deleted: true };
+  }
+  puzzle.paths = next.paths;
+  puzzle.activePathId = next.activePathId;
+  puzzle.markModified('paths');
+  await puzzle.save();
+  return { deleted: false };
+}
+
+function isUntouchedNarrativeSeed(path) {
+  if (!path || path.profileStepsUserEdited) return false;
+  const nodes = path.nodes || [];
+  if (!nodes.length) return true;
+  if (nodes.some((node) => !node.locked)) return false;
+  return nodes.every((node) => /^(edu|exp)\./.test(String(node.pieceKey || '')));
+}
+
+const CV_QUERY_NOISE = new Set([
+  'senior', 'junior', 'lead', 'head', 'chief', 'principal', 'staff', 'intern', 'internship',
+  'praktikant', 'praktikantin', 'praktikum', 'werkstudent', 'werkstudentin',
+  'bei', 'at', 'und', 'and', 'der', 'die', 'das', 'den', 'dem', 'von', 'vom',
+  'für', 'fuer', 'for', 'in', 'im', 'am', 'an', 'zur', 'zum', 'the', 'of',
+  'gmbh', 'ag', 'kg', 'se', 'inc', 'ltd', 'llc', 'co', 'company',
+  'm', 'w', 'd', 'f', 'x', 'divers',
+  'bachelor', 'bachelors', 'master', 'masters', 'bsc', 'msc', 'ba', 'ma', 'phd', 'dr',
+  'science', 'arts', 'engineering',
+]);
+
+/**
+ * Search phrases from a CV line. Longest specific phrase first, so
+ * "Senior Softwareentwickler (m/w/d) bei ACME" can hit "Softwareentwickler".
+ * @param {unknown} text
+ * @returns {string[]}
+ */
+function catalogQueriesFromCvText(text) {
+  const raw = String(text || '')
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (raw.length < 3) return [];
+  const withoutCompany = raw.split(/\s+(?:bei|at|@)\s+/i)[0].trim();
+  const tokens = withoutCompany
+    .split(/[\s,;/|–—\-]+/)
+    .map((token) => token.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''))
+    .filter((token) => (
+      token.length >= 4
+      && !/^\d+$/.test(token)
+      && !CV_QUERY_NOISE.has(token.toLowerCase())
+    ));
+  const phrases = [withoutCompany];
+  if (tokens.length) phrases.push(tokens.join(' '));
+  for (let size = Math.min(3, tokens.length); size >= 1; size -= 1) {
+    for (let i = 0; i <= tokens.length - size; i += 1) {
+      phrases.push(tokens.slice(i, i + size).join(' '));
+    }
+  }
+  const seen = new Set();
+  const queries = [];
+  for (const phrase of phrases) {
+    const cleaned = String(phrase || '').replace(/\s+/g, ' ').trim();
+    const key = cleaned.toLowerCase();
+    if (cleaned.length < 4 || seen.has(key)) continue;
+    seen.add(key);
+    queries.push(cleaned);
+    if (queries.length >= 6) break;
+  }
+  return queries;
+}
+
+/**
+ * Catalog collections to try for a CV education row, most specific degree first.
+ * @param {string} [highestDegree]
+ * @returns {Array<'studyProgram'|'apprenticeship'|'schoolform'>}
+ */
+function educationEntityTypesForDegree(highestDegree) {
+  const pieceKey = mapHighestDegreeToPieceKey(highestDegree);
+  if (['edu.ausbildung', 'edu.associate', 'edu.professional'].includes(pieceKey)) {
+    return ['apprenticeship', 'studyProgram', 'schoolform'];
+  }
+  if (['edu.bachelors', 'edu.masters', 'edu.phd', 'edu.staatsexamen'].includes(pieceKey)) {
+    return ['studyProgram', 'apprenticeship'];
+  }
+  return ['schoolform', 'apprenticeship', 'studyProgram'];
+}
+
+function compactCatalogLabel(value) {
+  return String(value || '')
+    .toLowerCase()
+    .replace(/ä/g, 'ae')
+    .replace(/ö/g, 'oe')
+    .replace(/ü/g, 'ue')
+    .replace(/ß/g, 'ss')
+    .replace(/[*/]in\b/g, '')
+    .replace(/[^a-z0-9]+/g, '');
+}
+
+function levenshteinDistance(left, right) {
+  if (Math.abs(left.length - right.length) > 3) return 99;
+  const rows = Array.from({ length: left.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= right.length; j += 1) rows[0][j] = j;
+  for (let i = 1; i <= left.length; i += 1) {
+    for (let j = 1; j <= right.length; j += 1) {
+      const cost = left[i - 1] === right[j - 1] ? 0 : 1;
+      rows[i][j] = Math.min(
+        rows[i - 1][j] + 1,
+        rows[i][j - 1] + 1,
+        rows[i - 1][j - 1] + cost
+      );
+    }
+  }
+  return rows[left.length][right.length];
+}
+
+/**
+ * How close a catalog label is to a CV phrase.
+ * 0 is exact. null means the label is a different, longer occupation or subject.
+ * @param {string} label
+ * @param {string} query
+ * @returns {number|null}
+ */
+function catalogLabelFitCompact(left, right) {
+  if (left.length < 4 || right.length < 4) return null;
+  if (left === right) return 0;
+  const longer = left.length >= right.length ? left : right;
+  const shorter = left.length >= right.length ? right : left;
+  const extra = longer.length - shorter.length;
+  if (longer.startsWith(shorter) && extra <= 2) return 10 + extra;
+  if (longer.endsWith(shorter) && extra >= 2) return null;
+  if (extra > 2) return null;
+  const distance = levenshteinDistance(left, right);
+  let shared = 0;
+  const comparable = Math.min(left.length, right.length);
+  while (shared < comparable && left[shared] === right[shared]) shared += 1;
+  if (distance <= 2 && shared >= 4) return 20 + distance;
+  return null;
+}
+
+function catalogLabelFit(label, query) {
+  return catalogLabelFitCompact(compactCatalogLabel(label), compactCatalogLabel(query));
+}
+
+function bestCatalogFit(labels, query) {
+  let best = null;
+  for (const label of labels) {
+    const fit = catalogLabelFit(label, query);
+    if (fit == null) continue;
+    if (best == null || fit < best) best = fit;
+  }
+  return best;
+}
+
+function chooseCloseCatalogHit(matches, query) {
+  let best = null;
+  for (const item of Array.isArray(matches) ? matches : []) {
+    if (!item?.entityId) continue;
+    const labels = [item.title, ...(Array.isArray(item.titles) ? item.titles : [])];
+    const fit = bestCatalogFit(labels, query);
+    if (fit == null) continue;
+    const titleLength = String(item.title || '').length;
+    if (
+      !best
+      || fit < best.fit
+      || (fit === best.fit && titleLength < best.titleLength)
+    ) {
+      best = { item, fit, titleLength };
+    }
+  }
+  return best?.item || null;
+}
+
+const CV_PATH_SLUGS = new Set([
+  ...HIGHEST_DEGREE_ALLOWED,
+  ...MOST_SENIOR_ALLOWED,
+]);
+
+function meaningfulCvText(value) {
+  const text = String(value || '').trim();
+  if (text.length < 3 || CV_PATH_SLUGS.has(text)) return '';
+  return text;
+}
+
+function semanticFieldTexts(field) {
+  if (!field) return [];
+  if (typeof field === 'string') {
+    const text = meaningfulCvText(field);
+    return text ? [text] : [];
+  }
+  const value = meaningfulCvText(field.value);
+  const evidence = (Array.isArray(field.evidence) ? field.evidence : [])
+    .map(meaningfulCvText)
+    .filter(Boolean);
+  return [...(value ? [value] : []), ...evidence];
+}
+
+function educationRowsFromList(list) {
+  return (Array.isArray(list) ? list : [])
+    .map((row) => ({
+      institution: String(row?.institution || '').trim(),
+      degree: String(row?.degree || row?.name || '').trim(),
+      field: String(row?.field || row?.fieldOfStudy || '').trim(),
+    }))
+    .filter((row) => meaningfulCvText(row.institution) || meaningfulCvText(row.degree) || meaningfulCvText(row.field));
+}
+
+function jobTitlesFromList(list) {
+  return (Array.isArray(list) ? list : [])
+    .map((row) => meaningfulCvText(typeof row === 'string' ? row : (row?.title || row?.name)))
+    .filter(Boolean);
+}
+
+function namedList(list) {
+  return (Array.isArray(list) ? list : [])
+    .map((item) => meaningfulCvText(typeof item === 'string' ? item : item?.name))
+    .filter((name) => name.length >= 4);
+}
+
+/**
+ * CV lines worth matching to catalog records. Seniority slugs such as
+ * "masters" and "mid_level" are not titles, so they are left out.
+ * @param {object} input
+ * @param {object|null} [doc]
+ */
+function collectCvPathSignals(input = {}, doc = null) {
+  const profile = doc?.extractedProfileData || {};
+  const semanticSeniority = doc?.semanticInterpretation?.seniority || {};
+  const education = [
+    ...educationRowsFromList(input.education),
+    ...educationRowsFromList(profile?.structuredUserInfo?.education),
+    ...semanticFieldTexts(semanticSeniority.highestDegree).map((degree) => ({
+      institution: '',
+      degree,
+      field: '',
+    })),
+  ];
+  const seenEducation = new Set();
+  const uniqueEducation = education.filter((row) => {
+    const key = `${row.field}|${row.degree}|${row.institution}`.toLowerCase();
+    if (seenEducation.has(key)) return false;
+    seenEducation.add(key);
+    return true;
+  });
+
+  const titles = [
+    ...jobTitlesFromList(input.workExperience),
+    ...jobTitlesFromList(profile?.structuredUserInfo?.workExperience),
+    ...semanticFieldTexts(semanticSeniority.mostSeniorRole),
+  ];
+  const seenTitles = new Set();
+  const workExperience = [];
+  for (const title of titles) {
+    const key = title.toLowerCase();
+    if (seenTitles.has(key)) continue;
+    seenTitles.add(key);
+    workExperience.push({ title });
+  }
+
+  const skillDomains = namedList(
+    input.skillDomains || profile?.structuredUserInfo?.skillDomains
+  ).filter((name) => !seenTitles.has(name.toLowerCase()));
+
+  return {
+    seniority: {
+      ...(profile.seniority || {}),
+      ...(input.seniority || {}),
+    },
+    education: uniqueEducation,
+    workExperience,
+    skillDomains,
+  };
+}
+
+const CV_EXPERIENCE_HEADER = /^(berufserfahrung|berufliche tätigkeit|berufliche taetigkeit|work experience|professional experience|employment history|beruflicher werdegang)$/i;
+const CV_EDUCATION_HEADER = /^(ausbildung und studium|ausbildung|bildung|schulbildung|studium|education|academic background)$/i;
+const CV_OTHER_HEADER = /^(kenntnisse|fähigkeiten|faehigkeiten|skills|weiterbildung|projekte|projects|ehrenamt|interessen|hobbys|sprachen|zertifikate|certifications)$/i;
+
+/**
+ * Lines under a CV section heading. German and English headings are both recognized.
+ * @param {string} text
+ * @param {'experience'|'education'} kind
+ * @returns {string[]}
+ */
+function cvSectionLines(text, kind) {
+  const header = kind === 'education' ? CV_EDUCATION_HEADER : CV_EXPERIENCE_HEADER;
+  const lines = String(text || '').split(/\r?\n/);
+  let active = false;
+  const collected = [];
+  for (const raw of lines) {
+    const line = raw.replace(/\s+/g, ' ').trim();
+    if (!line) continue;
+    const label = line.replace(/:\s*$/, '');
+    if (header.test(label)) {
+      active = true;
+      continue;
+    }
+    if (active && (CV_EXPERIENCE_HEADER.test(label) || CV_EDUCATION_HEADER.test(label) || CV_OTHER_HEADER.test(label))) {
+      break;
+    }
+    if (!active) continue;
+    if (line.length < 4 || line.length > 90) continue;
+    if (/^[\d\s./\-–—]+$/.test(line)) continue;
+    collected.push(line);
+    if (collected.length >= 16) break;
+  }
+  return collected;
+}
+
+const CV_JOB_DATE = /\d{2}\/\d{4}\s*[-–—]\s*(?:\d{2}\/\d{4}|now|heute|present|aktuell|today)/gi;
+const CV_DEGREE = /\b((?:bachelor|master)(?:\s+of\s+[a-z]+)?|diplom|staatsexamen|doktor|phd|b\.?\s?sc\.?|m\.?\s?sc\.?|b\.?\s?a\.?|m\.?\s?a\.?)(?![a-z])/gi;
+const CV_ROLE_HINT = /\b(manager|consultant|berater|advisor|engineer|entwickler|analyst|leiter|specialist|koordinator|director|architect|designer|scientist|forscher|lehrer|teacher|developer|programmer|programmierer|officer|lead)\b/i;
+
+function degreeLevelFromText(text) {
+  const value = String(text || '').toLowerCase();
+  if (/\b(phd|doktor|promotion)\b/.test(value)) return 'phd';
+  if (/\b(master|m\.?\s?sc|m\.?\s?a|msc)\b/.test(value)) return 'master';
+  if (/\b(bachelor|b\.?\s?sc|b\.?\s?a|bsc)\b/.test(value)) return 'bachelor';
+  if (/\b(ausbildung|apprenticeship)\b/.test(value)) return 'apprenticeship';
+  return null;
+}
+
+function cleanCvPhrase(value) {
+  return String(value || '')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s|,:;-]+|[\s|,:;-]+$/g, '')
+    .trim();
+}
+
+/**
+ * Degree subjects from CV text, including PDF text that lost its line breaks.
+ * @param {string} text
+ * @returns {Array<{ institution: string, degree: string, field: string, degreeLevel: string|null, year: number|null }>}
+ */
+function educationEntriesFromPlainText(text) {
+  const source = String(text || '').replace(/\s+/g, ' ');
+  const entries = [];
+  for (const match of source.matchAll(CV_DEGREE)) {
+    const degree = cleanCvPhrase(match[1]);
+    if (!degree) continue;
+    const before = source.slice(Math.max(0, match.index - 16), match.index).toLowerCase();
+    if (/\bscrum\s+$/.test(before)) continue;
+    const rest = source.slice(match.index + match[0].length, match.index + match[0].length + 48);
+    const piped = rest.match(/^\s*\|\s*([A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß &/-]{1,40}?)(?=\d|[|.,]|$)/);
+    const field = cleanCvPhrase(piped?.[1] || '');
+    if (!field && !/\bof\b/i.test(degree) && !/\d{4}/.test(rest.slice(0, 8))) continue;
+    const after = source.slice(match.index, match.index + 80);
+    const yearMatch = after.match(/\d{4}/);
+    entries.push({
+      institution: '',
+      degree: field ? `${degree} | ${field}` : degree,
+      field: field || degree,
+      degreeLevel: degreeLevelFromText(degree),
+      year: yearMatch ? Number(yearMatch[0]) : null,
+    });
+    if (entries.length >= 4) break;
+  }
+  return entries.sort((a, b) => (a.year || 9999) - (b.year || 9999));
+}
+
+const CV_ROLE_MODIFIER = /^(senior|junior|lead|chief|head|strategic|program|programme|project|it|technical|principal|staff|associate|managing|key|account|product|scrum)$/i;
+const CV_GENERIC_ROLE = /^(manager|consultant|lead|director|officer|analyst|specialist|developer|engineer|berater|leiter)$/i;
+
+function phraseEndingAtRole(value) {
+  const words = cleanCvPhrase(String(value || '').replace(/\d{2}\/\d{4}/g, ' ')).split(' ').filter(Boolean);
+  let roleAt = -1;
+  words.forEach((word, index) => {
+    if (CV_ROLE_HINT.test(word)) roleAt = index;
+  });
+  if (roleAt < 0) return '';
+  let start = roleAt;
+  while (start > 0 && roleAt - start < 3 && CV_ROLE_MODIFIER.test(words[start - 1].replace(/[^A-Za-zÄÖÜäöüß]/g, ''))) {
+    start -= 1;
+  }
+  const phrase = cleanCvPhrase(words.slice(start, roleAt + 1).join(' '));
+  if (!phrase || CV_GENERIC_ROLE.test(phrase)) return '';
+  return phrase;
+}
+
+function rolePhrasesFromChunk(chunk, fromEnd) {
+  const text = cleanCvPhrase(String(chunk || '').replace(/\d{2}\/\d{4}/g, ' '));
+  if (!text) return [];
+  const parts = text.split('|').map((part) => cleanCvPhrase(part));
+  const ordered = fromEnd ? [...parts].reverse() : parts;
+  for (const part of ordered) {
+    const focused = fromEnd
+      ? (part.split(/[.•]|\s-\s/).pop() || part)
+      : (part.split(/\s-\s|[.]/)[0] || part);
+    const phrase = phraseEndingAtRole(focused.replace(/,.*$/, ''));
+    if (phrase) return [phrase];
+  }
+  return [];
+}
+
+/**
+ * Job titles sitting next to a start/end date. PDF text often glues the title to the date.
+ * @param {string} text
+ * @returns {Array<{ title: string, year: number|null }>}
+ */
+function jobTitlesFromPlainText(text) {
+  const source = String(text || '').replace(/\s+/g, ' ');
+  const dates = [...source.matchAll(CV_JOB_DATE)];
+  const jobs = [];
+  const seen = new Set();
+  for (let index = 0; index < dates.length; index += 1) {
+    const date = dates[index];
+    const at = date.index;
+    const before = source.slice(Math.max(0, at - 90), at);
+    const nextAt = dates[index + 1] ? dates[index + 1].index : at + date[0].length + 70;
+    const after = source.slice(at + date[0].length, nextAt);
+    const yearMatch = date[0].match(/\d{4}/);
+    const year = yearMatch ? Number(yearMatch[0]) : null;
+    for (const title of [...rolePhrasesFromChunk(before, true), ...rolePhrasesFromChunk(after, false)]) {
+      const key = title.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      jobs.push({ title, year });
+    }
+  }
+  return jobs.sort((a, b) => (a.year || 9999) - (b.year || 9999));
+}
+
+/**
+ * Add section lines and plain-text titles when structured rows did not keep the original wording.
+ * Experience is oldest-first so the latest role sits at the end of the path.
+ * @param {ReturnType<typeof collectCvPathSignals>} signals
+ * @param {string} text
+ */
+function mergeCvTextIntoSignals(signals, text) {
+  const education = [...(signals.education || [])];
+  const seenEducation = new Set(
+    education.map((row) => `${row.field}|${row.degree}|${row.institution}`.toLowerCase())
+  );
+  const educationLines = [
+    ...cvSectionLines(text, 'education').slice(0, 4).map((line) => ({
+      institution: '',
+      degree: line,
+      field: line,
+      degreeLevel: degreeLevelFromText(line),
+      year: null,
+    })),
+    ...educationEntriesFromPlainText(text),
+  ];
+  for (const row of educationLines) {
+    const key = `${row.field}|${row.degree}|${row.institution}`.toLowerCase();
+    if (seenEducation.has(key)) continue;
+    seenEducation.add(key);
+    education.push(row);
+  }
+  education.sort((a, b) => (a.year || 9999) - (b.year || 9999));
+
+  const workExperience = [...(signals.workExperience || [])];
+  const seen = new Set(workExperience.map((job) => String(job.title || '').toLowerCase()));
+  const titles = [
+    ...cvSectionLines(text, 'experience').slice(0, 8).reverse().map((title) => ({ title, year: null })),
+    ...jobTitlesFromPlainText(text),
+  ];
+  for (const job of titles) {
+    const key = job.title.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    workExperience.push(job);
+  }
+  return { ...signals, education, workExperience };
+}
+
+async function cvPlainTextForSeed(userId, doc) {
+  if (!doc?._id && !doc?.id) return '';
+  const documentId = doc._id || doc.id;
+  try {
+    const cached = await getCachedCvExtractedText(userId, documentId);
+    if (cached?.text) return cached.text;
+  } catch {
+    // Cache is optional. The file parse below is the fallback.
+  }
+  if (!doc.path) return '';
+  try {
+    const resolved = await resolveCvDocumentPlainText({
+      userId,
+      documentId,
+      filePath: doc.path,
+    });
+    return resolved?.text || '';
+  } catch {
+    return '';
+  }
+}
+
+async function loadCvDocumentForSeed(userId, documentId) {
+  const user = await User.findById(userId).select('profile.documents').lean();
+  const documents = user?.profile?.documents || [];
+  const wanted = String(documentId || '').trim();
+  if (wanted) {
+    const match = documents.find((doc) => String(doc?._id || doc?.id || '') === wanted);
+    if (match) return match;
+  }
+  return [...documents].reverse().find((doc) => (
+    doc
+    && (doc.type === 'cv' || doc.type === 'resume')
+    && (doc.extractedProfileData || doc.semanticInterpretation)
+  )) || null;
+}
+
+async function catalogProfileNode(endpoint) {
+  const custom = await PuzzlePiece.findOne({ key: 'profile.custom', status: 'active' }).lean();
+  if (!custom) {
+    throw new Error('Missing puzzle piece profile.custom');
+  }
+  const snapshot = await catalogSnapshotForEndpoint(endpoint);
+  return {
+    instanceId: newId(),
+    pieceId: custom._id,
+    pieceKey: custom.key,
+    entityType: endpoint.entityType,
+    entityId: endpoint.entityId,
+    profileStepId: newId(),
+    parentInstanceId: null,
+    locked: true,
+    source: 'profile',
+    addedAt: new Date(),
+    snapshot: {
+      title: snapshot.title,
+      shortDescription: snapshot.shortDescription,
+      category: snapshot.category,
+      endDate: null,
+      credential: null,
+    },
+  };
+}
+
+function linkSpine(nodes) {
+  nodes.forEach((node, index) => {
+    node.parentInstanceId = index === 0 ? null : nodes[index - 1].instanceId;
+  });
+  return nodes;
+}
+
+async function catalogNodeForHit(hit) {
+  if (!hit?.entityType || !hit?.entityId) return null;
+  try {
+    return await catalogProfileNode({
+      entityType: hit.entityType,
+      entityId: hit.entityId,
+    });
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * One database education record for a CV row. Field, then degree, then school name.
+ * @param {{ institution?: string, degree?: string, field?: string }} row
+ * @param {Array<'studyProgram'|'apprenticeship'|'schoolform'>} entityTypes
+ * @param {'en'|'de'} language
+ * @param {Set<string>} seen
+ */
+async function matchEducationCatalogNode(row, entityTypes, language, seen) {
+  const sources = [
+    { text: row?.field, types: entityTypes },
+    { text: row?.degree, types: entityTypes },
+    { text: row?.institution, types: entityTypes.filter((type) => type === 'schoolform') },
+  ];
+  for (const source of sources) {
+    for (const query of catalogQueriesFromCvText(source.text)) {
+      for (const entityType of source.types) {
+        const matches = await searchCatalogItems({
+          entityType,
+          query,
+          lang: language,
+          limit: 8,
+          withTitles: true,
+        });
+        const level = row?.degreeLevel || null;
+        const eligible = matches.filter((item) => (
+          !level
+          || entityType !== 'studyProgram'
+          || !item.degreeLevel
+          || item.degreeLevel === level
+        ));
+        const hit = chooseCloseCatalogHit(eligible, query);
+        const key = hit ? `${hit.entityType}:${hit.entityId}` : '';
+        if (!hit || seen.has(key)) continue;
+        const node = await catalogNodeForHit(hit);
+        if (!node) continue;
+        seen.add(key);
+        return node;
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * One database occupation for a CV job title.
+ * @param {string} title
+ * @param {'en'|'de'} language
+ * @param {Set<string>} seen
+ */
+let roleLabelIndexPromise = null;
+
+function loadRoleLabelIndex() {
+  if (!roleLabelIndexPromise) {
+    roleLabelIndexPromise = CareerPath.find(mergeSimulationPoolFilter({}))
+      .select('escoId title altTitles altTitlesDe')
+      .lean()
+      .then((docs) => {
+        const buckets = new Map();
+        for (const doc of docs) {
+          if (!doc.escoId) continue;
+          const labels = [
+            doc.title?.en,
+            doc.title?.de,
+            ...(Array.isArray(doc.altTitles) ? doc.altTitles : []),
+            ...(Array.isArray(doc.altTitlesDe) ? doc.altTitlesDe : []),
+          ];
+          const seenCompact = new Set();
+          for (const label of labels) {
+            if (typeof label !== 'string' || !label.trim()) continue;
+            const compact = compactCatalogLabel(label);
+            if (compact.length < 6 || seenCompact.has(compact)) continue;
+            seenCompact.add(compact);
+            const key = `${compact.length}:${compact.slice(0, 4)}`;
+            const bucket = buckets.get(key);
+            const entry = { entityId: doc.escoId, compact, labelLength: label.length };
+            if (bucket) bucket.push(entry);
+            else buckets.set(key, [entry]);
+          }
+        }
+        return buckets;
+      })
+      .catch((err) => {
+        roleLabelIndexPromise = null;
+        throw err;
+      });
+  }
+  return roleLabelIndexPromise;
+}
+
+async function matchRoleCatalogNode(title, _language, seen, { exactOnly = false } = {}) {
+  const buckets = await loadRoleLabelIndex();
+  let best = null;
+  for (const query of catalogQueriesFromCvText(title)) {
+    const compactQuery = compactCatalogLabel(query);
+    if (CV_GENERIC_ROLE.test(query) || compactQuery.length < 8) continue;
+    const prefix = compactQuery.slice(0, 4);
+    for (let length = compactQuery.length - 2; length <= compactQuery.length + 2; length += 1) {
+      const bucket = buckets.get(`${length}:${prefix}`);
+      if (!bucket) continue;
+      for (const role of bucket) {
+        if (!role.entityId || seen.has(`role:${role.entityId}`)) continue;
+        const fit = catalogLabelFitCompact(role.compact, compactQuery);
+        if (fit == null) continue;
+        if (exactOnly && fit !== 0) continue;
+        if (
+          !best
+          || fit < best.fit
+          || (fit === best.fit && role.labelLength < best.labelLength)
+        ) {
+          best = { entityId: role.entityId, fit, labelLength: role.labelLength };
+        }
+      }
+    }
+    if (best?.fit === 0) break;
+  }
+  if (!best) return null;
+  const node = await catalogNodeForHit({ entityType: 'role', entityId: best.entityId });
+  if (!node) return null;
+  seen.add(`role:${best.entityId}`);
+  return node;
+}
+
+/**
+ * Locked profile steps from CV education and jobs, each pointing at a catalog record.
+ * Generic seniority pieces are used only when there is no CV text to match.
+ * @param {{
+ *   seniority?: object,
+ *   education?: Array<{ institution?: string, degree?: string, field?: string }>,
+ *   workExperience?: Array<{ title?: string }>,
+ * }} input
+ * @param {'en'|'de'} language
+ */
+async function buildExtractedProfileNodes(input = {}, language = 'de') {
+  const seniority = input.seniority || {};
+  const entityTypes = educationEntityTypesForDegree(seniority.highestDegree);
+  const seen = new Set();
+  const nodes = [];
+
+  for (const row of Array.isArray(input.education) ? input.education : []) {
+    if (nodes.length >= MAX_LOCKED_PROFILE_STEPS) break;
+    const node = await matchEducationCatalogNode(row, entityTypes, language, seen);
+    if (node) nodes.push(node);
+  }
+
+  for (const job of Array.isArray(input.workExperience) ? input.workExperience : []) {
+    if (nodes.length >= MAX_LOCKED_PROFILE_STEPS) break;
+    const node = await matchRoleCatalogNode(job?.title, language, seen);
+    if (node) nodes.push(node);
+  }
+
+  if (!nodes.some((node) => node.entityType === 'role')) {
+    for (const name of Array.isArray(input.skillDomains) ? input.skillDomains : []) {
+      if (nodes.length >= MAX_LOCKED_PROFILE_STEPS) break;
+      const node = await matchRoleCatalogNode(name, language, seen, { exactOnly: true });
+      if (node) nodes.push(node);
+    }
+  }
+
+  if (!nodes.length && !input.preferCatalogOnly) {
+    return buildSeedNodes(seniority, language);
+  }
+  return linkSpine(nodes.slice(0, MAX_LOCKED_PROFILE_STEPS));
+}
+
+/**
+ * Replace the automatic education/experience seed with CV-matched profile steps.
+ * Leaves a path alone once the user has edited it, or once it already holds catalog steps.
+ * @param {string|import('mongoose').Types.ObjectId} userId
+ * @param {{ seniority?: object, education?: object[], workExperience?: object[] }} input
+ * @param {{ language?: 'en'|'de' }} [options]
+ */
+async function seedProfileStepsFromExtraction(userId, input = {}, options = {}) {
+  const language = options.language === 'en' ? 'en' : 'de';
+  const puzzle = await getOrCreateWorkspace(userId, { language });
+  const path = draftProfilePath(puzzle);
+  if (!path || !isUntouchedNarrativeSeed(path)) return puzzle;
+
+  const doc = await loadCvDocumentForSeed(userId, input.documentId);
+  let signals = collectCvPathSignals(input, doc);
+  const cvText = await cvPlainTextForSeed(userId, doc);
+  if (cvText) signals = mergeCvTextIntoSignals(signals, cvText);
+  const nodes = await buildExtractedProfileNodes({
+    ...signals,
+    preferCatalogOnly: String(cvText || '').trim().length > 80,
+  }, language);
+  const fresh = await CareerPuzzle.findOne({ userId: puzzle.userId });
+  const freshPath = draftProfilePath(fresh);
+  if (!fresh || !freshPath || !isUntouchedNarrativeSeed(freshPath)) return fresh || puzzle;
+
+  freshPath.nodes = nodes;
+  freshPath.updatedAt = new Date();
+  fresh.markModified('paths');
+  await fresh.save();
+  return fresh;
+}
+
 module.exports = {
   buildSeedNodes,
+  buildExtractedProfileNodes,
+  catalogQueriesFromCvText,
+  collectCvPathSignals,
+  cvSectionLines,
+  catalogLabelFit,
+  educationEntriesFromPlainText,
+  jobTitlesFromPlainText,
+  mergeCvTextIntoSignals,
+  educationEntityTypesForDegree,
+  seedProfileStepsFromExtraction,
+  isUntouchedNarrativeSeed,
+  retainPuzzlePathsAfterOnboardingDiscard,
+  clearOnboardingProfilePath,
   getOrCreateWorkspace,
   getPathTip,
   resolveStageCategoryForPath,

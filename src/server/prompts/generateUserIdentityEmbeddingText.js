@@ -172,18 +172,20 @@ Allowed:
 INPUTS
 -------------------------------------
 
-You receive:
-- work_enjoy_most
-- topics_industries
-- naturally_good_at
-- work_environment_fit
-- working_life_achievement
+You receive one list:
+- desired_work_points
 
-Inputs may be incomplete. Only infer details that are directly supported or strongly implied by the input.
+These are short phrases, not full sentences. They describe the work this person wants to spend their days doing: the activities and the result, the subject of the work, and how a good day is arranged.
+
+This list is the only source. Do not use job titles, tools, hard skills, or motives that the phrases do not support. Do not invent the missing detail.
+
+If the list is thin, stay specific to those phrases. Do not pad with generic business language.
 
 -------------------------------------
 GOOD EXAMPLE (REFERENCE)
 -------------------------------------
+
+The example shows format only. Do not copy its domain or activities unless the input phrases support them.
 
 [sequencing multi-country rollout phases across distributed teams with fragmented ownership and competing priorities, breaking ambiguous sustainability targets into dependency-aware execution steps under unclear accountability, scaling partially adopted systems within legacy environments and slow feedback cycles, restructuring execution flows to reduce bottlenecks caused by delayed stakeholder decisions, aligning stakeholders across conflicting incentives in mission-driven settings, adapting digital workflows in low-adoption environments with inconsistent usage patterns, mentoring through hands-on environmental problem solving in resource-constrained contexts, operating under regulatory constraints that delay implementation timelines]
 
@@ -216,17 +218,16 @@ Do NOT sound generic.
 Make the text difficult to confuse with other users.
 `;
 
-function buildMessages(payload) {
+function buildMessages(payload = {}) {
+  const points = Array.isArray(payload.desiredWorkLines)
+    ? payload.desiredWorkLines.map((line) => String(line || '').trim()).filter(Boolean)
+    : [];
   return [
     { role: 'system', content: SYSTEM_PROMPT },
     {
       role: 'user',
       content: JSON.stringify({
-        work_enjoy_most: payload.workEnjoyMost || '',
-        topics_industries: payload.topicsIndustriesInterest || '',
-        naturally_good_at: payload.naturallyGoodAt || '',
-        work_environment_fit: payload.workEnvironmentFit || '',
-        working_life_achievement: payload.workingLifeAchievement || '',
+        desired_work_points: points,
       }),
     },
   ];

@@ -42,10 +42,8 @@ import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import { Save as SaveIcon, Cancel as CancelIcon } from '@mui/icons-material';
-import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import SeniorityForm from '../profile/SeniorityForm';
-import ProfileIdentityFieldEditor from '../profile/ProfileIdentityFieldEditor';
-import ProfileIdentityCoachingEditor from '../profile/ProfileIdentityCoachingEditor';
+import DesiredWorkProfileSection from '../profile/DesiredWorkProfileSection';
 import ProfilePictureEditor from '../profile/ProfilePictureEditor';
 import ProfileDocumentList from '../profile/ProfileDocumentList';
 import ProfilePageActionBar from '../profile/ProfilePageActionBar';
@@ -62,7 +60,6 @@ import { clearCvReviewDraft } from '../../utils/cvReviewDraftStorage';
 
 const DocumentUploadForm = lazy(() => import('../profile/DocumentUploadForm'));
 import { useAuth } from '../../contexts/AuthContext';
-import { USER_IDENTITY_FIELDS } from '../../constants/userIdentityFields';
 import { normalizeStructuredListItemLabel } from '../../../constants/structuredListItemLabel';
 import { MIN_PROFILE_COMPLETION_REQUIRED } from '../../constants/profileCompletion';
 import { hasActiveCareerSimulationSession } from '../../utils/simulationPersistence';
@@ -90,7 +87,6 @@ import { invalidateCareerIdentityQueries } from '../../hooks/useCareerIdentityQu
 import { CURRENT_EMPLOYMENT_STATUS_OPTIONS } from '../../../constants/currentEmploymentStatus';
 import { getProfileStructuredListMaxItems } from '../../../constants/profileReviewFieldLimits';
 import { normalizeIndustryDomains } from '../../../constants/industries';
-import { PROFILE_REVIEW_USER_IDENTITY_MAX } from '../../utils/validateReviewProfilePayload';
 import IndustrySectorPicker from '../profile/IndustrySectorPicker';
 import SkillDomainPicker from '../profile/SkillDomainPicker';
 import SkillPicker from '../profile/SkillPicker';
@@ -107,23 +103,6 @@ import {
   scheduleProfileSectionScroll,
   scrollProfileSectionIntoView,
 } from '../../utils/profileSectionScroll';
-import ProfileSectionViewCarousel from '../profile/ProfileSectionViewCarousel';
-import ProfileBulletList from '../profile/ProfileBulletList';
-import {
-  PROFILE_DISPLAY_MODE,
-  getWhoAreYouNarratives,
-  hasIdentityNarrative,
-  isIdentityFieldNarrativeOutOfDate,
-  parseIdentityFieldToBullets,
-  parseIdentityFieldForEdit,
-  formatIdentityFieldFromEdit,
-  identityFieldDraftHasContent,
-  identitySectionKey,
-  readProfileSectionDisplayModes,
-  persistProfileSectionDisplayMode,
-  resolveSectionDisplayMode,
-} from '../../utils/profileSectionDisplay';
-
 function invalidateProfileCachesAfterMutation() {
   invalidateFullProfileQuery();
   invalidateProfileCompletionQuery();
@@ -235,16 +214,6 @@ const Profile = ({
     loading: true,
     error: null
   });
-  const [editIdentityField, setEditIdentityField] = useState(null);
-  const [identityFieldDraft, setIdentityFieldDraft] = useState(null);
-  const [identityFieldLoading, setIdentityFieldLoading] = useState(false);
-  const [identityFieldError, setIdentityFieldError] = useState(null);
-  const [identityFieldCoachingActive, setIdentityFieldCoachingActive] = useState(false);
-  const [identityCoachingRestartKey, setIdentityCoachingRestartKey] = useState(0);
-  const [identityCoachingStructuredPatch, setIdentityCoachingStructuredPatch] = useState(null);
-  /** When true, the next identity save came from coaching/restart and should regenerate the AI summary. */
-  const [identitySaveShouldRegenerateNarrative, setIdentitySaveShouldRegenerateNarrative] = useState(false);
-  const [whoAreYouNarrativeRegenLoading, setWhoAreYouNarrativeRegenLoading] = useState(false);
   const [editStructuredCategory, setEditStructuredCategory] = useState(null);
   const [structuredCategoryDraft, setStructuredCategoryDraft] = useState([]);
   const [structuredInfoLoading, setStructuredInfoLoading] = useState(false);
@@ -260,7 +229,6 @@ const Profile = ({
   /** Prevents double-fire (Strict Mode) and ties celebration to one history entry. */
   const profileCelebrationHandledKeyRef = useRef(null);
   const userIdentitySectionRef = useRef(null);
-  const identityFieldSectionRefs = useRef({});
   const structuredInfoSectionRef = useRef(null);
   const structuredCategorySectionRefs = useRef({});
   const structuredInfoItemInputRefs = useRef({});
@@ -268,10 +236,6 @@ const Profile = ({
   const careerInputsSectionRef = useRef(null);
   const [structuredInfoFocusTarget, setStructuredInfoFocusTarget] = useState(null);
   const [sectionScrollTarget, setSectionScrollTarget] = useState(null);
-  const profileOwnerId = String(user?.id || user?._id || '').trim();
-  const [sectionDisplayModes, setSectionDisplayModes] = useState(() => (
-    readProfileSectionDisplayModes(profileOwnerId)
-  ));
   const [pendingNarrativeFields, setPendingNarrativeFields] = useState([]);
   const updatePendingNarrativeFields = useCallback((next) => {
     const nextPending = Array.isArray(next) ? next : [];
@@ -285,7 +249,7 @@ const Profile = ({
   const narrativePollTimerRef = useRef(null);
   const narrativePollActiveRef = useRef(false);
   const narrativeStatusBootstrapDoneRef = useRef(false);
-  const isProfileReadOnlyView = !editSection && !editIdentityField && !editStructuredCategory && !editCareerInputs;
+  const isProfileReadOnlyView = !editSection && !editStructuredCategory && !editCareerInputs;
   const hasSimulationSession = hasActiveCareerSimulationSession();
   const lastSimulationQuery = useLastSimulationQuery({
     enabled:
@@ -355,14 +319,9 @@ const Profile = ({
   };
 
   useEffect(() => {
-    setSectionDisplayModes(readProfileSectionDisplayModes(profileOwnerId));
-  }, [profileOwnerId]);
-
-  useEffect(() => {
     if (canEditProfileFields) return;
     setEditSection(null);
     setEditCareerInputs(false);
-    setEditIdentityField(null);
     setEditStructuredCategory(null);
     setProfilePictureDialogOpen(false);
     setProfileNameDialogOpen(false);
@@ -405,24 +364,6 @@ const Profile = ({
     setSectionScrollTarget({ kind: 'structuredCategory', arrayKey });
   }, []);
 
-  const queueIdentityFieldFocus = useCallback((fieldKey) => {
-    if (!fieldKey) return;
-    setSectionScrollTarget({ kind: 'identityField', fieldKey });
-  }, []);
-
-  const handleSectionDisplayModeChange = useCallback((sectionKey, mode) => {
-    setSectionDisplayModes((prev) => {
-      const next = {
-        ...prev,
-        [sectionKey]: mode === PROFILE_DISPLAY_MODE.NARRATIVE
-          ? PROFILE_DISPLAY_MODE.NARRATIVE
-          : PROFILE_DISPLAY_MODE.BULLETS,
-      };
-      persistProfileSectionDisplayMode(profileOwnerId, sectionKey, mode, next);
-      return next;
-    });
-  }, [profileOwnerId]);
-
   useLayoutEffect(() => {
     if (!structuredInfoFocusTarget) return undefined;
     const { arrayKey, index } = structuredInfoFocusTarget;
@@ -450,15 +391,11 @@ const Profile = ({
         scrollProfileSectionIntoView(
           structuredCategorySectionRefs.current[sectionScrollTarget.arrayKey]
         );
-      } else if (sectionScrollTarget?.kind === 'identityField') {
-        scrollProfileSectionIntoView(
-          identityFieldSectionRefs.current[sectionScrollTarget.fieldKey]
-        );
       }
       setSectionScrollTarget(null);
     });
     return undefined;
-  }, [sectionScrollTarget, editSection, editIdentityField, editStructuredCategory, editCareerInputs]);
+  }, [sectionScrollTarget, editSection, editStructuredCategory, editCareerInputs]);
 
   const stopNarrativeStatusPolling = useCallback(() => {
     if (narrativePollTimerRef.current) {
@@ -1055,8 +992,6 @@ const Profile = ({
   const p = profile?.profile || {};
   const personal = p.personalInfo || {};
   const seniority = p.seniority || {};
-  const whoAreYouNarratives = getWhoAreYouNarratives(p?.who_are_you || {}, currentLang);
-  const userIdentityAnswers = p.userIdentity || {};
   const documents = p.documents || [];
   const structured = p.structuredUserInfo || {};
   const profileDisplayName = (profile?.name || user?.name || '').trim();
@@ -1249,184 +1184,6 @@ const Profile = ({
     }
   };
 
-  const buildUserIdentitySavePayload = (overrides = {}) => {
-    const answers = profile?.profile?.userIdentity || {};
-    const payload = {};
-    for (const { key } of USER_IDENTITY_FIELDS) {
-      if (Object.prototype.hasOwnProperty.call(overrides, key)) {
-        payload[key] = String(overrides[key] || '').trim();
-      } else {
-        payload[key] = String(answers[key] || '').trim();
-      }
-    }
-    return payload;
-  };
-
-  const applyUserIdentitySaveResult = (savedIdentityAnswers, res) => {
-    setProfile((prev) => ({
-      ...prev,
-      profile: {
-        ...prev.profile,
-        userIdentity: res.data?.userIdentity ?? {
-          ...(prev.profile.userIdentity || {}),
-          ...savedIdentityAnswers,
-        },
-        userIdentityAnswers: {
-          ...(prev.profile.userIdentityAnswers || {}),
-          ...savedIdentityAnswers,
-        },
-        who_are_you: res.data?.who_are_you ?? prev.profile.who_are_you,
-        careerSimulationInputs: res.data?.careerSimulationInputs ?? prev.profile.careerSimulationInputs,
-      },
-    }));
-  };
-
-  const handleEditIdentityField = (fieldKey) => {
-    if (!canEditProfileFields) return;
-    setIdentityFieldError(null);
-    setIdentityFieldCoachingActive(false);
-    setIdentityCoachingStructuredPatch(null);
-    setIdentitySaveShouldRegenerateNarrative(false);
-    setIdentityFieldDraft(parseIdentityFieldForEdit(fieldKey, userIdentityAnswers[fieldKey]));
-    setEditIdentityField(fieldKey);
-    queueIdentityFieldFocus(fieldKey);
-  };
-
-  const handleStartIdentityFieldCoaching = () => {
-    if (!editIdentityField) return;
-    setIdentityFieldError(null);
-    setIdentityCoachingStructuredPatch(null);
-    setIdentityCoachingRestartKey((prev) => prev + 1);
-    setIdentityFieldCoachingActive(true);
-    queueIdentityFieldFocus(editIdentityField);
-  };
-
-  const handleBackToIdentityManualEdit = () => {
-    setIdentityFieldCoachingActive(false);
-    if (editIdentityField) {
-      queueIdentityFieldFocus(editIdentityField);
-    }
-  };
-
-  const handleIdentityCoachingComplete = ({ formattedText, structuredPatch = null }) => {
-    if (!editIdentityField) return;
-    setIdentityFieldDraft(parseIdentityFieldForEdit(editIdentityField, formattedText));
-    setIdentityCoachingStructuredPatch(structuredPatch);
-    setIdentitySaveShouldRegenerateNarrative(true);
-    setIdentityFieldCoachingActive(false);
-    setIdentityFieldError(null);
-    queueIdentityFieldFocus(editIdentityField);
-  };
-
-  const handleCancelIdentityField = () => {
-    const fieldKey = editIdentityField;
-    setEditIdentityField(null);
-    setIdentityFieldDraft(null);
-    setIdentityFieldError(null);
-    setIdentityFieldCoachingActive(false);
-    setIdentityCoachingStructuredPatch(null);
-    setIdentitySaveShouldRegenerateNarrative(false);
-    queueIdentityFieldFocus(fieldKey);
-  };
-
-  const handleSaveIdentityField = async () => {
-    if (!editIdentityField || !identityFieldDraft) return;
-    if (!identityFieldDraftHasContent(editIdentityField, identityFieldDraft)) {
-      const question = t(USER_IDENTITY_FIELDS.find(({ key }) => key === editIdentityField)?.questionKey || '');
-      setIdentityFieldError(t('documentUpload.review.errors.identityRequired', { question }));
-      return;
-    }
-    const formatted = formatIdentityFieldFromEdit(editIdentityField, identityFieldDraft);
-    if (formatted.length > PROFILE_REVIEW_USER_IDENTITY_MAX) {
-      setIdentityFieldError(t('documentUpload.review.errors.identityMaxLength', { max: PROFILE_REVIEW_USER_IDENTITY_MAX }));
-      return;
-    }
-    setIdentityFieldLoading(true);
-    setIdentityFieldError(null);
-    try {
-      const payload = buildUserIdentitySavePayload({ [editIdentityField]: formatted });
-      if (identitySaveShouldRegenerateNarrative) {
-        payload.forceRegenerateWhoAreYouField = editIdentityField;
-      }
-      const res = await axios.put(`/api/profile/user-identity?${getProfileApiLangQuery()}`, payload);
-      const savedIdentityAnswers = USER_IDENTITY_FIELDS.reduce((acc, { key }) => {
-        acc[key] = payload[key];
-        return acc;
-      }, {});
-      applyUserIdentitySaveResult(savedIdentityAnswers, res);
-
-      let narrativesReady = res.data?.narrativesReady;
-      let narrativePending = res.data?.narrativePending;
-
-      if (identityCoachingStructuredPatch && Object.keys(identityCoachingStructuredPatch).length > 0) {
-        const structuredPayload = buildStructuredUserInfoPayload(structured, identityCoachingStructuredPatch);
-        const structuredRes = await axios.put(
-          `/api/profile/structured-user-info?${getProfileApiLangQuery()}`,
-          structuredPayload
-        );
-        setProfile((prev) => ({
-          ...prev,
-          profile: {
-            ...prev.profile,
-            structuredUserInfo: structuredRes.data?.structuredUserInfo ?? prev.profile.structuredUserInfo,
-            careerSimulationInputs: structuredRes.data?.careerSimulationInputs ?? prev.profile.careerSimulationInputs,
-          },
-        }));
-        setIdentityCoachingStructuredPatch(null);
-        if (structuredRes.data?.narrativesReady === false) {
-          narrativesReady = false;
-          narrativePending = structuredRes.data?.narrativePending;
-        }
-      }
-
-      invalidateProfileCachesAfterMutation();
-      await refreshCompletionAfterMutation();
-      const savedField = editIdentityField;
-      setEditIdentityField(null);
-      setIdentityFieldDraft(null);
-      setIdentityFieldCoachingActive(false);
-      setIdentitySaveShouldRegenerateNarrative(false);
-      queueIdentityFieldFocus(savedField);
-      scheduleNarrativeRefreshAfterSectionSave(narrativesReady, narrativePending);
-    } catch (err) {
-      const responseData = err.response?.data;
-      const msg = responseData?.message || responseData?.error || t('profilePage.errors.saveChangesFailed');
-      const errStr = typeof msg === 'string' ? msg : (Array.isArray(responseData?.errors) && responseData.errors[0]?.msg) ? responseData.errors[0].msg : t('profilePage.errors.saveChangesFailed');
-      setIdentityFieldError(errStr);
-    } finally {
-      setIdentityFieldLoading(false);
-    }
-  };
-
-  const handleRegenerateWhoAreYouNarrative = async (fieldKey) => {
-    if (!canEditProfileFields || !fieldKey || whoAreYouNarrativeRegenLoading || identityFieldLoading) return;
-    setWhoAreYouNarrativeRegenLoading(true);
-    setIdentityFieldError(null);
-    try {
-      const payload = {
-        ...buildUserIdentitySavePayload(),
-        forceRegenerateWhoAreYouField: fieldKey,
-      };
-      const res = await axios.put(`/api/profile/user-identity?${getProfileApiLangQuery()}`, payload);
-      const savedIdentityAnswers = USER_IDENTITY_FIELDS.reduce((acc, { key }) => {
-        acc[key] = payload[key];
-        return acc;
-      }, {});
-      applyUserIdentitySaveResult(savedIdentityAnswers, res);
-      invalidateProfileCachesAfterMutation();
-      scheduleNarrativeRefreshAfterSectionSave(
-        res.data?.narrativesReady,
-        res.data?.narrativePending
-      );
-    } catch (err) {
-      const responseData = err.response?.data;
-      const msg = responseData?.message || responseData?.error || t('profilePage.errors.saveChangesFailed');
-      setIdentityFieldError(typeof msg === 'string' ? msg : t('profilePage.errors.saveChangesFailed'));
-    } finally {
-      setWhoAreYouNarrativeRegenLoading(false);
-    }
-  };
-
   const handleEditSeniority = () => {
     if (!canEditProfileFields) return;
     setEditSection('seniority');
@@ -1535,12 +1292,6 @@ const Profile = ({
     setCareerInputsError(null);
     try {
       const draft = careerInputsDraft || {};
-      const ui = draft.userIdentity || {};
-      if (USER_IDENTITY_FIELDS.some(({ key }) => !String(ui[key] || '').trim())) {
-        setCareerInputsError(t('profilePage.errors.identityQuestionsRequired'));
-        setCareerInputsLoading(false);
-        return;
-      }
       const payload = {
         structuredUserInfo: {
           skillDomains: draft.structuredUserInfo?.skillDomains || [],
@@ -2336,7 +2087,8 @@ const Profile = ({
         </Grid>
       </Paper>
 
-      {/* Who are you? (five identity prompts → embedding text) */}
+      {/* Desired work — only after the full profile setup is saved */}
+      {canEditProfileFields ? (
       <Paper ref={userIdentitySectionRef} sx={{ p: { xs: 2, sm: 3 }, mb: 4, ...profileSectionScrollMarginSx }} elevation={1}>
         <ProfileSnapTarget snap>
           <Typography variant="h6" sx={{ fontWeight: 600, mb: 2 }}>
@@ -2344,225 +2096,12 @@ const Profile = ({
             {t('profilePage.sections.identity')}
           </Typography>
         </ProfileSnapTarget>
-        {identityFieldError && !editIdentityField ? (
-          <Alert severity="error" sx={{ mb: 2 }}>
-            {identityFieldError}
-          </Alert>
-        ) : null}
-        {USER_IDENTITY_FIELDS.map(({ key, questionKey }, idx) => {
-          const isEditing = editIdentityField === key;
-          const isAnotherFieldEditing = editIdentityField && !isEditing;
-          const sectionKey = identitySectionKey(key);
-          const bulletItems = parseIdentityFieldToBullets(key, userIdentityAnswers[key]);
-          const hasAnswer = bulletItems.length > 0;
-          const narrativeReady = hasIdentityNarrative(whoAreYouNarratives, idx);
-          const narrativePending = (
-            pendingNarrativeFields.includes('who_are_you')
-            || whoAreYouNarrativeRegenLoading
-          ) && hasAnswer && !narrativeReady;
-          const narrativeAvailable = narrativeReady || narrativePending;
-          const narrativeOutOfDate = isIdentityFieldNarrativeOutOfDate(
-            key,
-            userIdentityAnswers,
-            p?.who_are_you,
-            USER_IDENTITY_FIELDS
-          );
-          const displayMode = resolveSectionDisplayMode(
-            sectionDisplayModes,
-            sectionKey,
-            narrativeAvailable
-          );
-          const narrativeText = String(whoAreYouNarratives[idx] || '').trim();
-          const question = t(questionKey);
-          return (
-            <ProfileSnapTarget key={key} snap={idx > 0}>
-              <Box
-                ref={(el) => {
-                  if (el) {
-                    identityFieldSectionRefs.current[key] = el;
-                  } else {
-                    delete identityFieldSectionRefs.current[key];
-                  }
-                }}
-                sx={{ mt: 2, mb: 1, ...profileSectionScrollMarginSx }}
-              >
-                <Typography
-                  variant="body1"
-                  sx={{
-                    color: '#950202',
-                    fontWeight: 600,
-                    mb: 1.5,
-                  }}
-                >
-                  {question}
-                </Typography>
-                {isEditing ? (
-                  <>
-                    {identityFieldError && (
-                      <Alert severity="error" sx={{ mb: 2 }}>
-                        {identityFieldError}
-                      </Alert>
-                    )}
-                    {identityFieldCoachingActive ? (
-                      <>
-                        <ProfileIdentityCoachingEditor
-                          fieldKey={key}
-                          profileData={p}
-                          recommendationContextTexts={
-                            key === 'naturallyGoodAt' ? skillDomainRecommendationContext : []
-                          }
-                          restartKey={identityCoachingRestartKey}
-                          onComplete={handleIdentityCoachingComplete}
-                          disabled={identityFieldLoading}
-                        />
-                        <Box
-                          sx={{
-                            mt: 1.5,
-                            display: 'flex',
-                            flexWrap: 'wrap',
-                            alignItems: 'center',
-                            gap: 1,
-                          }}
-                        >
-                          <Button
-                            variant="outlined"
-                            color="error"
-                            size="small"
-                            startIcon={<CancelIcon />}
-                            onClick={handleCancelIdentityField}
-                            disabled={identityFieldLoading}
-                          >
-                            {t('profilePage.actions.cancel')}
-                          </Button>
-                          <Button
-                            variant="text"
-                            size="small"
-                            onClick={handleBackToIdentityManualEdit}
-                            disabled={identityFieldLoading}
-                          >
-                            {t('profilePage.identityCoaching.backToManualEdit')}
-                          </Button>
-                        </Box>
-                      </>
-                    ) : (
-                      <>
-                        <ProfileIdentityFieldEditor
-                          fieldKey={key}
-                          draft={identityFieldDraft}
-                          onDraftChange={(nextDraft) => {
-                            setIdentityFieldDraft(nextDraft);
-                            if (identityFieldError) setIdentityFieldError(null);
-                          }}
-                          disabled={identityFieldLoading}
-                          onRestartCoachingChat={handleStartIdentityFieldCoaching}
-                        />
-                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
-                          {`${formatIdentityFieldFromEdit(key, identityFieldDraft).length}/${PROFILE_REVIEW_USER_IDENTITY_MAX}`}
-                        </Typography>
-                        <Box
-                          sx={{
-                            mt: 1.5,
-                            display: 'flex',
-                            flexWrap: 'wrap',
-                            alignItems: 'center',
-                            gap: 1,
-                          }}
-                        >
-                          <Button
-                            variant="outlined"
-                            size="small"
-                            startIcon={<SaveIcon />}
-                            onClick={handleSaveIdentityField}
-                            disabled={identityFieldLoading}
-                          >
-                            {t('profilePage.actions.save')}
-                          </Button>
-                          <Button
-                            variant="outlined"
-                            color="error"
-                            size="small"
-                            startIcon={<CancelIcon />}
-                            onClick={handleCancelIdentityField}
-                            disabled={identityFieldLoading}
-                          >
-                            {t('profilePage.actions.cancel')}
-                          </Button>
-                        </Box>
-                      </>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <ProfileSectionViewCarousel
-                      mode={displayMode}
-                      onChange={(next) => handleSectionDisplayModeChange(sectionKey, next)}
-                      narrativeAvailable={narrativeAvailable}
-                      bulletsLabel={t('profilePage.displayMode.bullets')}
-                      narrativeLabel={t('profilePage.displayMode.narrative')}
-                      ariaLabel={t('profilePage.displayMode.ariaLabel')}
-                      bulletsContent={(
-                        <ProfileBulletList
-                          items={bulletItems}
-                          emptyLabel={t('profilePage.notProvided')}
-                        />
-                      )}
-                      narrativeContent={(
-                        <Box>
-                          <Typography variant="body1" component="div">
-                            {narrativePending ? (
-                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, py: 0.5 }}>
-                                <CircularProgress size={20} />
-                                <Box component="span" sx={{ color: 'text.secondary' }}>
-                                  {t('profilePage.displayMode.narrativeLoading')}
-                                </Box>
-                              </Box>
-                            ) : narrativeText || (
-                              <Box component="span" sx={{ fontStyle: 'italic' }}>
-                                {t('profilePage.notProvided')}
-                              </Box>
-                            )}
-                          </Typography>
-                          {canEditProfileFields && narrativeReady && !narrativePending ? (
-                            <Button
-                              variant="outlined"
-                              size="small"
-                              startIcon={<AutoAwesomeIcon />}
-                              onClick={() => handleRegenerateWhoAreYouNarrative(key)}
-                              disabled={
-                                !narrativeOutOfDate
-                                || whoAreYouNarrativeRegenLoading
-                                || identityFieldLoading
-                                || Boolean(editIdentityField)
-                                || Boolean(editStructuredCategory)
-                              }
-                              sx={{ mt: 1.5 }}
-                            >
-                              {t('profilePage.actions.regenerateAiSummary')}
-                            </Button>
-                          ) : null}
-                        </Box>
-                      )}
-                    />
-                    {canEditProfileFields && (
-                      <Button
-                        variant="outlined"
-                        size="small"
-                        startIcon={<EditIcon />}
-                        onClick={() => handleEditIdentityField(key)}
-                        disabled={Boolean(isAnotherFieldEditing) || identityFieldLoading || Boolean(editStructuredCategory) || whoAreYouNarrativeRegenLoading}
-                        sx={{ mt: 1 }}
-                      >
-                        {t('profilePage.actions.edit')}
-                      </Button>
-                    )}
-                  </>
-                )}
-              </Box>
-              {idx < USER_IDENTITY_FIELDS.length - 1 ? <Divider sx={{ my: 3 }} /> : null}
-            </ProfileSnapTarget>
-          );
-        })}
+        <DesiredWorkProfileSection
+          profileData={p}
+          canEdit={canEditProfileFields}
+        />
       </Paper>
+      ) : null}
 
       {/* What are you good at? */}
       <Paper ref={structuredInfoSectionRef} sx={{ p: { xs: 2, sm: 3 }, mb: 4, ...profileSectionScrollMarginSx }} elevation={1}>
@@ -2646,7 +2185,7 @@ const Profile = ({
                         size="small"
                         startIcon={<EditIcon />}
                         onClick={() => handleEditStructuredCategory(section.arrayKey)}
-                        disabled={Boolean(isAnotherCategoryEditing) || structuredInfoLoading || Boolean(editIdentityField)}
+                        disabled={Boolean(isAnotherCategoryEditing) || structuredInfoLoading}
                         sx={{ mt: 1 }}
                       >
                         {t('profilePage.actions.edit')}
@@ -2706,7 +2245,9 @@ const Profile = ({
         )}
       </Paper>
 
-      <ProfileCareerPathSection canEdit={canEditProfileFields} />
+      {canEditProfileFields ? (
+        <ProfileCareerPathSection canEdit={canEditProfileFields} />
+      ) : null}
 
       {/* Career Simulation Inputs */}
       {showCareerSimulationInputs && profile?.profile?.careerSimulationInputs && (

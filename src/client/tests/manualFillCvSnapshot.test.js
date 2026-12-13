@@ -4,7 +4,6 @@ const {
   applyManualFillCvExtraction,
   mergeStructuredFromCvSnapshot,
   buildCvSkillSelectionCandidates,
-  buildCvSkillsToLearnCandidates,
   hasManualFillCvSnapshot,
 } = require('../utils/manualFillCvSnapshot');
 const { buildManualFillDraftPayload, hasMeaningfulManualFillDraft } = require('../utils/manualFillDraft');
@@ -23,11 +22,45 @@ describe('manualFillCvSnapshot', () => {
     },
     structuredUserInfo: {
       keyResponsibilities: ['Lead projects'],
-      domains: ['Technology'],
+      domains: ['Technology', 'Custom Niche'],
       skillDomains: ['Software Development'],
       skills: [{ name: 'JavaScript' }],
     },
   };
+
+  it('reads responsibility objects and work-experience descriptions into the snapshot', () => {
+    const snapshot = buildManualFillCvSnapshot({
+      structuredUserInfo: {
+        keyResponsibilities: [{ description: 'Own the product roadmap' }],
+        workExperience: [
+          { title: 'Coach', company: 'School', description: 'Plan driving lessons' },
+        ],
+      },
+    });
+    expect(snapshot.structuredUserInfo.keyResponsibilities).toEqual(['Own the product roadmap']);
+
+    const fromJobs = buildManualFillCvSnapshot({
+      structuredUserInfo: {
+        keyResponsibilities: [],
+        workExperience: [
+          { title: 'Coach', description: 'Plan driving lessons for new students' },
+        ],
+      },
+    });
+    expect(fromJobs.structuredUserInfo.keyResponsibilities).toEqual([
+      'Plan driving lessons for new students',
+    ]);
+  });
+
+  it('fills blank responsibility rows from the CV snapshot', () => {
+    const snapshot = buildManualFillCvSnapshot(extractedProfile);
+    const merged = mergeStructuredFromCvSnapshot(
+      { structuredUserInfo: { keyResponsibilities: [''] } },
+      snapshot,
+      {}
+    );
+    expect(merged.structuredUserInfo.keyResponsibilities).toEqual(['Lead projects']);
+  });
 
   it('builds snapshot with identity hints separate from review profile merge', () => {
     const snapshot = buildManualFillCvSnapshot(extractedProfile, { pendingUploadedDocId: '42' });
@@ -57,7 +90,7 @@ describe('manualFillCvSnapshot', () => {
     const ctx = buildCoachingCvContextFromSnapshot(snapshot);
     expect(ctx.documentId).toBe('42');
     expect(ctx.identityHints.workEnjoyMost).toBe('CV work enjoy hint');
-    expect(ctx.structuredUserInfo.domains).toEqual(['Technology']);
+    expect(ctx.structuredUserInfo).toBeUndefined();
   });
 
   it('merges structured fields only when categories are empty', () => {
@@ -69,18 +102,17 @@ describe('manualFillCvSnapshot', () => {
     );
     expect(merged.structuredUserInfo.skills).toEqual([{ name: 'Existing' }]);
     expect(merged.structuredUserInfo.keyResponsibilities).toEqual(['Lead projects']);
-    expect(merged.structuredUserInfo.domains).toEqual(['Technology']);
+    expect(merged.structuredUserInfo.domains).toEqual(['Software']);
   });
 
-  it('respects coaching userEdited flags when merging structured fields', () => {
+  it('merges strengths and industries even when a coaching was edited', () => {
     const snapshot = buildManualFillCvSnapshot(extractedProfile);
     const merged = mergeStructuredFromCvSnapshot(
       { structuredUserInfo: {} },
       snapshot,
       { topicsIndustriesUserEdited: true, naturallyGoodAtUserEdited: true }
     );
-    expect(merged.structuredUserInfo.domains).toBeUndefined();
-    expect(merged.structuredUserInfo.skillDomains).toEqual([]);
+    expect(merged.structuredUserInfo.skillDomains).toEqual(['Software Development']);
     expect(merged.structuredUserInfo.keyResponsibilities).toEqual(['Lead projects']);
   });
 
@@ -96,7 +128,7 @@ describe('manualFillCvSnapshot', () => {
     expect(merged.structuredUserInfo.skillsInDevelopment).toBeUndefined();
   });
 
-  it('builds learning-goal candidates from CV skills minus selected skills', () => {
+  it('keeps current CV skills available for the skills step', () => {
     const snapshot = buildManualFillCvSnapshot({
       structuredUserInfo: {
         skills: [{ name: 'JavaScript' }, { name: 'Python' }],
@@ -104,10 +136,7 @@ describe('manualFillCvSnapshot', () => {
       },
     });
     expect(buildCvSkillSelectionCandidates(snapshot)).toEqual(['JavaScript', 'Python']);
-    expect(buildCvSkillsToLearnCandidates(snapshot, ['JavaScript'])).toEqual([
-      'Python',
-      'Regulatory affairs',
-    ]);
+    expect(snapshot.structuredUserInfo.skillsInDevelopment).toEqual([{ name: 'Regulatory affairs' }]);
   });
 
   it('includes snapshot in manual fill draft payload and meaningful draft detection', () => {

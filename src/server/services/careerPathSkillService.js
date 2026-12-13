@@ -17,6 +17,8 @@ const {
   coerceSkillLabelToI18n,
   dedupeSkillCatalogEntries,
 } = require('../utils/skillHarmonization');
+const { CURRENT_EMPLOYMENT_STATUS_ALLOWED } = require('../../constants/currentEmploymentStatus');
+const { MOST_SENIOR_ALLOWED } = require('../../constants/senioritySelectOptions');
 
 const TYPE_REQUIRED = 'required';
 const TYPE_OPTIONAL = 'optional';
@@ -273,18 +275,11 @@ function toSkillDomainObjects(payload = {}) {
 }
 
 /**
- * Produces requiredSkills / optionalSkills / skillDomains with per-language string labels
- * from embedded `Skill` and domain i18n only.
- * @param {object} [options] — `{ allowMissingKeys?: boolean }` for persisted steps where a key may be absent from `Skill`
+ * Skill rows and domain clusters needed to localize one career-path payload.
+ * @param {object} payload
+ * @param {object} [logger]
  */
-async function buildLocalizedSkillsResponse(
-  payload = {},
-  lang = FALLBACK_LANGUAGE,
-  logger = console,
-  options = {}
-) {
-  const { allowMissingKeys = false } = options;
-  const normalizedLang = normalizeLanguage(lang, FALLBACK_LANGUAGE);
+function collectSkillLocalizationInputs(payload = {}, logger = console) {
   if (payload?.skillModel?.core_skills || payload?.skillModel?.optional_skills) {
     if (!skillModelDeprecationWarned && logger?.debug) {
       skillModelDeprecationWarned = true;
@@ -311,25 +306,48 @@ async function buildLocalizedSkillsResponse(
     }
   }
 
-  const allKeys = [...new Set([
-    ...requiredRaw.map((s) => s.key),
-    ...optionalRaw.map((s) => s.key),
-    ...domainsRaw.flatMap((d) => d.items.map((i) => i.key)),
-  ])];
-  const labelMap = await buildSkillLabelMapByKeys(allKeys, normalizedLang);
   const flatForUri = [
     ...requiredRaw,
     ...optionalRaw,
     ...domainsRaw.flatMap((d) => d.items),
   ];
+  const allKeys = [...new Set(flatForUri.map((skill) => skill.key).filter(Boolean))];
   const escoUriUris = flatForUri
-    .map((s) => (typeof s.label === 'string' ? s.label : ''))
+    .map((skill) => (typeof skill.label === 'string' ? skill.label : ''))
     .filter((label) => label.trim().toLowerCase().startsWith('http'));
-  const escoUriMap = await resolveEscoSkillTitles(escoUriUris);
-  await augmentLabelMapForEscoUris(labelMap, flatForUri, normalizedLang, escoUriMap);
+
+  return {
+    requiredRaw,
+    optionalRaw,
+    domainsRaw,
+    flatForUri,
+    allKeys,
+    escoUriUris,
+  };
+}
+
+/**
+ * @param {ReturnType<typeof collectSkillLocalizationInputs>} collected
+ * @param {{
+ *   labelMap: Map<string, string|null>,
+ *   escoUriMap: Record<string, string>,
+ *   normalizedLang: string,
+ *   allowMissingKeys?: boolean,
+ *   logger?: object,
+ * }} context
+ */
+function localizeSkillsFromMaps(collected, context) {
+  const {
+    labelMap,
+    escoUriMap,
+    normalizedLang,
+    allowMissingKeys = false,
+    logger = console,
+  } = context;
+  const { requiredRaw, optionalRaw, domainsRaw } = collected;
 
   let unmappedSkillCount = 0;
-  const toLocalized = (skill, context) => {
+  const toLocalized = (skill, skillContext) => {
     const localizedLabel = labelMap.get(skill.key);
     if (localizedLabel != null && localizedLabel !== '') {
       return { key: skill.key, label: localizedLabel };
@@ -352,14 +370,14 @@ async function buildLocalizedSkillsResponse(
         || String(skill.key || '');
       return { key: skill.key, label: fallback };
     }
-    const err = new Error(`[careerPathSkillService] missing embedded label for skill key "${skill.key}" in ${context}`);
+    const err = new Error(`[careerPathSkillService] missing embedded label for skill key "${skill.key}" in ${skillContext}`);
     if (logger?.error) logger.error(err.message);
     throw err;
   };
 
   const localized = {
-    requiredSkills: requiredRaw.map((s) => toLocalized(s, 'requiredSkills')),
-    optionalSkills: optionalRaw.map((s) => toLocalized(s, 'optionalSkills')),
+    requiredSkills: requiredRaw.map((skill) => toLocalized(skill, 'requiredSkills')),
+    optionalSkills: optionalRaw.map((skill) => toLocalized(skill, 'optionalSkills')),
     skillDomains: domainsRaw.map((domain) => ({
       key: domain.key || undefined,
       label: getLocalizedFieldLenient(domain.domainI18n, normalizedLang),
@@ -381,6 +399,83 @@ async function buildLocalizedSkillsResponse(
     }
   }
   return localized;
+}
+
+/**
+ * Produces requiredSkills / optionalSkills / skillDomains with per-language string labels
+ * from embedded `Skill` and domain i18n only.
+ * @param {object} [options] — `{ allowMissingKeys?: boolean }` for persisted steps where a key may be absent from `Skill`
+ */
+async function buildLocalizedSkillsResponse(
+  payload = {},
+  lang = FALLBACK_LANGUAGE,
+  logger = console,
+  options = {}
+) {
+  const { allowMissingKeys = false } = options;
+  const normalizedLang = normalizeLanguage(lang, FALLBACK_LANGUAGE);
+  const collected = collectSkillLocalizationInputs(payload, logger);
+  const labelMap = await buildSkillLabelMapByKeys(collected.allKeys, normalizedLang);
+  const escoUriMap = await resolveEscoSkillTitles(collected.escoUriUris);
+  await augmentLabelMapForEscoUris(labelMap, collected.flatForUri, normalizedLang, escoUriMap);
+  return localizeSkillsFromMaps(collected, {
+    labelMap,
+    escoUriMap,
+    normalizedLang,
+    allowMissingKeys,
+    logger,
+  });
+}
+
+/**
+ * Localize many career-path payloads with one skill-label query and one ESCO title query.
+ * A payload that cannot be localized becomes null so the rest of the batch still returns.
+ * @param {object[]} payloads
+ * @param {string} [lang]
+ * @param {object} [logger]
+ * @param {{ allowMissingKeys?: boolean }} [options]
+ * @returns {Promise<Array<object|null>>}
+ */
+async function buildLocalizedSkillsResponses(
+  payloads = [],
+  lang = FALLBACK_LANGUAGE,
+  logger = console,
+  options = {}
+) {
+  const list = Array.isArray(payloads) ? payloads : [];
+  const { allowMissingKeys = false } = options;
+  const normalizedLang = normalizeLanguage(lang, FALLBACK_LANGUAGE);
+  const prepared = list.map((payload) => {
+    try {
+      return { ok: true, collected: collectSkillLocalizationInputs(payload, logger) };
+    } catch (err) {
+      if (logger?.error) logger.error(err?.message || String(err));
+      return { ok: false };
+    }
+  });
+
+  const allKeys = [...new Set(prepared.flatMap((entry) => (entry.ok ? entry.collected.allKeys : [])))];
+  const labelMap = await buildSkillLabelMapByKeys(allKeys, normalizedLang);
+  const allUris = [...new Set(prepared.flatMap((entry) => (entry.ok ? entry.collected.escoUriUris : [])))];
+  const escoUriMap = await resolveEscoSkillTitles(allUris);
+  const allFlat = prepared.flatMap((entry) => (entry.ok ? entry.collected.flatForUri : []));
+  await augmentLabelMapForEscoUris(labelMap, allFlat, normalizedLang, escoUriMap);
+
+  return prepared.map((entry) => {
+    if (!entry.ok) return null;
+    try {
+      return localizeSkillsFromMaps(entry.collected, {
+        labelMap,
+        escoUriMap,
+        normalizedLang,
+        allowMissingKeys,
+        logger,
+      });
+    } catch (err) {
+      if (logger?.error) logger.error(err?.message || String(err));
+      return null;
+    }
+  });
 }
 
 /**
@@ -702,6 +797,7 @@ const SKILL_SEARCH_MIN_QUERY_LENGTH = 2;
 const SKILL_DOMAIN_FUZZY_MATCH_MIN_SCORE = 0.34;
 
 const roleSkillDomainCatalogCache = new Map();
+const roleSkillDomainCatalogInflight = new Map();
 const roleSkillCatalogCache = new Map();
 const roleSkillCatalogInflight = new Map();
 
@@ -713,29 +809,203 @@ function tokenizeForDomainRelevance(text) {
     .filter((word) => word.length > 2);
 }
 
-function scoreSkillDomainAgainstText(domain, text, precomputed = {}) {
-  const label = String(domain?.label || '').trim();
-  if (!label) return 0;
-  const labelLower = domain?._labelLower || label.toLowerCase();
-  const textLower = precomputed.textLower ?? String(text || '').toLowerCase();
-  if (!textLower) return 0;
-  if (textLower.includes(labelLower)) return 1;
-  const labelTokens = domain?._labelTokens || tokenizeForDomainRelevance(label);
+const GENERIC_DEGREE_SLUGS = [
+  'none',
+  'bachelors',
+  'masters',
+  'phd',
+  'high_school',
+  'associate',
+  'professional',
+  'staatsexamen',
+];
+
+const WEAK_RECOMMENDATION_CONTEXT = new Set(
+  [
+    ...CURRENT_EMPLOYMENT_STATUS_ALLOWED,
+    ...MOST_SENIOR_ALLOWED,
+    ...GENERIC_DEGREE_SLUGS,
+  ].map((value) => String(value || '').trim().toLowerCase()).filter(Boolean)
+);
+
+function domainScoringLabels(domain) {
+  const rawLabels = [
+    domain?.label,
+    domain?.domainI18n?.en,
+    domain?.domainI18n?.de,
+  ];
+  const seen = new Set();
+  const labels = [];
+  for (const raw of rawLabels) {
+    const label = String(raw || '').trim();
+    if (!label) continue;
+    const key = label.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    labels.push(label);
+  }
+  return labels;
+}
+
+/**
+ * Proper prefixes (length >= 4) of context tokens.
+ * A label token hits this set when a longer context token starts with it.
+ * @param {string[]} textTokens
+ */
+function buildAnswerTokenPrefixes(textTokens = []) {
+  const prefixes = new Set();
+  for (const token of textTokens) {
+    if (token.length < 5) continue;
+    for (let len = 4; len < token.length; len += 1) {
+      prefixes.add(token.slice(0, len));
+    }
+  }
+  return prefixes;
+}
+
+/**
+ * Every 3-character slice of the profile text.
+ * A label can occur inside that text only when all of its slices are present.
+ * @param {string} textLower
+ */
+function buildTextTrigramSet(textLower = '') {
+  const trigrams = new Set();
+  const limit = textLower.length - 2;
+  for (let i = 0; i < limit; i += 1) {
+    trigrams.add(textLower.slice(i, i + 3));
+  }
+  return trigrams;
+}
+
+function textMayContainLabel(labelLower, textTrigrams) {
+  if (!textTrigrams || labelLower.length < 3) return true;
+  const limit = labelLower.length - 2;
+  for (let i = 0; i < limit; i += 1) {
+    if (!textTrigrams.has(labelLower.slice(i, i + 3))) return false;
+  }
+  return true;
+}
+
+function labelTokenHasPrefixOverlap(labelToken, textTokens, textTokenSet, answerPrefixes) {
+  if (labelToken.length < 4) return false;
+  if (answerPrefixes) {
+    if (answerPrefixes.has(labelToken)) return true;
+    for (let len = 3; len < labelToken.length; len += 1) {
+      if (textTokenSet.has(labelToken.slice(0, len))) return true;
+    }
+    return false;
+  }
+  return textTokens.some((answerToken) => (
+    answerToken.length >= 3
+    && (labelToken.startsWith(answerToken) || answerToken.startsWith(labelToken))
+  ));
+}
+
+function resolveLabelTokens(label, labelLower, domain) {
+  if (label && typeof label === 'object' && Array.isArray(label.tokens)) return label.tokens;
+  const displayLabelLower = domain?._labelLower || String(domain?.label || '').trim().toLowerCase();
+  if (labelLower === displayLabelLower && Array.isArray(domain?._labelTokens)) return domain._labelTokens;
+  return tokenizeForDomainRelevance(typeof label === 'string' ? label : labelLower);
+}
+
+function scoreLabelAgainstContext(label, domain, textLower, textTokens, textTokenSet, extras = {}) {
+  const prepared = label && typeof label === 'object' ? label : null;
+  const labelLower = prepared ? String(prepared.lower || '') : String(label || '').toLowerCase();
+  if (!labelLower) return 0;
+  const textTrigrams = extras.textTrigrams || null;
+  if (textMayContainLabel(labelLower, textTrigrams) && textLower.includes(labelLower)) return 1;
+  const labelTokens = resolveLabelTokens(label, labelLower, domain);
   if (labelTokens.length === 0) return 0;
-  const textTokens = precomputed.textTokens || tokenizeForDomainRelevance(textLower);
+  const answerPrefixes = extras.answerPrefixes || null;
   let overlap = 0;
   for (const labelToken of labelTokens) {
-    if (textTokens.includes(labelToken)) {
+    if (textTokenSet.has(labelToken)) {
       overlap += 1;
       continue;
     }
-    const prefixHit = textTokens.some((answerToken) => (
-      (labelToken.length >= 4 && answerToken.length >= 3)
-      && (labelToken.startsWith(answerToken) || answerToken.startsWith(labelToken))
-    ));
-    if (prefixHit) overlap += 0.5;
+    if (labelTokenHasPrefixOverlap(labelToken, textTokens, textTokenSet, answerPrefixes)) {
+      overlap += 0.5;
+    }
   }
   return overlap / labelTokens.length;
+}
+
+function scoreSkillDomainAgainstText(domain, text, precomputed = {}) {
+  const labels = Array.isArray(domain?._scoringLabels)
+    ? domain._scoringLabels
+    : domainScoringLabels(domain);
+  if (labels.length === 0) return 0;
+  const textLower = precomputed.textLower ?? String(text || '').toLowerCase();
+  if (!textLower) return 0;
+  const textTokens = precomputed.textTokens || tokenizeForDomainRelevance(textLower);
+  const textTokenSet = precomputed.textTokenSet || new Set(textTokens);
+  const extras = {
+    answerPrefixes: precomputed.answerPrefixes,
+    textTrigrams: precomputed.textTrigrams,
+  };
+  let best = 0;
+  for (const label of labels) {
+    const score = scoreLabelAgainstContext(label, domain, textLower, textTokens, textTokenSet, extras);
+    if (score > best) best = score;
+    if (best >= 1) break;
+  }
+  return best;
+}
+
+function attachSkillDomainScoringMetadata(domain) {
+  const label = String(domain?.label || '').trim();
+  const labelLower = label.toLowerCase();
+  const scoringLabels = domainScoringLabels(domain).map((item) => ({
+    lower: item.toLowerCase(),
+    tokens: tokenizeForDomainRelevance(item),
+  }));
+  const displayTokens = scoringLabels.find((item) => item.lower === labelLower)?.tokens
+    || tokenizeForDomainRelevance(label);
+  return {
+    ...domain,
+    _labelLower: labelLower,
+    _labelTokens: displayTokens,
+    _scoringLabels: scoringLabels,
+  };
+}
+
+function buildSkillDomainScoringContext(text) {
+  const textLower = String(text || '').toLowerCase();
+  const textTokens = tokenizeForDomainRelevance(textLower);
+  const textTokenSet = new Set(textTokens);
+  return {
+    textLower,
+    textTokens,
+    textTokenSet,
+    answerPrefixes: buildAnswerTokenPrefixes(textTokens),
+    textTrigrams: buildTextTrigramSet(textLower),
+  };
+}
+
+function presentSkillDomainForClient(item) {
+  if (!item || typeof item !== 'object') return item;
+  if (item._scoringLabels == null && item._labelTokens == null && item._labelLower == null) return item;
+  const rest = { ...item };
+  delete rest._labelLower;
+  delete rest._labelTokens;
+  delete rest._scoringLabels;
+  return rest;
+}
+
+/**
+ * Seniority dropdown slugs are not enough to personalize a shortlist.
+ * CV text, profile-path titles, and free-text answers are.
+ * @param {string[]} contextTexts
+ */
+function recommendationContextIsPersonalized(contextTexts = []) {
+  return (Array.isArray(contextTexts) ? contextTexts : []).some((text) => {
+    const trimmed = String(text || '').trim();
+    if (!trimmed) return false;
+    const key = trimmed.toLowerCase();
+    if (WEAK_RECOMMENDATION_CONTEXT.has(key)) return false;
+    if (/^\d+(\.\d+)?$/.test(trimmed)) return false;
+    return true;
+  });
 }
 
 function findBestSkillDomainMatch(text, catalog = []) {
@@ -784,40 +1054,34 @@ function collectCatalogCandidatesByTokens(catalog = [], tokenIndex = null, textT
 function shortlistSkillDomainsForCoaching(
   catalog = [],
   answerTexts = [],
-  { limit = SKILL_DOMAIN_COACHING_SHORTLIST_LIMIT, tokenIndex = null } = {},
+  { limit = SKILL_DOMAIN_COACHING_SHORTLIST_LIMIT, tokenIndex = null, genericFallback = true } = {},
 ) {
   const combinedAnswers = (Array.isArray(answerTexts) ? answerTexts : [])
     .map((text) => String(text || '').trim())
     .filter(Boolean)
     .join('\n');
   const safeLimit = Math.max(3, Number(limit) || SKILL_DOMAIN_COACHING_SHORTLIST_LIMIT);
-  const textLower = combinedAnswers.toLowerCase();
-  const textTokens = tokenizeForDomainRelevance(textLower);
-  const textTokenSet = new Set(textTokens);
-  const scoringContext = { textLower, textTokens, textTokenSet };
+  const scoringContext = buildSkillDomainScoringContext(combinedAnswers);
+  const { textTokens, textTokenSet, answerPrefixes } = scoringContext;
   const scanCatalog = collectCatalogCandidatesByTokens(catalog, tokenIndex, textTokens);
 
   const scored = [];
   for (const domain of scanCatalog) {
     const labelLower = domain?._labelLower || String(domain?.label || '').trim().toLowerCase();
-    if (!labelLower) continue;
-    if (textLower.includes(labelLower)) {
-      scored.push({ domain, score: 1 });
-      continue;
-    }
+    const hasAlternateLabel = Boolean(
+      String(domain?.domainI18n?.en || '').trim()
+      || String(domain?.domainI18n?.de || '').trim()
+    );
+    if (!labelLower && !hasAlternateLabel) continue;
     const labelTokens = domain?._labelTokens;
-    if (textTokens.length > 0 && Array.isArray(labelTokens) && labelTokens.length > 0) {
+    if (!hasAlternateLabel && textTokens.length > 0 && Array.isArray(labelTokens) && labelTokens.length > 0) {
       let hasTokenOverlap = false;
       for (const labelToken of labelTokens) {
         if (textTokenSet.has(labelToken)) {
           hasTokenOverlap = true;
           break;
         }
-        const prefixHit = textTokens.some((answerToken) => (
-          (labelToken.length >= 4 && answerToken.length >= 3)
-          && (labelToken.startsWith(answerToken) || answerToken.startsWith(labelToken))
-        ));
-        if (prefixHit) {
+        if (labelTokenHasPrefixOverlap(labelToken, textTokens, textTokenSet, answerPrefixes)) {
           hasTokenOverlap = true;
           break;
         }
@@ -848,6 +1112,7 @@ function shortlistSkillDomainsForCoaching(
   };
 
   if (maxScore <= 0) {
+    if (!genericFallback) return [];
     const stride = Math.max(1, Math.floor(catalog.length / safeLimit));
     const fallback = [];
     for (let i = 0; i < catalog.length; i += stride) {
@@ -857,6 +1122,152 @@ function shortlistSkillDomainsForCoaching(
   }
 
   return pickUnique(scored.map((row) => row.domain));
+}
+
+const LEARNING_GOAL_SUGGESTION_LIMIT = 12;
+const LEARNING_GOAL_STOPWORDS = new Set([
+  'and', 'the', 'for', 'with', 'from', 'und', 'der', 'die', 'das', 'mit', 'von', 'fur', 'für',
+]);
+
+function collectOwnedSkillIdentity(catalog = [], ownedLabels = []) {
+  const owned = new Set();
+  const add = (value) => {
+    const text = String(value || '').trim().toLowerCase();
+    if (text) owned.add(text);
+  };
+  const labels = (Array.isArray(ownedLabels) ? ownedLabels : [])
+    .map((item) => String(item || '').trim())
+    .filter(Boolean);
+  for (const label of labels) {
+    add(label);
+    add(label.replace(/\s+/g, '_'));
+  }
+  const matched = resolveSelectedSkillCatalogEntries(catalog, labels);
+  for (const entry of matched) {
+    add(entry.label);
+    add(entry.key);
+    add(entry._labelLower);
+  }
+  return { owned, matched };
+}
+
+function learningGoalTokens(skillOrLabel) {
+  const prepared = Array.isArray(skillOrLabel?._labelTokens) ? skillOrLabel._labelTokens : null;
+  const tokens = prepared && prepared.length > 0
+    ? prepared
+    : tokenizeForDomainRelevance(skillOrLabel?.label || skillOrLabel || '');
+  return tokens.filter((token) => !LEARNING_GOAL_STOPWORDS.has(token));
+}
+
+function resolveExactCatalogSkills(catalog = [], labels = []) {
+  const { byLabel, byKey } = buildSkillCatalogIndex(catalog);
+  const out = [];
+  const seen = new Set();
+  for (const raw of labels) {
+    const label = String(raw || '').trim();
+    if (!label) continue;
+    const match = byLabel.get(label.toLowerCase()) || byKey.get(normalizeSkillKey(label));
+    if (!match) continue;
+    const dedupeKey = String(match.key || match.label || '').trim().toLowerCase();
+    if (!dedupeKey || seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+    out.push(match);
+  }
+  return out;
+}
+
+/**
+ * How closely a catalog skill extends one selected skill.
+ * The candidate must contain every token of that skill and add at least one more.
+ * @returns {number}
+ */
+function learningGoalExtensionScore(candidateTokens, anchorTokenLists) {
+  let best = 0;
+  const candidateSet = new Set(candidateTokens);
+  for (const anchorTokens of anchorTokenLists) {
+    if (anchorTokens.length === 0 || candidateTokens.length <= anchorTokens.length) continue;
+    let coversAnchor = true;
+    for (const token of anchorTokens) {
+      if (!candidateSet.has(token)) {
+        coversAnchor = false;
+        break;
+      }
+    }
+    if (!coversAnchor) continue;
+    const score = 2 + (anchorTokens.length / candidateTokens.length);
+    if (score > best) best = score;
+  }
+  return best;
+}
+
+/**
+ * A skill the person named outright (a line, or a multi-word label inside one).
+ * Loose word overlap does not count.
+ * @returns {number}
+ */
+function explicitLearningGoalScore(skill, contextTexts) {
+  const label = skill?._labelLower || String(skill?.label || '').trim().toLowerCase();
+  const tokens = learningGoalTokens(skill);
+  if (!label || tokens.length === 0) return 0;
+  for (const raw of contextTexts) {
+    const line = String(raw || '').trim().toLowerCase();
+    if (!line || !recommendationContextIsPersonalized([raw])) continue;
+    if (line === label) return 1.5;
+    if (tokens.length >= 2 && line.includes(label)) return 1.4;
+  }
+  return 0;
+}
+
+/**
+ * Next skills for this person: extend the skills they selected, then skills they
+ * named directly. Skills they already have are left out.
+ * @param {Array<{ key?: string, label?: string }>} catalog
+ * @param {{ contextTexts?: string[], ownedLabels?: string[], anchorLabels?: string[], limit?: number }} [options]
+ */
+function shortlistLearningGoalSkills(catalog = [], options = {}) {
+  const contextTexts = (Array.isArray(options.contextTexts) ? options.contextTexts : [])
+    .map((text) => String(text || '').trim())
+    .filter(Boolean);
+  const safeLimit = Math.max(1, Number(options.limit) || LEARNING_GOAL_SUGGESTION_LIMIT);
+  const { owned } = collectOwnedSkillIdentity(catalog, options.ownedLabels);
+  const anchorSource = Array.isArray(options.anchorLabels)
+    ? options.anchorLabels
+    : (options.ownedLabels || []);
+  const anchorTokenLists = resolveExactCatalogSkills(catalog, anchorSource)
+    .map((entry) => learningGoalTokens(entry))
+    .filter((tokens) => tokens.length > 0);
+  const scored = [];
+
+  for (const skill of catalog) {
+    const label = String(skill?.label || '').trim();
+    const key = String(skill?.key || '').trim().toLowerCase();
+    const labelLower = skill?._labelLower || label.toLowerCase();
+    if (!label) continue;
+    if (owned.has(labelLower) || (key && owned.has(key))) continue;
+
+    const labelTokens = learningGoalTokens(skill);
+    const extensionScore = learningGoalExtensionScore(labelTokens, anchorTokenLists);
+    const namedScore = explicitLearningGoalScore(skill, contextTexts);
+    const score = Math.max(extensionScore, namedScore);
+    if (score <= 0) continue;
+    scored.push({ skill, score });
+  }
+
+  scored.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    return String(a.skill?.label || '').localeCompare(String(b.skill?.label || ''), undefined, { sensitivity: 'base' });
+  });
+
+  const seen = new Set();
+  const out = [];
+  for (const row of scored) {
+    const dedupeKey = String(row.skill?.key || row.skill?.label || '').trim().toLowerCase();
+    if (!dedupeKey || seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+    out.push(row.skill);
+    if (out.length >= safeLimit) break;
+  }
+  return out;
 }
 
 /**
@@ -903,9 +1314,19 @@ async function getCachedRoleSkillDomainCatalog(lang = FALLBACK_LANGUAGE) {
   if (cached && Date.now() - cached.at < ROLE_SKILL_DOMAIN_CATALOG_CACHE_TTL_MS) {
     return cached.skillDomains;
   }
-  const { skillDomains } = await listDistinctRoleSkillDomainsForSelection(normalizedLang);
-  roleSkillDomainCatalogCache.set(normalizedLang, { at: Date.now(), skillDomains });
-  return skillDomains;
+  const inflight = roleSkillDomainCatalogInflight.get(normalizedLang);
+  if (inflight) return inflight;
+
+  const loadPromise = (async () => {
+    const { skillDomains } = await listDistinctRoleSkillDomainsForSelection(normalizedLang);
+    const prepared = skillDomains.map(attachSkillDomainScoringMetadata);
+    roleSkillDomainCatalogCache.set(normalizedLang, { at: Date.now(), skillDomains: prepared });
+    return prepared;
+  })().finally(() => {
+    roleSkillDomainCatalogInflight.delete(normalizedLang);
+  });
+  roleSkillDomainCatalogInflight.set(normalizedLang, loadPromise);
+  return loadPromise;
 }
 
 function mergeSkillDomainCatalogResults(primary = [], extra = [], limit = SKILL_DOMAIN_SEARCH_RESULT_LIMIT) {
@@ -988,16 +1409,19 @@ async function searchRoleSkillDomainsForSelection(lang = FALLBACK_LANGUAGE, opti
     const matches = searchSkillDomainCatalog(catalog, query, { limit: safeLimit });
     return {
       mode: 'search',
-      skillDomains: mergeSkillDomainCatalogResults(selectedEntries, matches, safeLimit),
+      skillDomains: mergeSkillDomainCatalogResults(selectedEntries, matches, safeLimit)
+        .map(presentSkillDomainForClient),
     };
   }
 
   const recommendations = shortlistSkillDomainsForCoaching(catalog, contextTexts, {
     limit: SKILL_DOMAIN_PICKER_RECOMMENDATION_LIMIT,
+    genericFallback: !recommendationContextIsPersonalized(contextTexts),
   });
   return {
     mode: 'recommendations',
-    skillDomains: mergeSkillDomainCatalogResults(selectedEntries, recommendations, safeLimit),
+    skillDomains: mergeSkillDomainCatalogResults(selectedEntries, recommendations, safeLimit)
+      .map(presentSkillDomainForClient),
   };
 }
 
@@ -1193,13 +1617,40 @@ async function searchRoleSkillsForSelection(lang = FALLBACK_LANGUAGE, options = 
   const contextTexts = (Array.isArray(options.contextTexts) ? options.contextTexts : [])
     .map((text) => String(text || '').trim())
     .filter(Boolean);
+  const learningMode = options.purpose === 'learning';
+  const ownedLabels = learningMode && Array.isArray(options.excludeLabels) ? options.excludeLabels : [];
 
   if (query.length >= SKILL_SEARCH_MIN_QUERY_LENGTH) {
     const matches = searchSkillCatalog(flatCatalog, query, { limit: safeLimit });
-    const merged = mergeSkillCatalogResults(selectedEntries, matches, safeLimit);
+    const ownedIdentity = learningMode
+      ? collectOwnedSkillIdentity(flatCatalog, ownedLabels).owned
+      : null;
+    const visibleMatches = ownedIdentity
+      ? matches.filter((item) => {
+        const label = String(item?.label || '').trim().toLowerCase();
+        const key = String(item?.key || '').trim().toLowerCase();
+        return label && !ownedIdentity.has(label) && !(key && ownedIdentity.has(key));
+      })
+      : matches;
+    const merged = mergeSkillCatalogResults(selectedEntries, visibleMatches, safeLimit);
     return {
       mode: 'search',
       ...splitSkillsByType(merged),
+    };
+  }
+
+  if (learningMode) {
+    const recommendations = shortlistLearningGoalSkills(flatCatalog, {
+      contextTexts,
+      ownedLabels,
+      anchorLabels: options.anchorLabels,
+      limit: Math.min(LEARNING_GOAL_SUGGESTION_LIMIT, safeLimit),
+    });
+    const merged = mergeSkillCatalogResults(selectedEntries, recommendations, safeLimit);
+    return {
+      mode: 'recommendations',
+      requiredSkills: merged.map((item) => ({ key: item.key, label: item.label })),
+      optionalSkills: [],
     };
   }
 
@@ -1269,6 +1720,7 @@ module.exports = {
   toSkillDomainObjects,
   getSkillLabel,
   buildLocalizedSkillsResponse,
+  buildLocalizedSkillsResponses,
   mergeLocalizedCareerPathStep,
   validateSkillPayload,
   attachSkillsToCareerPath,
@@ -1298,6 +1750,10 @@ module.exports = {
   normalizeSkillDomainSelection,
   formatSkillDomainCatalogForPrompt,
   shortlistSkillDomainsForCoaching,
+  attachSkillDomainScoringMetadata,
+  buildSkillDomainScoringContext,
+  shortlistLearningGoalSkills,
+  recommendationContextIsPersonalized,
   scoreSkillDomainAgainstText,
   findBestSkillDomainMatch,
   SKILL_DOMAIN_COACHING_SHORTLIST_LIMIT,

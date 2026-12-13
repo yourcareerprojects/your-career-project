@@ -15,6 +15,7 @@ describe('semanticCvInterpreter.normalizeInterpretationShape', () => {
         skillDomains: [{ name: 'Leadership', confidence: 0.85, evidence: ['managed team'] }],
         domains: [
           { name: 'Product Management', confidence: '0.8', evidence: ['roadmap ownership'] },
+          { name: 'Driving instruction', confidence: '0.6', evidence: ['lessons'] },
           { name: 'fintech', confidence: '0.9', evidence: ['fintech projects'] },
           { name: 'financial services', confidence: '0.7', evidence: ['banking clients'] }
         ],
@@ -85,6 +86,33 @@ describe('cvSemanticMap semantic mapping', () => {
     expect(mapped.profile.seniority.yearsOfExperience).toBe(8);
     expect(mapped.profile.seniority.highestDegree).toBe('masters');
     expect(mapped.profile.seniority.mostSeniorWorkExperience).toBe('director');
+  });
+
+  test('keeps string and alternate responsibility fields from the CV interpretation', () => {
+    const normalized = normalizeInterpretationShape({
+      structuredProfile: {
+        tasks: [
+          'Plan driving lessons for new students',
+          { text: 'Coordinate exam preparation with the school' },
+        ],
+        skills: Array.from({ length: 16 }, (_, index) => ({
+          name: `Skill ${index}`,
+          confidence: 0.8,
+          evidence: [],
+        })),
+      },
+    });
+    expect(normalized.structuredProfile.responsibilities.map((item) => item.description)).toEqual([
+      'Plan driving lessons for new students',
+      'Coordinate exam preparation with the school',
+    ]);
+
+    const mapped = mapSemanticExtractionToProfile(normalized);
+    expect(mapped.profile.structuredUserInfo.keyResponsibilities).toEqual([
+      'Plan driving lessons for new students',
+      'Coordinate exam preparation with the school',
+    ]);
+    expect(mapped.profile.structuredUserInfo.skills).toEqual([]);
   });
 
   test('preserves canonical degree slugs and downgrades IC manager titles', () => {

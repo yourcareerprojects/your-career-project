@@ -20,6 +20,8 @@ import {
   profileSideDirs,
 } from './puzzlePieceShape';
 import { localizedPuzzleText } from '../../hooks/useCareerPuzzleQueries';
+import { useCtaNudgeAnimation } from '../../hooks/useCtaNudgeAnimation';
+import { usePuzzlePhoneLayout } from './PuzzleDomainFilter';
 import { degreeLevelLabel, titleWithDegree } from './studyProgramTitle';
 import { orientationLabel } from '../../../constants/studyCredentials';
 import { baseUILanguage } from '../../hooks/useProfileQueries';
@@ -37,6 +39,10 @@ const settleIn = keyframes`
 
 function TipSlot({ onClick }) {
   const { t } = useTranslation('dashboard');
+  const phoneLayout = usePuzzlePhoneLayout();
+  const { nudgeInteractionHandlers, nudgeSx } = useCtaNudgeAnimation({
+    enabled: phoneLayout,
+  });
 
   return (
     <Box
@@ -50,6 +56,7 @@ function TipSlot({ onClick }) {
         }
       }}
       aria-label={t('careerPuzzle.emptySlotAria')}
+      {...(phoneLayout ? nudgeInteractionHandlers : {})}
       sx={{
         width: '100%',
         minHeight: 88,
@@ -60,13 +67,18 @@ function TipSlot({ onClick }) {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
+        gap: phoneLayout ? 1 : 0,
         px: 2,
         cursor: 'pointer',
         position: 'relative',
         zIndex: 100,
         touchAction: 'manipulation',
+        ...(phoneLayout ? nudgeSx : {}),
       }}
     >
+      {phoneLayout ? (
+        <ArrowForwardIcon color="primary" aria-hidden sx={{ fontSize: '1.25rem' }} />
+      ) : null}
       <Typography variant="body2" color="primary.main" fontWeight={600}>
         {t('careerPuzzle.emptySlot')}
       </Typography>

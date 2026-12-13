@@ -201,7 +201,7 @@ describe('profileController.saveProfileReview', () => {
     const payload = res.json.mock.calls[0][0];
     expect(payload.success).toBe(true);
     expect(payload.seniority).toMatchObject(reviewPayload.seniority);
-    expect(payload.userIdentity.workEnjoyMost).toBe(reviewPayload.userIdentity.workEnjoyMost);
+    expect(payload.userIdentity.workEnjoyMost).toBe('');
     expect(payload.narrativesReady).toBe(false);
     expect(payload.narrativePending.length).toBeGreaterThan(0);
     expect(scheduleRefreshUserIdentityEmbeddingForUser).not.toHaveBeenCalled();
@@ -212,7 +212,7 @@ describe('profileController.saveProfileReview', () => {
     expect(generateDimensionSummary).not.toHaveBeenCalled();
     expect(persisted.name).toBe('Review User');
     expect(persisted.profile.seniority).toMatchObject(reviewPayload.seniority);
-    expect(persisted.profile.userIdentityAnswers.workEnjoyMost).toBe(reviewPayload.userIdentity.workEnjoyMost);
+    expect(persisted.profile.userIdentityAnswers.workEnjoyMost).toBe('');
     expect(persisted.profile.structuredUserInfo.skills.raw_items).toEqual(['JavaScript', 'Node.js']);
     expect(persisted.profile.structuredUserInfo.domains.raw_items).toEqual(['Software']);
   });
@@ -330,8 +330,11 @@ describe('profileController.saveProfileReview', () => {
 
     const payload = res.json.mock.calls[0][0];
     expect(payload.narrativesReady).toBe(true);
+    expect(payload.userIdentity.workEnjoyMost).toBe('');
     const narratives = JSON.parse(payload.who_are_you.summary_text);
-    expect(narratives[0]).toContain('clarify problems early');
+    expect(narratives[0]).toBe('No personal profile information available yet.');
+    const persisted = await User.findById(created._id).lean();
+    expect(persisted.profile.userIdentityAnswers.workEnjoyMost).toBe('');
   });
 });
 

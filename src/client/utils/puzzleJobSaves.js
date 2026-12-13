@@ -134,6 +134,7 @@ export function coolSaveChanges(previous, next) {
       category: 'occupation',
       saved: nowCool,
       syncRanking: false,
+      fromRanking: true,
     });
   }
   return changes;

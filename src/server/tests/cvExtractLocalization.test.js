@@ -154,6 +154,12 @@ describe('cvExtractLocalization', () => {
     expect(de.topicsIndustriesInterest).toBe('x');
     const en = overlayIdentityAnswersWithCvLocalization(merged, flat.userIdentity, 'en');
     expect(en.workEnjoyMost).toBe('Build things');
+    const empty = overlayIdentityAnswersWithCvLocalization(
+      { workEnjoyMost: '' },
+      flat.userIdentity,
+      'en'
+    );
+    expect(empty.workEnjoyMost).toBe('');
   });
 
   test('syncCvExtractUserIdentityFromFlat updates the active locale slot', () => {

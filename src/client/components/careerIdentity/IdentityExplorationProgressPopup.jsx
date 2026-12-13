@@ -40,6 +40,8 @@ function resolveBodyCopy(phase, t, { activityPending = false } = {}) {
  * On PuzzleJOB, pass hideWhenSimulationGated so the "complete simulation" prompt
  * is not shown while ranking is still in progress.
  * While ready/preparing at threshold, shows an explicit preparing state (not a Discover button).
+ * While one or more roles are waiting, the card is a single state: bar at 100%,
+ * Discover only, no activity buttons and no help text.
  */
 export default function IdentityExplorationProgressPopup({
   progress = null,
@@ -83,14 +85,6 @@ export default function IdentityExplorationProgressPopup({
   const reasons = Array.isArray(progress.reasons) ? progress.reasons.filter(Boolean) : [];
   const progressValue = Math.max(0, Math.min(100, Number(progress.progressPercent) || 0));
   const activityPending = Boolean(progress.activityPending);
-  const showReasons = simulationUnlocked
-    && progress.phase === 'accumulating'
-    && reasons.length > 0
-    && !activityPending;
-  const showNextActionButtons = simulationUnlocked
-    && progressValue < 100
-    && !activityPending;
-
   const jobCount = Number(explorationNotification?.jobCount) || 0;
   const sessionId = explorationNotification?.sessionId
     ? String(explorationNotification.sessionId)
@@ -101,10 +95,27 @@ export default function IdentityExplorationProgressPopup({
     && Boolean(explorationNotification?.hasUnreadExploration)
     && Boolean(sessionId)
     && jobCount > 0;
+  // Waiting roles own the whole card. A baseline reset after delivery must
+  // not bring the accumulation bar or the activity buttons back.
+  const displayedProgress = canDiscover ? 100 : progressValue;
+  const showReasons = simulationUnlocked
+    && !canDiscover
+    && progress.phase === 'accumulating'
+    && reasons.length > 0
+    && !activityPending;
+  const showNextActionButtons = simulationUnlocked
+    && !canDiscover
+    && progressValue < 100
+    && !activityPending;
   const isPreparingDelivery =
     simulationUnlocked
     && !canDiscover
-    && (phase === 'ready' || phase === 'preparing' || activityPending);
+    && (phase === 'ready' || phase === 'preparing');
+  const progressCaption = isPreparingDelivery
+    ? t('careerIdentity.progress.preparingShort')
+    : activityPending && phase === 'accumulating'
+      ? t('careerIdentity.progress.updatingShort')
+      : null;
   const bodyCopy = !rankingsKnown
     ? null
     : showSimulationGate
@@ -157,35 +168,34 @@ export default function IdentityExplorationProgressPopup({
         {simulationUnlocked ? (
           <Box>
             <LinearProgress
-              variant={isPreparingDelivery ? 'indeterminate' : 'determinate'}
-              value={isPreparingDelivery ? undefined : progressValue}
+              variant="determinate"
+              value={displayedProgress}
               sx={{ height: 10, borderRadius: 999 }}
             />
             <Box
               sx={{
                 display: 'flex',
-                justifyContent: 'flex-end',
+                justifyContent: 'space-between',
                 alignItems: 'center',
                 gap: 1,
                 mt: 0.75,
               }}
             >
-              {isPreparingDelivery ? (
+              {progressCaption ? (
                 <Stack direction="row" spacing={0.75} alignItems="center">
                   <CircularProgress size={12} thickness={5} />
                   <Typography variant="caption" color="text.secondary">
-                    {activityPending && phase === 'accumulating'
-                      ? t('careerIdentity.progress.updatingShort')
-                      : t('careerIdentity.progress.preparingShort')}
+                    {progressCaption}
                   </Typography>
                 </Stack>
               ) : (
-                <Typography variant="caption" color="text.secondary">
-                  {t('careerIdentity.progress.percentLabel', {
-                    percent: progressValue,
-                  })}
-                </Typography>
+                <span />
               )}
+              <Typography variant="caption" color="text.secondary">
+                {t('careerIdentity.progress.percentLabel', {
+                  percent: displayedProgress,
+                })}
+              </Typography>
             </Box>
           </Box>
         ) : null}
@@ -216,7 +226,7 @@ export default function IdentityExplorationProgressPopup({
           </Box>
         ) : null}
 
-        {simulationUnlocked && phase === 'accumulating' && !activityPending ? (
+        {simulationUnlocked && !canDiscover && phase === 'accumulating' && !activityPending ? (
           <Typography variant="body2" color="text.secondary">
             {t('careerIdentity.progress.helpText')}
           </Typography>
@@ -232,9 +242,9 @@ export default function IdentityExplorationProgressPopup({
             <Button
               variant="outlined"
               size="small"
-              onClick={() => guardedNavigate('/profile')}
+              onClick={() => guardedNavigate('/puzzle-you?newCoaching=1')}
             >
-              {t('careerIdentity.progress.ctaUpdateProfile')}
+              {t('careerIdentity.aiCoachings.newCoaching')}
             </Button>
             <Button
               variant="outlined"

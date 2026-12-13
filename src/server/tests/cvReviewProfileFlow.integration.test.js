@@ -301,7 +301,7 @@ describe('CV review → profile flow (integration)', () => {
     expect(saveRes.status).toBe(200);
     expect(saveRes.body.success).toBe(true);
     expect(seniorityPayloadsMatch(reviewPayload.seniority, saveRes.body.seniority)).toBe(true);
-    expect(saveRes.body.userIdentity.workEnjoyMost).toBe(reviewPayload.userIdentity.workEnjoyMost);
+    expect(saveRes.body.userIdentity.workEnjoyMost).toBe('');
 
     const profileRes = await request(app)
       .get('/api/profile?lang=en')
@@ -311,11 +311,11 @@ describe('CV review → profile flow (integration)', () => {
 
     const profile = profileRes.body.profile || {};
     expect(profile.seniority).toMatchObject(reviewPayload.seniority);
-    expect(profile.userIdentity.workEnjoyMost).toBe(reviewPayload.userIdentity.workEnjoyMost);
-    expect(profile.userIdentity.topicsIndustriesInterest).toBe(reviewPayload.userIdentity.topicsIndustriesInterest);
-    expect(profile.userIdentity.naturallyGoodAt).toBe(reviewPayload.userIdentity.naturallyGoodAt);
-    expect(profile.userIdentity.workEnvironmentFit).toBe(reviewPayload.userIdentity.workEnvironmentFit);
-    expect(profile.userIdentity.workingLifeAchievement).toBe(reviewPayload.userIdentity.workingLifeAchievement);
+    expect(profile.userIdentity.workEnjoyMost).toBe('');
+    expect(profile.userIdentity.topicsIndustriesInterest).toBe('');
+    expect(profile.userIdentity.naturallyGoodAt).toBe('');
+    expect(profile.userIdentity.workEnvironmentFit).toBe('');
+    expect(profile.userIdentity.workingLifeAchievement).toBe('');
 
     expect(getRawItems(profile.structuredUserInfo?.skills)).toEqual(
       expect.arrayContaining(['Stakeholder Management'])
@@ -328,7 +328,7 @@ describe('CV review → profile flow (integration)', () => {
 
     const persisted = await User.findById(user._id).lean();
     expect(persisted.profile.seniority).toMatchObject(reviewPayload.seniority);
-    expect(persisted.profile.userIdentityAnswers.workEnjoyMost).toBe(reviewPayload.userIdentity.workEnjoyMost);
+    expect(persisted.profile.userIdentityAnswers.workEnjoyMost).toBe('');
     expect(persisted.profile.structuredUserInfo.skills.raw_items).toEqual(
       expect.arrayContaining(['Stakeholder Management'])
     );

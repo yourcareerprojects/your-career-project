@@ -7,6 +7,7 @@ const {
   extractFromTextHeuristics,
   extractEducationInstitutionsFromText,
   extractWorkExperienceDescriptionLinesFromText,
+  extractResponsibilityBulletsFromText,
 } = require('../documents/documentProfileEnrichment');
 const { inferCurrentEmploymentStatusFromText } = require('../../../constants/currentEmploymentStatus');
 const { inferIndustriesFromText } = require('../../../constants/industries');
@@ -185,11 +186,19 @@ function extractProfileDataFromDocumentTextHeuristic(text) {
       }
     }
 
-    // Responsibilities summary for simulation-oriented field
-    const keyResponsibilities = profile.structuredUserInfo.workExperience
+    // Responsibilities: job descriptions, then experience-section bullets (EN and DE headings).
+    let keyResponsibilities = profile.structuredUserInfo.workExperience
       .map((exp) => normalizeString(exp.description, 300))
-      .filter(Boolean)
-      .slice(0, 8);
+      .filter(Boolean);
+    if (keyResponsibilities.length === 0) {
+      keyResponsibilities = extractResponsibilityBulletsFromText(text, {
+        maxLines: 12,
+        maxSectionLen: 4000,
+      })
+        .map((line) => normalizeString(line, 300))
+        .filter(Boolean);
+    }
+    keyResponsibilities = keyResponsibilities.slice(0, 12);
     profile.structuredUserInfo.keyResponsibilities = detectCvDocumentLanguage(text) === 'de'
       ? normalizeGermanCvResponsibilityList(keyResponsibilities, { force: true })
       : keyResponsibilities;

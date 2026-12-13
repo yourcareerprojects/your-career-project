@@ -137,6 +137,24 @@
 
   /* Progress / neutral fills */
   --color-track-neutral: var(--gray-300);
+
+  /* PuzzleYOU profile cards — one distinct hue per coaching, still in the warm brand range */
+  --profile-canvas: #F7F5F0;
+  --profile-text: #1F2933;
+  --profile-text-muted: #526070;
+  --profile-accent-desired-work: #1F4E79;
+  --profile-accent-activity: #1B8A38;
+  --profile-accent-interest: #0E7F8C;
+  --profile-accent-strength: #B8860B;
+  --profile-accent-environment: #5C8A1E;
+  --profile-accent-goal: #0F6E62;
+  --profile-accent-values: #C45C32;
+  --profile-accent-learning: #6B4C8A;
+  --profile-accent-future-life: #3E5F8A;
+  --profile-accent-role-models: #8E3D5C;
+  --profile-accent-slowdown: #7A5A3A;
+  --profile-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.06);
+  --profile-card-shadow-hover: 0 2px 4px rgba(0, 0, 0, 0.05), 0 12px 28px rgba(0, 0, 0, 0.1);
 }
 
 [data-theme='dark'] {
@@ -201,4 +219,21 @@
   --shadow-card-md: 0 4px 12px rgba(0, 0, 0, 0.5);
   --shadow-dialog: 0 8px 32px rgba(0, 0, 0, 0.55);
   --shadow-overlay-lg: 0 20px 40px rgba(0, 0, 0, 0.6);
+
+  --profile-canvas: #1A1814;
+  --profile-text: #F4F1EA;
+  --profile-text-muted: #C9C2B4;
+  --profile-accent-desired-work: #9EC4F0;
+  --profile-accent-activity: #7EE09A;
+  --profile-accent-interest: #5ED6E0;
+  --profile-accent-strength: #F2C14B;
+  --profile-accent-environment: #C6DE62;
+  --profile-accent-goal: #4ED4B0;
+  --profile-accent-values: #F2A06A;
+  --profile-accent-learning: #D7B4F5;
+  --profile-accent-future-life: #A8C4F2;
+  --profile-accent-role-models: #F0A3C0;
+  --profile-accent-slowdown: #E4C4A4;
+  --profile-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.28), 0 8px 24px rgba(0, 0, 0, 0.35);
+  --profile-card-shadow-hover: 0 2px 6px rgba(0, 0, 0, 0.35), 0 14px 32px rgba(0, 0, 0, 0.45);
 }

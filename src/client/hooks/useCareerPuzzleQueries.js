@@ -1,7 +1,8 @@
 import { useMutation, useQuery } from 'react-query';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { queryClient } from '../queryClient';
 import { baseUILanguage, patchLastSimulationQueryEvaluationFlow } from './useProfileQueries';
+import { invalidateCareerIdentityQueries } from './useCareerIdentityQueries';
 import { puzzleSaveKey, puzzleWorkspaceWithSaves } from '../utils/puzzleJobSaves';
 
 export const careerPuzzleQueryKey = ['career-puzzle'];
@@ -272,12 +273,36 @@ export async function fetchPuzzlePieceDetail(pieceId) {
 export function useCareerPuzzleQuery(options = {}) {
   const { enabled = true } = options;
   const lang = baseUILanguage();
-  return useQuery(getCareerPuzzleQueryKeyFull(lang), fetchCareerPuzzle, {
+  const query = useQuery(getCareerPuzzleQueryKeyFull(lang), fetchCareerPuzzle, {
     enabled,
     staleTime: 60 * 1000,
     retry: 1,
     refetchOnWindowFocus: false,
   });
+  // A Cool save can mark this query successful before any workspace exists.
+  // That result stays fresh for staleTime, so PuzzlePATH shows "path not found"
+  // until a full reload. Refetch once and keep the screen in a loading state.
+  const gaveUpRef = useRef(false);
+  const [gaveUp, setGaveUp] = useState(false);
+  const workspaceUnset = Boolean(query.isSuccess && query.data == null);
+  useEffect(() => {
+    if (!enabled || gaveUpRef.current || !workspaceUnset || query.isFetching) return undefined;
+    gaveUpRef.current = true;
+    query.refetch().then((result) => {
+      if (result?.data == null) setGaveUp(true);
+    }).catch(() => {
+      setGaveUp(true);
+    });
+    return undefined;
+  }, [enabled, workspaceUnset, query.isFetching, query.refetch]);
+
+  if (!enabled || !workspaceUnset || gaveUp) return query;
+  return {
+    ...query,
+    isLoading: true,
+    isSuccess: false,
+    isIdle: false,
+  };
 }
 
 export function usePuzzleNextStepsQuery(pathId, options = {}) {
@@ -438,9 +463,25 @@ function titleSnapshot(title) {
 export function writePuzzleJobSaves(saves) {
   const next = Array.isArray(saves) ? saves : [];
   queryClient.setQueryData(puzzleJobSavesQueryKey, next);
-  queryClient.setQueryData(getCareerPuzzleQueryKeyFull(), (current) => (
-    current ? { ...current, saves: next } : current
-  ));
+  const puzzleKey = getCareerPuzzleQueryKeyFull();
+  const current = queryClient.getQueryData(puzzleKey);
+  // Leave an unfetched workspace alone. Writing `undefined` marks the query
+  // successful, and PuzzlePATH then treats the missing path as "not found".
+  if (!current || typeof current !== 'object') return;
+  queryClient.setQueryData(puzzleKey, { ...current, saves: next });
+}
+
+/** Show overview cards before the save requests return. */
+export function stagePuzzleJobSaves(inputs) {
+  const list = Array.isArray(inputs) ? inputs : [];
+  if (!list.length) return;
+  const current = queryClient.getQueryData(puzzleJobSavesQueryKey);
+  const puzzle = queryClient.getQueryData(getCareerPuzzleQueryKeyFull());
+  let next = Array.isArray(current) ? current : (Array.isArray(puzzle?.saves) ? puzzle.saves : []);
+  for (const input of list) {
+    next = optimisticSaves(next, input);
+  }
+  writePuzzleJobSaves(next);
 }
 
 function optimisticSaves(current, input) {
@@ -506,8 +547,12 @@ export function useSetPuzzleJobSaveMutation() {
     },
     onError: (_error, _input, context) => {
       if (!context) return;
-      queryClient.setQueryData(puzzleJobSavesQueryKey, context.previousSaves);
-      if (context.puzzleKey) {
+      if (Array.isArray(context.previousSaves)) {
+        queryClient.setQueryData(puzzleJobSavesQueryKey, context.previousSaves);
+      } else {
+        queryClient.removeQueries(puzzleJobSavesQueryKey);
+      }
+      if (context.puzzleKey && context.previousPuzzle) {
         queryClient.setQueryData(context.puzzleKey, context.previousPuzzle);
       }
     },
@@ -521,6 +566,10 @@ export function useSetPuzzleJobSaveMutation() {
       if (result?.rankingSync?.patchedLast && result.rankingSync.evaluationFlow) {
         patchLastSimulationQueryEvaluationFlow(result.rankingSync.evaluationFlow);
       }
+      // Ranking Cool marks stay on the overview. They do not start new proposals.
+      invalidateCareerIdentityQueries({
+        watchExploration: input?.fromRanking !== true,
+      });
     },
   });
 }

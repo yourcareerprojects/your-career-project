@@ -185,7 +185,7 @@ describe('requireGoodAt — all subcategories filled', () => {
     const profile = {
       structuredUserInfo: {
         skillDomains: ['a', 'b', 'c', 'd', 'e', 'f'],
-        domains: ['x', 'y', 'z', 'w', 'v', 'u'],
+        domains: ['Healthcare', 'Finance', 'Software', 'Education', 'Insurance', 'Telecommunications'],
         keyResponsibilities: Array.from({ length: 30 }, (_, i) => `task ${i}`),
         skills: Array.from({ length: 30 }, (_, i) => ({ name: `skill ${i}` })),
         skillsInDevelopment: Array.from({ length: 30 }, (_, i) => `learn ${i}`),
@@ -193,10 +193,19 @@ describe('requireGoodAt — all subcategories filled', () => {
     };
     const built = buildStructuredGoodAtFromReview(profile);
     expect(built.skillDomains).toHaveLength(5);
-    expect(built.domains).toHaveLength(5);
+    expect(built.domains).toEqual(['Healthcare', 'Finance', 'Software', 'Education', 'Insurance']);
     expect(built.keyResponsibilities).toHaveLength(25);
     expect(built.skills).toHaveLength(25);
     expect(built.skillsInDevelopment).toHaveLength(25);
+  });
+
+  test('buildStructuredGoodAtFromReview drops domains that are not in the industry catalog', () => {
+    const built = buildStructuredGoodAtFromReview({
+      structuredUserInfo: {
+        domains: ['Custom Niche', 'Driving instruction', 'fintech', 'Product Management'],
+      },
+    });
+    expect(built.domains).toEqual(['Finance']);
   });
 });
 

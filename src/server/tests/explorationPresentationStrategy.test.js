@@ -30,17 +30,15 @@ describe('explorationPresentationStrategy', () => {
     expect(resolvePresentationBand(3)).toBeNull();
   });
 
-  it('explores for any meaningful change (score ≥ 5)', () => {
-    const light = resolveExplorationPresentation(6, baseSignals());
-    expect(light.shouldExplore).toBe(true);
-    expect(light.minJobs).toBe(1);
-    expect(light.maxJobs).toBe(2);
-    expect(light.prominence).toBe('subtle');
+  it('explores once the progress goal is reached', () => {
+    const partial = resolveExplorationPresentation(12, baseSignals());
+    expect(partial.shouldExplore).toBe(false);
 
-    const moderate = resolveExplorationPresentation(15, baseSignals());
-    expect(moderate.shouldExplore).toBe(true);
-    expect(moderate.minJobs).toBe(2);
-    expect(moderate.maxJobs).toBe(4);
+    const substantial = resolveExplorationPresentation(22, baseSignals());
+    expect(substantial.shouldExplore).toBe(true);
+    expect(substantial.minJobs).toBe(4);
+    expect(substantial.maxJobs).toBe(6);
+    expect(substantial.prominence).toBe('featured');
 
     const full = resolveExplorationPresentation(35, baseSignals());
     expect(full.shouldExplore).toBe(true);
@@ -55,7 +53,7 @@ describe('explorationPresentationStrategy', () => {
   });
 
   it('dampens size under fatigue without suppressing discovery toasts', () => {
-    const result = resolveExplorationPresentation(12, baseSignals({
+    const result = resolveExplorationPresentation(22, baseSignals({
       hoursSinceLastExploration: 6,
       recentExplorationSessions: 2,
       recentExplorationJobs: 14,
@@ -63,6 +61,6 @@ describe('explorationPresentationStrategy', () => {
 
     expect(result.shouldExplore).toBe(true);
     expect(result.notify).toBe(true);
-    expect(result.maxJobs).toBeLessThanOrEqual(4);
+    expect(result.maxJobs).toBeLessThanOrEqual(6);
   });
 });

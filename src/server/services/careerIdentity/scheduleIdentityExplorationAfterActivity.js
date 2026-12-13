@@ -14,20 +14,26 @@ const {
 } = require('./explorationUnlockService');
 
 /**
+ * Refresh identity and start role search after an activity.
+ * With `continueWhileUnread`, this keeps going when a Discover set is still
+ * waiting — the same rule trait rating uses. The pipeline appends roles
+ * while that set is under the cap.
+ *
  * @param {string|import('mongoose').Types.ObjectId} userId
- * @param {{ language?: 'en'|'de', force?: boolean }} [options]
+ * @param {{ language?: 'en'|'de', force?: boolean, continueWhileUnread?: boolean }} [options]
  */
 function scheduleIdentityExplorationAfterActivity(userId, options = {}) {
   if (!userId) return;
 
   const language = options.language === 'en' ? 'en' : 'de';
   const force = options.force !== false;
+  const continueWhileUnread = options.continueWhileUnread === true;
 
   setImmediate(() => {
     Promise.resolve()
       .then(async () => {
         const pendingUnread = await getUnreadExplorationSession(userId);
-        if (pendingUnread) {
+        if (pendingUnread && !continueWhileUnread) {
           logger.info('identity.exploration.schedule_after_activity_skipped_pending', {
             userId: String(userId),
             pendingSessionId: String(pendingUnread._id),
@@ -55,7 +61,7 @@ function scheduleIdentityExplorationAfterActivity(userId, options = {}) {
 
         // Re-check after refresh in case a delivery landed during the await.
         const stillPending = await getUnreadExplorationSession(userId);
-        if (stillPending) {
+        if (stillPending && !continueWhileUnread) {
           logger.info('identity.exploration.schedule_after_activity_skipped_pending', {
             userId: String(userId),
             pendingSessionId: String(stillPending._id),

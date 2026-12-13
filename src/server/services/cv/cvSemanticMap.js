@@ -14,6 +14,7 @@ const {
   bulletsToText,
 } = require('./cvExtractionTextUtils');
 const { normalizeGermanCvResponsibilityList } = require('../../../constants/normalizeGermanCvResponsibilities');
+const { resolveCanonicalIndustry } = require('../../../constants/industries');
 
 function profileHasAnyExtractable(profile) {
   const sui = profile?.structuredUserInfo || {};
@@ -94,11 +95,30 @@ function sanitizeMappedGoodAtProfile(profile = {}) {
     ? profile.structuredUserInfo
     : {};
   const filteredSkills = filterHeuristicSkillObjects(sui.skills);
-  const nextSui = { ...sui, skills: filteredSkills };
-  if (looksLikeSkillsCvDump(sui.skills) || isSkillsOnlyStructuredGoodAt(nextSui)) {
+  let nextSui = { ...sui, skills: filteredSkills };
+  if (looksLikeSkillsCvDump(sui.skills)) {
+    nextSui = { ...nextSui, skills: [] };
+  }
+  if (isSkillsOnlyStructuredGoodAt(nextSui)) {
     return { ...profile, structuredUserInfo: withoutHeuristicGoodAtFields(nextSui) };
   }
   return { ...profile, structuredUserInfo: nextSui };
+}
+
+function readResponsibilitySource(structuredProfile) {
+  const sp = structuredProfile && typeof structuredProfile === 'object' ? structuredProfile : {};
+  const candidates = [sp.responsibilities, sp.keyResponsibilities, sp.tasks];
+  for (const candidate of candidates) {
+    if (Array.isArray(candidate) && candidate.length > 0) return candidate;
+    if (typeof candidate === 'string' && candidate.trim()) return [candidate];
+  }
+  return [];
+}
+
+function responsibilityItemText(item) {
+  if (typeof item === 'string' || typeof item === 'number') return String(item);
+  if (!item || typeof item !== 'object') return '';
+  return item.description || item.name || item.text || item.bullet || item.task || item.responsibility || '';
 }
 
 /** CV interpreter may return `{ value }`, a plain string/number, or (legacy) empty object. */
@@ -124,8 +144,8 @@ function mapSemanticExtractionToProfile(semantic, options = {}) {
   const u = semantic?.userIdentity || {};
   const n = semantic?.seniority || {};
 
-  const rawKeyResponsibilities = (Array.isArray(s?.responsibilities) ? s.responsibilities : [])
-    .map((item) => normalizeString(item?.description || item?.name || '', 220))
+  const rawKeyResponsibilities = readResponsibilitySource(s)
+    .map((item) => normalizeString(responsibilityItemText(item), 220))
     .filter(Boolean);
   const keyResponsibilities = documentLanguage === 'de'
     ? normalizeGermanCvResponsibilityList(rawKeyResponsibilities, { force: true })
@@ -169,9 +189,20 @@ function mapSemanticExtractionToProfile(semantic, options = {}) {
         .filter(Boolean),
       certifications: [],
       keyResponsibilities,
-      domains: (Array.isArray(s?.domains) ? s.domains : [])
-        .map((item) => normalizeString(item?.name || '', 100))
-        .filter(Boolean)
+      domains: (() => {
+        const seen = new Set();
+        const out = [];
+        for (const item of Array.isArray(s?.domains) ? s.domains : []) {
+          const raw = typeof item === 'string' ? item : (item?.name || '');
+          const canonical = resolveCanonicalIndustry(raw);
+          if (!canonical) continue;
+          const key = canonical.toLowerCase();
+          if (seen.has(key)) continue;
+          seen.add(key);
+          out.push(canonical);
+        }
+        return out;
+      })()
     },
     userIdentity: {
       workEnjoyMost: bulletsToText(u?.workEnjoyment, 500),

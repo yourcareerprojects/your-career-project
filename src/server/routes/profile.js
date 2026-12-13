@@ -4,6 +4,10 @@ const multer = require('multer');
 const path = require('path');
 const { CURRENT_EMPLOYMENT_STATUS_ALLOWED } = require('../../constants/currentEmploymentStatus');
 const { HIGHEST_DEGREE_ALLOWED } = require('../../constants/highestDegree');
+const {
+  DESIRED_WORK_MAX_LINES,
+  DESIRED_WORK_MAX_LINE_LENGTH,
+} = require('../../constants/desiredWorkReflection');
 const profileController = require('../controllers/profileController');
 const auth = require('../middleware/auth');
 const requireVerifiedEmail = require('../middleware/requireVerifiedEmail');
@@ -50,20 +54,40 @@ const profileNameValidation = [
     .withMessage('Name must be between 2 and 100 characters')
 ];
 
-const userIdentityFieldRequired = (field, max = 2000) =>
+const USER_IDENTITY_ANSWER_FIELDS = [
+  'workEnjoyMost',
+  'topicsIndustriesInterest',
+  'naturallyGoodAt',
+  'workEnvironmentFit',
+  'workingLifeAchievement',
+];
+
+/** Present answers must be non-empty. Omitted answers stay as already saved. */
+const userIdentityFieldWhenPresent = (field, max = 2000) =>
   body(field)
+    .optional({ values: 'undefined' })
     .trim()
     .notEmpty()
     .withMessage('This field is required')
     .isLength({ max })
     .withMessage(`Must be at most ${max} characters`);
 
+const userIdentityFieldOptional = (field, max = 2000) =>
+  body(field)
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max })
+    .withMessage(`Must be at most ${max} characters`);
+
 const userIdentityValidation = [
-  userIdentityFieldRequired('workEnjoyMost'),
-  userIdentityFieldRequired('topicsIndustriesInterest'),
-  userIdentityFieldRequired('naturallyGoodAt'),
-  userIdentityFieldRequired('workEnvironmentFit'),
-  userIdentityFieldRequired('workingLifeAchievement'),
+  ...USER_IDENTITY_ANSWER_FIELDS.map((field) => userIdentityFieldWhenPresent(field)),
+  body().custom((_value, { req }) => {
+    const hasAnswer = USER_IDENTITY_ANSWER_FIELDS.some((key) => String(req.body?.[key] || '').trim());
+    if (!hasAnswer) {
+      throw new Error('This field is required');
+    }
+    return true;
+  }),
 ];
 
 const seniorityValidation = [
@@ -140,11 +164,11 @@ const structuredUserInfoValidation = [
 ];
 
 const reviewSaveUserIdentityValidation = [
-  userIdentityFieldRequired('userIdentity.workEnjoyMost'),
-  userIdentityFieldRequired('userIdentity.topicsIndustriesInterest'),
-  userIdentityFieldRequired('userIdentity.naturallyGoodAt'),
-  userIdentityFieldRequired('userIdentity.workEnvironmentFit'),
-  userIdentityFieldRequired('userIdentity.workingLifeAchievement'),
+  userIdentityFieldOptional('userIdentity.workEnjoyMost'),
+  userIdentityFieldOptional('userIdentity.topicsIndustriesInterest'),
+  userIdentityFieldOptional('userIdentity.naturallyGoodAt'),
+  userIdentityFieldOptional('userIdentity.workEnvironmentFit'),
+  userIdentityFieldOptional('userIdentity.workingLifeAchievement'),
 ];
 
 const reviewSaveSeniorityValidation = [
@@ -169,12 +193,13 @@ const reviewSaveSeniorityValidation = [
     .withMessage('Invalid most senior work experience'),
 ];
 
-const STRUCTURED_GOOD_AT_KEYS = [
+/** Manual setup collects strengths and industries again, and the wizard requires them before save. */
+const STRUCTURED_GOOD_AT_REQUIRED_KEYS = [
   'skillDomains',
+  'domains',
   'skills',
   'skillsInDevelopment',
   'keyResponsibilities',
-  'domains',
 ];
 
 const STRUCTURED_GOOD_AT_LABELS = {
@@ -207,7 +232,7 @@ const reviewSaveStructuredCategoryRequired = (key) => body(`structuredUserInfo.$
   });
 
 const reviewSaveStructuredValidation = [
-  ...STRUCTURED_GOOD_AT_KEYS.map((key) => reviewSaveStructuredCategoryRequired(key)),
+  ...STRUCTURED_GOOD_AT_REQUIRED_KEYS.map((key) => reviewSaveStructuredCategoryRequired(key)),
   ...validateStructuredDimension('structuredUserInfo.skillDomains', 120, 'Skill domains'),
   ...validateStructuredDimension('structuredUserInfo.skills', 100, 'Skills'),
   ...validateStructuredDimension('structuredUserInfo.skillsInDevelopment', 100, 'Skills in development'),
@@ -251,6 +276,139 @@ router.post('/topics-industries-coaching', auth, ...requireVerifiedProfile, prof
 router.post('/naturally-good-at-coaching', auth, ...requireVerifiedProfile, profileController.postNaturallyGoodAtCoaching);
 router.post('/work-environment-coaching', auth, ...requireVerifiedProfile, profileController.postWorkEnvironmentCoaching);
 router.post('/working-life-achievement-coaching', auth, ...requireVerifiedProfile, profileController.postWorkingLifeAchievementCoaching);
+router.post('/values-coaching', auth, ...requireVerifiedProfile, profileController.postValuesCoaching);
+router.post('/desired-work-coaching', auth, ...requireVerifiedProfile, profileController.postDesiredWorkCoaching);
+router.post('/learning-coaching', auth, ...requireVerifiedProfile, profileController.postLearningCoaching);
+router.post('/future-life-coaching', auth, ...requireVerifiedProfile, profileController.postFutureLifeCoaching);
+router.post('/role-model-coaching', auth, ...requireVerifiedProfile, profileController.postRoleModelCoaching);
+router.post('/slowdown-coaching', auth, ...requireVerifiedProfile, profileController.postSlowdownCoaching);
+
+const valuesReflectionValidation = [
+  body('lines')
+    .isArray({ min: 1, max: 6 })
+    .withMessage('lines must contain 1 to 6 values'),
+  body('lines.*')
+    .isString()
+    .bail()
+    .trim()
+    .isLength({ min: 1, max: 180 })
+    .withMessage('Each value must be 1 to 180 characters'),
+];
+
+router.put(
+  '/values-reflection',
+  auth,
+  ...requireVerifiedProfile,
+  valuesReflectionValidation,
+  profileController.updateValuesReflection
+);
+
+const desiredWorkReflectionValidation = [
+  body('lines')
+    .isArray({ min: 1, max: DESIRED_WORK_MAX_LINES })
+    .withMessage(`lines must contain 1 to ${DESIRED_WORK_MAX_LINES} short bullet points`),
+  body('lines.*')
+    .isString()
+    .bail()
+    .trim()
+    .isLength({ min: 1, max: DESIRED_WORK_MAX_LINE_LENGTH })
+    .withMessage(`Each bullet must be 1 to ${DESIRED_WORK_MAX_LINE_LENGTH} characters`),
+];
+
+router.put(
+  '/desired-work-reflection',
+  auth,
+  ...requireVerifiedProfile,
+  desiredWorkReflectionValidation,
+  profileController.updateDesiredWorkReflection
+);
+
+router.post(
+  '/onboarding-progress/discard',
+  auth,
+  ...requireVerifiedProfile,
+  profileController.discardOnboardingProgress
+);
+
+const learningReflectionValidation = [
+  body('lines')
+    .isArray({ min: 1, max: 6 })
+    .withMessage('lines must contain 1 to 6 learning approaches'),
+  body('lines.*')
+    .isString()
+    .bail()
+    .trim()
+    .isLength({ min: 1, max: 180 })
+    .withMessage('Each learning approach must be 1 to 180 characters'),
+];
+
+router.put(
+  '/learning-reflection',
+  auth,
+  ...requireVerifiedProfile,
+  learningReflectionValidation,
+  profileController.updateLearningReflection
+);
+
+const futureLifeReflectionValidation = [
+  body('lines')
+    .isArray({ min: 1, max: 6 })
+    .withMessage('lines must contain 1 to 6 wishes for that future day'),
+  body('lines.*')
+    .isString()
+    .bail()
+    .trim()
+    .isLength({ min: 1, max: 180 })
+    .withMessage('Each wish must be 1 to 180 characters'),
+];
+
+router.put(
+  '/future-life-reflection',
+  auth,
+  ...requireVerifiedProfile,
+  futureLifeReflectionValidation,
+  profileController.updateFutureLifeReflection
+);
+
+const roleModelReflectionValidation = [
+  body('lines')
+    .isArray({ min: 1, max: 6 })
+    .withMessage('lines must contain 1 to 6 insights'),
+  body('lines.*')
+    .isString()
+    .bail()
+    .trim()
+    .isLength({ min: 1, max: 180 })
+    .withMessage('Each insight must be 1 to 180 characters'),
+];
+
+router.put(
+  '/role-model-reflection',
+  auth,
+  ...requireVerifiedProfile,
+  roleModelReflectionValidation,
+  profileController.updateRoleModelReflection
+);
+
+const slowdownReflectionValidation = [
+  body('lines')
+    .isArray({ min: 1, max: 6 })
+    .withMessage('lines must contain 1 to 6 brakes'),
+  body('lines.*')
+    .isString()
+    .bail()
+    .trim()
+    .isLength({ min: 1, max: 180 })
+    .withMessage('Each brake must be 1 to 180 characters'),
+];
+
+router.put(
+  '/slowdown-reflection',
+  auth,
+  ...requireVerifiedProfile,
+  slowdownReflectionValidation,
+  profileController.updateSlowdownReflection
+);
 router.get('/role-skills', auth, ...requireVerifiedProfile, profileController.getRoleSkillsForSelection);
 router.post('/role-skills/search', auth, ...requireVerifiedProfile, profileController.searchRoleSkillsForSelection);
 router.post('/role-skills/resolve', auth, ...requireVerifiedProfile, profileController.resolveRoleSkillsForSelection);

@@ -90,7 +90,7 @@ export default function IdentityTraitEvaluationDialog({
         sx={{ display: 'block', fontWeight: 600, lineHeight: 1.3 }}
       >
         <ExtensionOutlinedIcon sx={{ mr: 1, verticalAlign: 'middle' }} aria-hidden />
-        {currentTrait?.name || t('careerIdentity.voteFlow.title')}
+        {t('careerIdentity.voteFlow.title')}
       </Typography>
     );
   };
@@ -119,6 +119,7 @@ export default function IdentityTraitEvaluationDialog({
         </Typography>
         <IdentityTraitDetailBody
           trait={currentTrait}
+          sheet
           onVote={onVote}
           votePending={votePending}
           voteError={voteError}

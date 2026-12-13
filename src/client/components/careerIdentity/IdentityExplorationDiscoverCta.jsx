@@ -5,6 +5,7 @@ import {
   useMarkExplorationSeenMutation,
 } from '../../hooks/useCareerIdentityQueries';
 import { useAuth } from '../../contexts/AuthContext';
+import { useWarmExplorationDiscoverRoles } from '../../hooks/useWarmExplorationDiscoverRoles';
 import { useLastSimulationQuery } from '../../hooks/useProfileQueries';
 import { isIdentityExplorationUnlockedBySimulation } from '../../utils/identityExplorationSimulationUnlock';
 import { resolveExplorationNotification } from '../../utils/resolveExplorationNotification';
@@ -36,6 +37,9 @@ export default function IdentityExplorationDiscoverCta({
   const notification = resolveExplorationNotification(identity, latestExplorationQuery.data);
   const simulationUnlocked = isIdentityExplorationUnlockedBySimulation(lastSimQuery.data);
   const hideGatedCard = hideWhenSimulationGated && !simulationUnlocked;
+  useWarmExplorationDiscoverRoles(notification, latestExplorationQuery.data, {
+    enabled: simulationUnlocked,
+  });
 
   const markSeenOnce = useCallback(
     (id) => {
@@ -61,14 +65,13 @@ export default function IdentityExplorationDiscoverCta({
 
   const handleComplete = useCallback(
     async (payload) => {
-      // Merge + flush first — mark-seen invalidates exploration queries and must
-      // not race ahead of the ranked-role handoff.
+      // Reset the discover card now. The overview merge can take several
+      // requests; waiting for it left the card on "discover" after Fertig.
+      if (payload?.sessionId) markSeenOnce(payload.sessionId);
       try {
         await onExplorationRanked?.(payload);
       } catch (err) {
         console.warn('Exploration ranking handoff failed:', err);
-      } finally {
-        if (payload?.sessionId) markSeenOnce(payload.sessionId);
       }
     },
     [markSeenOnce, onExplorationRanked]

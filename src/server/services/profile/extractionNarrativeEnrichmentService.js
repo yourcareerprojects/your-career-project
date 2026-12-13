@@ -15,7 +15,6 @@ const {
 } = require('../jobAnalysis/whoAreYouNarrativeGenerator');
 const {
   PLACEHOLDER: WHO_ARE_YOU_IDENTITY_PLACEHOLDER,
-  generateWhoAreYouIdentityEmbeddingText,
 } = require('../jobAnalysis/whoAreYouIdentityEmbeddingTextGenerator');
 const { filterIndustryDomainRawItems } = require('../../constants/industryDomainFilters');
 const { normalizeStructuredListItemLabel } = require('../../../constants/structuredListItemLabel');
@@ -266,15 +265,7 @@ async function buildWhoAreYouNarrativeFromIdentity(userIdentity = {}, options = 
         : null,
     ])
   );
-  let identityEmbeddingText = '';
-  if (!deferIdentityEmbedding) {
-    try {
-      identityEmbeddingText = await generateWhoAreYouIdentityEmbeddingText(rawAnswers);
-    } catch (err) {
-      console.warn('[extractionNarrativeEnrichment] identity_embedding_text failed:', err?.message || err);
-      identityEmbeddingText = WHO_ARE_YOU_IDENTITY_PLACEHOLDER;
-    }
-  }
+  const identityEmbeddingText = WHO_ARE_YOU_IDENTITY_PLACEHOLDER;
 
   return {
     raw_answers: rawAnswers,

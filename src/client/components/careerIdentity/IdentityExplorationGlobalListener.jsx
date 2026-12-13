@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { queryClient } from '../../queryClient';
 import {
+  applyExplorationAccumulatedProgress,
   applyExplorationPreparingHint,
   careerIdentityExplorationLatestKey,
   clearExplorationActivityWatch,
@@ -18,6 +19,9 @@ function applyDeliveredExplorationHint(payload = {}) {
   // consume could revive the Discover CTA. Always refetch server truth.
   clearExplorationActivityWatch();
   invalidateCareerIdentityQueries();
+  // Refresh the open ranking dialog as well as the latest-session cache,
+  // so roles appended to a waiting set show up without a reload.
+  queryClient.invalidateQueries(['career-identity', 'exploration']);
   if (payload?.sessionId) {
     queryClient.invalidateQueries(careerIdentityExplorationLatestKey);
   }
@@ -238,6 +242,13 @@ export default function IdentityExplorationGlobalListener() {
         if (status === 'skipped_empty_pool' || status === 'failed') {
           applyExplorationPreparingHint(data);
           invalidateCareerIdentityQueries();
+          return;
+        }
+
+        // Below-threshold runs still moved the identity. Apply that score so the
+        // bar leaves 0% without refetching identity (a refetch re-enters the pipeline).
+        if (status === 'skipped_below_threshold' && Number(data.changeScore) > 0) {
+          applyExplorationAccumulatedProgress(data.changeScore, data.threshold);
           return;
         }
 

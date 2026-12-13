@@ -142,9 +142,40 @@ function explainSimulationEvidence(traitId, title, descriptionText) {
 
   if (!excerpt || excerpt === titleOnly) {
     return localized(
-      'You rated this role positively in a simulation.',
-      'Du hast diese Rolle in einer Simulation positiv bewertet.'
+      'You marked this role as cool.',
+      'Du hast diese Rolle als cool markiert.'
     );
+  }
+
+  return shortQuotedEvidence(excerpt);
+}
+
+const COOL_MARK_FALLBACK = {
+  role: localized(
+    'You marked this role as cool.',
+    'Du hast diese Rolle als cool markiert.'
+  ),
+  studyProgram: localized(
+    'You marked this study program as cool.',
+    'Du hast diesen Studiengang als cool markiert.'
+  ),
+  apprenticeship: localized(
+    'You marked this apprenticeship as cool.',
+    'Du hast diese Ausbildung als cool markiert.'
+  ),
+  schoolform: localized(
+    'You marked this school form as cool.',
+    'Du hast diese Schulform als cool markiert.'
+  ),
+};
+
+function explainCoolEvidence(traitId, title, descriptionText, kind) {
+  const detailText = collapseWhitespace(descriptionText) || collapseWhitespace(title);
+  const excerpt = pickRelevantExcerpt(detailText, traitId);
+  const titleOnly = collapseWhitespace(title);
+
+  if (!excerpt || excerpt === titleOnly) {
+    return COOL_MARK_FALLBACK[kind] || COOL_MARK_FALLBACK.role;
   }
 
   return shortQuotedEvidence(excerpt);
@@ -158,4 +189,5 @@ module.exports = {
   explainStructuredProfileEvidence,
   explainCvEvidence,
   explainSimulationEvidence,
+  explainCoolEvidence,
 };

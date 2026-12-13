@@ -78,8 +78,18 @@ describe('puzzle job save helpers', () => {
       ],
     });
     expect(coolSaveChanges(before, after)).toEqual([
-      expect.objectContaining({ entityId: 'esco-baker', saved: true, syncRanking: false }),
-      expect.objectContaining({ entityId: 'esco-guide', saved: false, syncRanking: false }),
+      expect.objectContaining({
+        entityId: 'esco-baker',
+        saved: true,
+        syncRanking: false,
+        fromRanking: true,
+      }),
+      expect.objectContaining({
+        entityId: 'esco-guide',
+        saved: false,
+        syncRanking: false,
+        fromRanking: true,
+      }),
     ]);
   });
 

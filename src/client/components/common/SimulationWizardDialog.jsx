@@ -58,6 +58,9 @@ export default function SimulationWizardDialog({
           overflowY: 'auto',
           WebkitOverflowScrolling: 'touch',
           overscrollBehavior: 'contain',
+          // No padding under the sheet. The rating buttons stick to this edge,
+          // so leftover padding would show the page through beneath them.
+          pb: 0,
         }}
       >
         {error ? (
@@ -65,7 +68,7 @@ export default function SimulationWizardDialog({
             {error}
           </Alert>
         ) : null}
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1, pt: 0.5, pb: 0.5 }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1, pt: 0.5 }}>
           {children}
         </Box>
       </DialogContent>

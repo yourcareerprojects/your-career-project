@@ -58,10 +58,9 @@ jest.mock('../services/ai/normalizeForEmbedding', () => ({
 }));
 
 jest.mock('../services/embedding/userIdentityEmbeddingTextService', () => ({
-  resolveUserIdentityEmbeddingText: jest.fn(async () => 'identity'),
-  FALLBACK_IDENTITY_TEXT: 'fallback',
-  buildUserIdentityTextLegacy: jest.fn(() => 'legacy'),
-  answersFromFlatUserProfile: jest.fn(() => ({})),
+    resolveUserIdentityEmbeddingText: jest.fn(async () => 'identity'),
+    FALLBACK_IDENTITY_TEXT: 'fallback',
+    buildDesiredWorkIdentityTextLegacy: jest.fn(() => 'legacy'),
 }));
 
 const {

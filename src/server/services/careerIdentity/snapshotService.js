@@ -34,7 +34,8 @@
  * Integration status
  * ------------------
  * Written by the identity exploration pipeline when seeding the first baseline,
- * when empty-pool results need to unblock a stuck threshold, and when the user
+ * after a Discover delivery that still has room under the pending-role cap
+ * (so the next identity change can add more roles), and when the user
  * consumes delivered role suggestions (`resetExplorationProgressBaseline`).
  *
  * Public API

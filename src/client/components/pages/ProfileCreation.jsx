@@ -184,6 +184,7 @@ const ProfileCreation = () => {
           defaultDocumentType="resume"
           showSectionTitle={false}
           reviewSaveMode={showFullUpdateCopy ? 'replace' : 'merge'}
+          resetIdentityCoachings
           showManualFillOption
           manualFillOnly
         />

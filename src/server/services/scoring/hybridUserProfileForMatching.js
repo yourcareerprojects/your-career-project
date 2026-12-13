@@ -40,7 +40,7 @@ function buildUserProfileForHybrid(userProfile) {
     mostSeniorWorkExperience: userProfile.mostSeniorWorkExperience,
     embeddingOptimizedUserIdentityText: userProfile.embeddingOptimizedUserIdentityText,
     embeddingUserIdentitySourceFingerprint: userProfile.embeddingUserIdentitySourceFingerprint,
-    identityEmbeddingText: userProfile.identityEmbeddingText,
+    desiredWorkLines: safeArray(userProfile.desiredWorkLines),
     language: userProfile.language,
   };
 

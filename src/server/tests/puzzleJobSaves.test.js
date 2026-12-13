@@ -8,6 +8,7 @@ const {
   applyEscoEvaluation,
   listSaves,
   maxPuzzleJobOverviewCount,
+  saveStartsExploration,
   setSave,
 } = require('../services/careerPuzzle/puzzleJobSaveService');
 const { listCoolEscoIds } = require('../services/careerPuzzle/puzzleLinkWalk');
@@ -18,6 +19,19 @@ function flowWithRoles(roles) {
     roles,
   };
 }
+
+describe('saveStartsExploration', () => {
+  test('starts proposals for Cool added outside the ranking', () => {
+    expect(saveStartsExploration(null, {})).toBe(true);
+    expect(saveStartsExploration({ fromRanking: true }, { fromRanking: false })).toBe(true);
+  });
+
+  test('does not start proposals when the Cool mark comes from ranking', () => {
+    expect(saveStartsExploration(null, { fromRanking: true })).toBe(false);
+    expect(saveStartsExploration({ fromRanking: true }, {})).toBe(false);
+    expect(saveStartsExploration({ fromRanking: true }, { fromRanking: true })).toBe(false);
+  });
+});
 
 describe('applyEscoEvaluation', () => {
   test('sets Cool on a role that is already in the flow and does not insert a missing role', () => {
@@ -345,6 +359,46 @@ describe('puzzle job saves', () => {
     const apprenticeship = stored.puzzleJobSaves.find((row) => row.entityType === 'apprenticeship');
     expect(apprenticeship.origin).toBe('manual');
     expect(apprenticeship.userEvaluation).toBe('keep');
+  });
+
+  test('a Cool mark from ranking does not become an outside Cool signal', async () => {
+    const user = await createUser();
+    const ranked = await setSave(user._id, {
+      entityType: 'role',
+      entityId: 'esco-baker',
+      saved: true,
+      origin: 'manual',
+      syncRanking: false,
+      fromRanking: true,
+      userEvaluation: 'keep',
+    });
+    expect(ranked.scheduleExploration).toBe(false);
+    let stored = await User.findById(user._id).lean();
+    expect(stored.puzzleJobSaves[0].fromRanking).toBe(true);
+
+    const stillRanking = await setSave(user._id, {
+      entityType: 'role',
+      entityId: 'esco-baker',
+      saved: true,
+      syncRanking: false,
+      userEvaluation: 'keep',
+    });
+    expect(stillRanking.scheduleExploration).toBe(false);
+    stored = await User.findById(user._id).lean();
+    expect(stored.puzzleJobSaves[0].fromRanking).toBe(true);
+
+    const fromSearch = await setSave(user._id, {
+      entityType: 'role',
+      entityId: 'esco-baker',
+      saved: true,
+      origin: 'manual',
+      syncRanking: false,
+      fromRanking: false,
+      userEvaluation: 'keep',
+    });
+    expect(fromSearch.scheduleExploration).toBe(true);
+    stored = await User.findById(user._id).lean();
+    expect(stored.puzzleJobSaves[0].fromRanking).not.toBe(true);
   });
 
   test('rejects an unknown catalog item', async () => {

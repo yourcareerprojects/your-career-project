@@ -1,6 +1,10 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Box, Typography } from '@mui/material';
+import { Box, Button, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '../../contexts/AuthContext';
+import { useNavigationGuardContext } from '../../contexts/NavigationGuardContext';
+import { useLastSimulationQuery } from '../../hooks/useProfileQueries';
+import { isIdentityExplorationUnlockedBySimulation } from '../../utils/identityExplorationSimulationUnlock';
 import IdentityNode from './IdentityNode';
 import { layoutIdentityBubbles } from './identityLayout';
 
@@ -17,6 +21,15 @@ export default function IdentityGraph({
   onSelectTrait,
 }) {
   const { t } = useTranslation('dashboard');
+  const { isAuthenticated } = useAuth();
+  const { guardedNavigate } = useNavigationGuardContext();
+  const graphIsEmpty = nodes.length === 0;
+  const lastSimQuery = useLastSimulationQuery({
+    enabled: isAuthenticated && graphIsEmpty,
+  });
+  const simulationUnlocked = isIdentityExplorationUnlockedBySimulation(lastSimQuery.data);
+  const rankingsKnown = !isAuthenticated || lastSimQuery.isFetched || lastSimQuery.isError;
+  const showSimulationCta = graphIsEmpty && rankingsKnown && !simulationUnlocked;
   const containerRef = useRef(null);
   const [size, setSize] = useState(FALLBACK_GRAPH_SIZE);
 
@@ -62,14 +75,25 @@ export default function IdentityGraph({
         sx={{
           minHeight: 360,
           display: 'flex',
+          flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
+          gap: 2,
           px: 4,
         }}
       >
         <Typography color="text.secondary" textAlign="center" sx={{ maxWidth: 420 }}>
           {t('careerIdentity.emptyGraph')}
         </Typography>
+        {showSimulationCta ? (
+          <Button
+            variant="contained"
+            color="primary"
+            onClick={() => guardedNavigate('/puzzle-job')}
+          >
+            {t('careerIdentity.progress.ctaCompleteSimulation')}
+          </Button>
+        ) : null}
       </Box>
     );
   }

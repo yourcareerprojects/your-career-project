@@ -37,18 +37,16 @@ describe('adaptiveEvolutionGate', () => {
   });
 
   it('scales exploration size by amount of change', () => {
-    expect(resolveExplorationSize(6).maxJobs).toBe(2);
-    expect(resolveExplorationSize(6).evolutionTier).toBe('light');
-    expect(resolveExplorationSize(15).maxJobs).toBe(4);
-    expect(resolveExplorationSize(15).evolutionTier).toBe('moderate');
-    expect(resolveExplorationSize(25).maxJobs).toBe(6);
-    expect(resolveExplorationSize(25).evolutionTier).toBe('substantial');
+    expect(resolveExplorationSize(12).explorationSize).toBe(0);
+    expect(resolveExplorationSize(12).evolutionTier).toBe('none');
+    expect(resolveExplorationSize(22).maxJobs).toBe(6);
+    expect(resolveExplorationSize(22).evolutionTier).toBe('substantial');
     expect(resolveExplorationSize(35).maxJobs).toBe(10);
     expect(resolveExplorationSize(35).evolutionTier).toBe('full');
   });
 
-  it('triggers exploration for modest change scores', () => {
-    const explanation = evaluateAdaptiveGateFromSignals(8, baseSignals({
+  it('triggers exploration once the progress goal is reached', () => {
+    const explanation = evaluateAdaptiveGateFromSignals(22, baseSignals({
       interactionCount: 50,
       averageConfidence: 0.8,
       stability: 0.9,
@@ -59,7 +57,7 @@ describe('adaptiveEvolutionGate', () => {
 
     expect(explanation.trigger).toBe(true);
     expect(explanation.explorationSize).toBeGreaterThanOrEqual(1);
-    expect(explanation.evolutionTier).toBe('light');
+    expect(explanation.evolutionTier).toBe('substantial');
   });
 
   it('does not trigger below the meaningful-change floor', () => {

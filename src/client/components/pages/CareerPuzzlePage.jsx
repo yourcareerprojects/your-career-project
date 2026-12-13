@@ -14,6 +14,8 @@ import {
   useCareerPuzzleQuery,
   useEnsurePuzzleDraftMutation,
 } from '../../hooks/useCareerPuzzleQueries';
+import { useLastSimulationQuery } from '../../hooks/useProfileQueries';
+import { isIdentityExplorationUnlockedBySimulation } from '../../utils/identityExplorationSimulationUnlock';
 
 /** On a phone the green/red title lives in the yellow app bar, and this page copy is hidden. */
 const MOBILE_PAGE_HEADER_HIDDEN_SX = { display: { xs: 'none', sm: 'block' } };
@@ -27,7 +29,13 @@ export default function CareerPuzzlePage() {
   const needsEmailVerification = !user?.isVerified && !user?.emailVerified;
   const profileGate = useProfileCompletionGate();
   const puzzleEnabled = !needsEmailVerification && profileGate.isReady;
-  const puzzleQuery = useCareerPuzzleQuery({ enabled: puzzleEnabled });
+  const lastSimQuery = useLastSimulationQuery({ enabled: puzzleEnabled });
+  // A path needs a simulation whose Next and Outside-the-Box rankings are both done.
+  const pathReady = lastSimQuery.isSuccess
+    && isIdentityExplorationUnlockedBySimulation(lastSimQuery.data);
+  const puzzleQuery = useCareerPuzzleQuery({
+    enabled: puzzleEnabled && pathReady,
+  });
   const ensureDraftMutation = useEnsurePuzzleDraftMutation();
   const activeNeedsDraft = Boolean(
     puzzleQuery.data?.activePath?.isFavorite
@@ -83,13 +91,69 @@ export default function CareerPuzzlePage() {
     );
   }
 
+  if (lastSimQuery.isError) {
+    return (
+      <Container maxWidth="lg" disableGutters>
+        <PageHeader
+          title={t('careerPuzzle.pageTitle')}
+          description={t('careerPuzzle.pageSubtitle')}
+          titleSx={MOBILE_PAGE_HEADER_HIDDEN_SX}
+          descriptionSx={MOBILE_PAGE_HEADER_HIDDEN_SX}
+        />
+        <Alert
+          severity="error"
+          sx={{ mb: 2, maxWidth: 680, mx: 'auto' }}
+          action={
+            <Button color="inherit" size="small" onClick={() => lastSimQuery.refetch()}>
+              {t('savedLists.common.retry')}
+            </Button>
+          }
+        >
+          {lastSimQuery.error?.message || t('careerPuzzle.loadError')}
+        </Alert>
+      </Container>
+    );
+  }
+
+  if (!lastSimQuery.isSuccess) {
+    return (
+      <Container maxWidth="lg" disableGutters>
+        <ProfileCompletionGateLoading />
+      </Container>
+    );
+  }
+
+  if (!pathReady) {
+    return (
+      <Container maxWidth="lg" disableGutters>
+        <ProfileCompletionRequiredScreen
+          pageTitle={t('careerPuzzle.pageTitle')}
+          pageSubtitle={t('careerPuzzle.pageSubtitle')}
+          titleSx={MOBILE_PAGE_HEADER_HIDDEN_SX}
+          descriptionSx={MOBILE_PAGE_HEADER_HIDDEN_SX}
+          gateTitle={t('careerPuzzle.simulationGate.title')}
+          gateDescription={t('careerPuzzle.simulationGate.description')}
+          ctaTo="/puzzle-job"
+          ctaLabel={t('careerPuzzle.simulationGate.cta')}
+        />
+      </Container>
+    );
+  }
+
   const showSpinner =
     puzzleQuery.isLoading ||
     ensureDraftMutation.isLoading ||
     (puzzleQuery.isSuccess && activeNeedsDraft && !ensureDraftMutation.isError);
 
+  const draftNodes = puzzleQuery.data?.activePath?.nodes;
+  const hidePathActionBar = Array.isArray(draftNodes) && draftNodes.length === 0;
+
   return (
-    <Container maxWidth="lg" disableGutters sx={{ pt: PATH_ACTION_BAR_CLEARANCE }}>
+    <Container
+      maxWidth="lg"
+      disableGutters
+      sx={{ pt: hidePathActionBar ? 0 : PATH_ACTION_BAR_CLEARANCE }}
+    >
       <PageHeader
         title={t('careerPuzzle.pageTitle')}
         description={t('careerPuzzle.pageSubtitle')}

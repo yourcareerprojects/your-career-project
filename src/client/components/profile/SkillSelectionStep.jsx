@@ -12,7 +12,6 @@ import { useTranslation } from 'react-i18next';
 import {
   postRoleSkillSearch,
   peekRoleSkillSearchCache,
-  peekBestRoleSkillRecommendationsCache,
   peekRoleSkillSearchInflight,
 } from '../../utils/roleSkillSearchApi';
 import SkillChip from './SkillChip';
@@ -128,6 +127,8 @@ const SkillSelectionStep = ({
   maxSelected = 25,
   recommendationContextTexts = [],
   excludeLabels = EMPTY_EXCLUDE_LABELS,
+  anchorLabels = EMPTY_EXCLUDE_LABELS,
+  recommendationPurpose = 'skills',
   translationKeyPrefix = 'skillSelection',
 }) => {
   const { t } = useTranslation('onboarding');
@@ -189,6 +190,17 @@ const SkillSelectionStep = ({
   }, [contextKey]);
 
   const fetchGenerationRef = useRef(0);
+  const contextTextsRef = useRef(contextTexts);
+  contextTextsRef.current = contextTexts;
+  const excludeLabelsRef = useRef(excludeLabels);
+  excludeLabelsRef.current = excludeLabels;
+  const anchorLabelsRef = useRef(anchorLabels);
+  anchorLabelsRef.current = anchorLabels;
+  const recommendationCatalogRef = useRef(null);
+  const tRef = useRef(t);
+  tRef.current = t;
+  const tkRef = useRef(tk);
+  tkRef.current = tk;
 
   useEffect(() => {
     const handle = window.setTimeout(() => {
@@ -201,54 +213,93 @@ const SkillSelectionStep = ({
     const fetchGeneration = fetchGenerationRef.current + 1;
     fetchGenerationRef.current = fetchGeneration;
     const query = debouncedSearch.length >= SEARCH_MIN_CHARS ? debouncedSearch : '';
-    const cached = peekRoleSkillSearchCache({ query, contextTexts });
-    const staleCatalog = !cached && !query
-      ? peekBestRoleSkillRecommendationsCache(contextTexts)
-      : null;
-    const displayCatalog = cached || staleCatalog;
-    if (displayCatalog) {
+    let cancelled = false;
+
+    const rememberRecommendations = (data) => {
+      recommendationCatalogRef.current = {
+        requiredSkills: dedupeSkillsByLabel(data.requiredSkills),
+        optionalSkills: dedupeSkillsByLabel(data.optionalSkills),
+      };
+    };
+
+    const applyCatalog = (data) => {
+      if (cancelled || fetchGenerationRef.current !== fetchGeneration) return;
       setRawCatalog({
-        requiredSkills: dedupeSkillsByLabel(displayCatalog.requiredSkills),
-        optionalSkills: dedupeSkillsByLabel(displayCatalog.optionalSkills),
+        requiredSkills: dedupeSkillsByLabel(data.requiredSkills),
+        optionalSkills: dedupeSkillsByLabel(data.optionalSkills),
       });
-      setResultMode(displayCatalog.mode);
-      setLoading(!cached);
+      setResultMode(data.mode === 'search' ? 'search' : 'recommendations');
+      setLoading(false);
       setError('');
+    };
+
+    if (!query && recommendationCatalogRef.current) {
+      applyCatalog({
+        ...recommendationCatalogRef.current,
+        mode: 'recommendations',
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const requestContext = contextTextsRef.current;
+    const requestExclude = excludeLabelsRef.current;
+    const requestAnchors = anchorLabelsRef.current;
+    const cached = peekRoleSkillSearchCache({
+      query,
+      contextTexts: requestContext,
+      purpose: recommendationPurpose,
+      excludeLabels: requestExclude,
+      anchorLabels: requestAnchors,
+    });
+    if (cached) {
+      if (!query) rememberRecommendations(cached);
+      applyCatalog(cached);
     } else {
       setLoading(true);
       setError('');
+      if (query) setResultMode('search');
     }
-    const inflight = peekRoleSkillSearchInflight({ query, contextTexts });
+
+    const inflight = peekRoleSkillSearchInflight({
+      query,
+      contextTexts: requestContext,
+      purpose: recommendationPurpose,
+      excludeLabels: requestExclude,
+      anchorLabels: requestAnchors,
+    });
     const token = localStorage.getItem('token');
     const request = inflight || postRoleSkillSearch({
       token,
       query,
-      contextTexts,
+      contextTexts: requestContext,
       selectedLabels: selectedLabelsRef.current,
+      excludeLabels: requestExclude,
+      anchorLabels: requestAnchors,
+      purpose: recommendationPurpose,
     });
     request
       .then((data) => {
-        if (fetchGenerationRef.current !== fetchGeneration) return;
-        setRawCatalog({
-          requiredSkills: dedupeSkillsByLabel(data.requiredSkills),
-          optionalSkills: dedupeSkillsByLabel(data.optionalSkills),
-        });
-        setResultMode(data.mode);
+        if (!query) rememberRecommendations(data);
+        applyCatalog(data);
       })
       .catch((err) => {
-        if (fetchGenerationRef.current !== fetchGeneration) return;
-        setError(err.message || t(tk('errors.loadFailed')));
-        if (!displayCatalog) {
+        if (cancelled || fetchGenerationRef.current !== fetchGeneration) return;
+        setError(err.message || tRef.current(tkRef.current('errors.loadFailed')));
+        if (!cached && !recommendationCatalogRef.current) {
           setRawCatalog({ requiredSkills: [], optionalSkills: [] });
         }
       })
       .finally(() => {
-        if (fetchGenerationRef.current === fetchGeneration) {
+        if (!cancelled && fetchGenerationRef.current === fetchGeneration) {
           setLoading(false);
         }
       });
-    return undefined;
-  }, [debouncedSearch, contextKey, contextTexts, t, tk]);
+    return () => {
+      cancelled = true;
+    };
+  }, [debouncedSearch, recommendationPurpose]);
 
   const handleToggle = useCallback((label, sourceEl = null) => {
     const trimmed = String(label || '').trim();

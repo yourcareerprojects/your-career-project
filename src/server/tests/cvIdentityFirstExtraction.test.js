@@ -126,7 +126,32 @@ describe('identity-first CV extraction helpers', () => {
     expect(merged.structuredUserInfo.skillDomains).toEqual(['Execution']);
     expect(merged.structuredUserInfo.domains).toEqual(['Healthcare']);
     expect(merged.structuredUserInfo.keyResponsibilities).toEqual(['Leading cross-functional delivery']);
-    expect(merged.structuredUserInfo.skillsInDevelopment).toEqual(['AI discovery']);
+  });
+
+  test('keeps heuristic responsibilities when semantic interpretation omits them', () => {
+    const structuredSemantic = normalizeInterpretationShape({
+      structuredProfile: {
+        skills: [{ name: 'Node.js', confidence: 0.9, evidence: [] }],
+        skillDomains: [{ name: 'Execution', confidence: 0.8, evidence: [] }],
+        domains: [{ name: 'Healthcare', confidence: 0.9, evidence: [] }],
+        responsibilities: [],
+        learningGoals: [],
+      },
+    });
+    const heuristicResult = {
+      profile: {
+        structuredUserInfo: {
+          skills: [{ name: 'JavaScript' }],
+          keyResponsibilities: ['Verantwortung für die Produktroadmap über mehrere Teams'],
+        },
+      },
+    };
+
+    const merged = mergeStructuredSemanticIntoProfile({}, structuredSemantic, heuristicResult);
+    expect(merged.structuredUserInfo.keyResponsibilities).toEqual([
+      'Verantwortung für die Produktroadmap über mehrere Teams',
+    ]);
+    expect(merged.structuredUserInfo.skillDomains).toEqual(['Execution']);
   });
 
   test('buildCombinedSemanticExtraction merges identity and structured in one payload', () => {

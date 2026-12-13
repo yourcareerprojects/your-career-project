@@ -9,6 +9,7 @@ import {
   buildRankedRows,
   buildRankedRowsFromOrderedRoles,
 } from './simulationRoleRanking';
+import { prefetchRoleFitExplanations } from './roleFitExplanationClient';
 import { getSimulationRoleKey } from './simulationRoleKey';
 import {
   normalizeEvaluationFlow,
@@ -105,6 +106,7 @@ function toFlowRoleForCategory(role, categoryKey, sessionId, simulationId) {
     hybridScoreOutOfTheBox: isNext ? role.hybridScoreOutOfTheBox : fitScore,
     matchScore: fitScore,
     userEvaluation: role.userEvaluation || null,
+    removedFromOverview: false,
   };
 }
 
@@ -137,6 +139,7 @@ function explorationRolesAlreadyIntegrated(flow, explorationRoles) {
     const key = getSimulationRoleKey(role);
     const existing = findExistingRoleInFlowRoles(normalized, key);
     if (!existing) return false;
+    if (existing.role?.removedFromOverview === true) return false;
     if (normalized.phases?.[existing.categoryKey] === 'ranked') {
       return rankedBoardHasRole(normalized, existing.categoryKey, existing.role, key);
     }
@@ -261,12 +264,17 @@ export function mergeExplorationRolesIntoSimulationResults(results, explorationR
         nextFlow.phases?.[existing.categoryKey] === 'ranked'
           ? rankedBoardHasRole(nextFlow, existing.categoryKey, existing.role, key)
           : true;
-      if (existing.role.userEvaluation === role.userEvaluation && onRankedBoard) {
+      if (
+        existing.role.userEvaluation === role.userEvaluation
+        && onRankedBoard
+        && existing.role.removedFromOverview !== true
+      ) {
         continue;
       }
       const updated = {
         ...existing.role,
         userEvaluation: role.userEvaluation,
+        removedFromOverview: false,
         explorationSessionId:
           sessionId || existing.role.explorationSessionId || role.explorationSessionId || null,
         source: 'exploration',
@@ -377,28 +385,178 @@ export function mapExplorationJobToEvaluationRole(job, occupation = null, opts =
   };
 }
 
+const OCCUPATION_CACHE_LIMIT = 80;
+/** @type {Map<string, object|null>} */
+const occupationCache = new Map();
+/** @type {Map<string, Promise<void>>} */
+const occupationInflight = new Map();
+
+function normalizeLookupLang(lang) {
+  return String(lang || 'en').toLowerCase().split('-')[0] || 'en';
+}
+
 /**
- * Fetch full occupation details for a lean exploration job.
+ * Cache identity for a lean exploration job. Career-path id wins, matching the lookup route.
+ * @param {object|null|undefined} job
+ * @param {string} [lang]
+ * @returns {string}
+ */
+export function occupationCacheKey(job, lang = 'en') {
+  const language = normalizeLookupLang(lang);
+  if (job?.careerPathId) return `${language}:cp:${String(job.careerPathId)}`;
+  if (job?.escoId) return `${language}:esco:${String(job.escoId)}`;
+  return '';
+}
+
+function rememberOccupation(key, occupation) {
+  if (!key) return;
+  if (occupationCache.has(key)) occupationCache.delete(key);
+  occupationCache.set(key, occupation);
+  while (occupationCache.size > OCCUPATION_CACHE_LIMIT) {
+    const oldest = occupationCache.keys().next().value;
+    occupationCache.delete(oldest);
+  }
+}
+
+/** Test hook. */
+export function clearExplorationOccupationCache() {
+  occupationCache.clear();
+  occupationInflight.clear();
+}
+
+/**
+ * @param {object[]} jobs
+ * @param {string} lang
+ * @returns {Promise<Array<object|null>|null>} occupations in request order, or null when the request failed
+ */
+async function requestOccupationBatch(jobs, lang) {
+  const res = await fetch('/api/occupations/lookup-batch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      lang,
+      items: jobs.map((job) => {
+        const item = {};
+        if (job?.careerPathId) item.careerPathId = String(job.careerPathId);
+        if (job?.escoId) item.escoId = String(job.escoId);
+        return item;
+      }),
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.success || !Array.isArray(data.occupations)) return null;
+  return data.occupations;
+}
+
+async function loadOccupationBatch(jobs, lang) {
+  try {
+    const entries = await requestOccupationBatch(jobs, lang);
+    if (!entries) return;
+    entries.forEach((entry, index) => {
+      rememberOccupation(occupationCacheKey(jobs[index], lang), entry?.occupation || null);
+    });
+  } catch {
+    /* leave uncached so the next open can retry */
+  }
+}
+
+/**
+ * Occupations already stored for every job, or null when any lookup is still missing.
+ * Jobs with no id count as a known miss (null occupation) so the dialog can render immediately.
+ * @param {object[]} jobs
+ * @param {string} [lang]
+ * @returns {Array<object|null>|null}
+ */
+export function peekCachedExplorationOccupations(jobs, lang = 'en') {
+  const list = Array.isArray(jobs) ? jobs : [];
+  if (!list.length) return [];
+  const occupations = [];
+  for (const job of list) {
+    const key = occupationCacheKey(job, lang);
+    if (!key) {
+      occupations.push(null);
+      continue;
+    }
+    if (!occupationCache.has(key)) return null;
+    occupations.push(occupationCache.get(key));
+  }
+  return occupations;
+}
+
+/**
+ * One batch lookup for every job that is not already cached. Concurrent callers share the in-flight request.
+ * @param {object[]} jobs
+ * @param {string} [lang]
+ * @returns {Promise<Array<object|null>>}
+ */
+export async function fetchOccupationsForExplorationJobs(jobs, lang = 'en') {
+  const list = Array.isArray(jobs) ? jobs : [];
+  const language = normalizeLookupLang(lang);
+  const missing = [];
+  const seen = new Set();
+  const waiters = [];
+
+  for (const job of list) {
+    const key = occupationCacheKey(job, language);
+    if (!key || occupationCache.has(key)) continue;
+    const existing = occupationInflight.get(key);
+    if (existing) {
+      if (!waiters.includes(existing)) waiters.push(existing);
+      continue;
+    }
+    if (seen.has(key)) continue;
+    seen.add(key);
+    missing.push(job);
+  }
+
+  if (missing.length) {
+    let request;
+    request = loadOccupationBatch(missing, language).finally(() => {
+      for (const job of missing) {
+        const key = occupationCacheKey(job, language);
+        if (key && occupationInflight.get(key) === request) occupationInflight.delete(key);
+      }
+    });
+    for (const job of missing) {
+      const key = occupationCacheKey(job, language);
+      if (key) occupationInflight.set(key, request);
+    }
+    waiters.push(request);
+  }
+
+  if (waiters.length) await Promise.all(waiters);
+
+  return list.map((job) => {
+    const key = occupationCacheKey(job, language);
+    if (!key || !occupationCache.has(key)) return null;
+    return occupationCache.get(key);
+  });
+}
+
+/**
+ * Fetch occupation details for a lean exploration job.
  * @param {object} job
  * @param {string} lang
  * @returns {Promise<object | null>}
  */
 export async function fetchOccupationForExplorationJob(job, lang = 'en') {
   if (!job || typeof job !== 'object') return null;
+  const [occupation] = await fetchOccupationsForExplorationJobs([job], lang);
+  return occupation || null;
+}
 
-  const qs = new URLSearchParams({ lang: String(lang || 'en') });
-  if (job.careerPathId) qs.set('careerPathId', String(job.careerPathId));
-  else if (job.escoId) qs.set('escoId', String(job.escoId));
-  else return null;
-
-  try {
-    const res = await fetch(`/api/occupations/lookup?${qs.toString()}`);
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data?.success || !data.occupation) return null;
-    return data.occupation;
-  } catch {
-    return null;
-  }
+/**
+ * @param {object[]} jobs
+ * @param {Array<object|null>} occupations
+ * @param {{ sessionId?: string }} [opts]
+ * @returns {object[]}
+ */
+export function rolesFromExplorationOccupations(jobs, occupations, opts = {}) {
+  const list = Array.isArray(jobs) ? jobs : [];
+  const sessionId = opts.sessionId ? String(opts.sessionId) : 'session';
+  return list.map((job, index) =>
+    mapExplorationJobToEvaluationRole(job, occupations?.[index] || null, { sessionId, index })
+  );
 }
 
 /**
@@ -408,15 +566,30 @@ export async function fetchOccupationForExplorationJob(job, lang = 'en') {
  */
 export async function buildExplorationEvaluationRoles(jobs, opts = {}) {
   const list = Array.isArray(jobs) ? jobs : [];
+  const lang = opts.lang || 'en';
+  const occupations = await fetchOccupationsForExplorationJobs(list, lang);
+  return rolesFromExplorationOccupations(list, occupations, opts);
+}
+
+/**
+ * Load occupation cards and the first unevaluated role-fit explanation before the popup opens.
+ * @param {object[]} jobs
+ * @param {{ sessionId?: string, lang?: string, rankingProgress?: object|null }} [opts]
+ */
+export async function warmExplorationDiscoverRoles(jobs, opts = {}) {
   const sessionId = opts.sessionId ? String(opts.sessionId) : 'session';
   const lang = opts.lang || 'en';
-
-  return Promise.all(
-    list.map(async (job, index) => {
-      const occupation = await fetchOccupationForExplorationJob(job, lang);
-      return mapExplorationJobToEvaluationRole(job, occupation, { sessionId, index });
-    })
-  );
+  const roles = await buildExplorationEvaluationRoles(jobs, { sessionId, lang });
+  const restored = applyExplorationRankingProgress(roles, opts.rankingProgress);
+  const firstUnevaluated = restored.roles.find((role) => role && role.userEvaluation == null);
+  if (firstUnevaluated) {
+    await prefetchRoleFitExplanations({
+      roles: [firstUnevaluated],
+      simulationScopeId: `exploration-${sessionId}`,
+      language: lang,
+    });
+  }
+  return restored;
 }
 
 /**
@@ -482,6 +655,12 @@ export function applyExplorationRankingProgress(roles, rankingProgress) {
     if (saved == null) return role;
     return { ...role, userEvaluation: saved };
   });
+
+  // A later unlock can append roles after the user already reached the board.
+  // Those roles still need a rating, so stay on the evaluation step.
+  if (!isEvaluationComplete(nextRoles)) {
+    return { roles: nextRoles, phase: 'eval', rankedRows: null };
+  }
 
   let phase = rankingProgress.phase === 'ranked' ? 'ranked' : 'eval';
   let rankedRows = null;

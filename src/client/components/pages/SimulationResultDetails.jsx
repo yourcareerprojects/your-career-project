@@ -16,7 +16,8 @@ import {
 } from '@mui/material';
 import {
   ArrowBack,
-  Route as RouteIcon
+  RemoveCircleOutline as RemoveCircleOutlineIcon,
+  Route as RouteIcon,
 } from '@mui/icons-material';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -468,6 +469,7 @@ const SimulationResultDetails = () => {
               variant="outlined"
               color="error"
               size="small"
+              startIcon={<RemoveCircleOutlineIcon sx={{ fontSize: '1rem' }} />}
               onClick={() => setRemoveConfirmOpen(true)}
               sx={PATH_ACTION_BTN_SX}
             >

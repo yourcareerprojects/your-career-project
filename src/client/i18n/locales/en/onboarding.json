@@ -1,10 +1,23 @@
 {
   "identityQuestions": {
+    "desiredWork": "What work do you want to spend your days doing?",
     "workEnjoyMost": "What kind of work do you enjoy doing most?",
     "topicsIndustriesInterest": "What topics are you most interested in?",
     "naturallyGoodAt": "What are you naturally good at or confident doing?",
     "workEnvironmentFit": "What kind of work environment or way of working suits you best?",
     "workingLifeAchievement": "What would you like to achieve in your working life?"
+  },
+  "desiredWorkCoaching": {
+    "chat": {
+      "intro": "A short coaching chat helps you describe the work you want to spend your days doing. Three questions look at the activities and their result, what the work is about, and how a good day is arranged."
+    },
+    "summary": {
+      "confirmCta": "Use this description"
+    },
+    "errors": {
+      "completeCoachingFirst": "Finish the coaching chat or enter the description manually before continuing.",
+      "saveFailed": "Could not save this description. Please try again."
+    }
   },
   "login": {
     "title": "Login",
@@ -119,15 +132,16 @@
       "resumeDescription": "You have saved progress from step {{step}} of {{total}}. You can continue where you left off.",
       "resumeCta": "Continue profile setup",
       "discardSavedCta": "Discard saved progress",
+      "discardFailed": "Saved progress could not be removed. Please try again.",
       "discardConfirm": {
         "title": "Discard saved progress?",
-        "description": "Your saved profile setup will be permanently deleted from this device. You cannot undo this action.",
+        "description": "Your saved profile setup will be permanently deleted, including your profile path and the work you want to spend your days doing. You cannot undo this action.",
         "keepSavedCta": "Keep saved progress",
         "confirmCta": "Discard progress"
       },
       "startOverConfirm": {
         "title": "Start a new profile setup?",
-        "description": "Starting fresh will replace your saved progress. This cannot be undone.",
+        "description": "Starting fresh replaces your saved progress, including your profile path and the work you want to spend your days doing. This cannot be undone.",
         "keepSavedCta": "Keep saved progress",
         "startFreshCta": "Start fresh"
       },
@@ -138,7 +152,10 @@
         "continueCta": "Continue",
         "continueWithoutCvCta": "Continue without CV",
         "extractionWait": "We are reading your CV. This may take a moment.",
-        "uploadedFile": "Uploaded CV: {{fileName}}"
+        "uploadedFile": "Uploaded CV: {{fileName}}",
+        "preparingProfile": "Your profile is being prepared for the next steps…",
+        "profileReady": "Your profile is ready. You can continue now.",
+        "profilePrepFailed": "Profile preparation could not be finished. You can still continue."
       }
     },
     "cvUpload": {
@@ -286,6 +303,40 @@
       "completeCoachingFirst": "Please complete the coaching chat for your career goals first."
     }
   },
+  "profilePathStep": {
+    "loading": "Your profile path is being built from your CV…",
+    "intro": "These steps are your profile path, the same one PuzzlePATH uses. Where a school, program, or role on your CV matches the catalog, it is already filled in. Edit a step, remove one, or add another."
+  },
+  "strengthsSelection": {
+    "intro": "Choose the strengths that describe how you work. Search for strengths, or pick from the suggestions below.",
+    "loading": "Loading strengths…",
+    "searchPlaceholder": "Search strengths…",
+    "searchResultsTitle": "Search results",
+    "recommendationsTitle": "Suggested for you",
+    "recommendationsHint": "Suggestions are based on your CV, your profile path, and what you have already told us.",
+    "selectedTitle": "Your selection",
+    "noSearchResults": "No matching strengths. Try a different search term.",
+    "noRecommendations": "No suggestions available yet. Use search to find strengths.",
+    "selectedCount": "{{count}} of {{max}} selected",
+    "errors": {
+      "selectAtLeastOne": "Please select at least one strength.",
+      "loadFailed": "Could not load strengths. Please try again."
+    }
+  },
+  "domainsSelection": {
+    "intro": "Choose the industries you want to work in. Search for an industry, or pick from the suggestions below.",
+    "searchPlaceholder": "Search industries…",
+    "searchResultsTitle": "Search results",
+    "recommendationsTitle": "Your suggestions",
+    "recommendationsHint": "All industries, grouped by category.",
+    "selectedTitle": "Your selection",
+    "noSearchResults": "No matching industries. Try a different search term.",
+    "noRecommendations": "No suggestions available yet. Use search to find industries.",
+    "selectedCount": "{{count}} of {{max}} selected",
+    "errors": {
+      "selectAtLeastOne": "Please select at least one industry."
+    }
+  },
   "skillSelection": {
     "title": "Your skills",
     "dialogTitle": "Choose skills",
@@ -314,13 +365,13 @@
     "title": "Skills you want to learn",
     "dialogTitle": "Choose learning goals",
     "addButton": "Add learning goal",
-    "intro": "Search for skills you want to develop, or pick from the suggestions below.",
+    "intro": "These suggestions are next skills that fit your profile. Keep the ones you want to learn, or search for others.",
     "loading": "Loading skills…",
     "searchPlaceholder": "Search skills…",
     "searchHint": "Type at least 2 characters to search all skills, or pick from the suggestions below.",
     "searchResultsTitle": "Search results",
     "recommendationsTitle": "Suggested for you",
-    "recommendationsHint": "Suggestions are based on your profile and coaching answers.",
+    "recommendationsHint": "Suggestions are next learning steps that fit your profile.",
     "selectedTitle": "Your selection",
     "dialogSelectionHint": "Your selection",
     "noSearchResults": "No skills match your search.",
@@ -548,7 +599,6 @@
     },
     "notProvided": "Not provided",
     "careerPath": {
-      "description": "The same steps as on PuzzlePATH. A change in either place updates the other.",
       "openPuzzle": "Open PuzzlePATH"
     },
     "errors": {

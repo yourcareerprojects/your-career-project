@@ -113,7 +113,17 @@ import { waitForSimulationJobCompletion } from '../../utils/simulationJobProgres
 import ProfilePageActionBar from '../profile/ProfilePageActionBar';
 import PageHeader from '../common/PageHeader';
 import IdentityExplorationDiscoverCta from '../careerIdentity/IdentityExplorationDiscoverCta';
-import { applyExplorationRankingToLastSimulation } from '../../utils/applyExplorationRankingToLastSimulation';
+import {
+  applyExplorationRankingToLastSimulation,
+  clearWizardPausedOnResults,
+} from '../../utils/applyExplorationRankingToLastSimulation';
+import { normalizeEvaluationFlow } from '../../utils/evaluationFlowModel';
+import {
+  mergeExplorationRolesIntoSimulationResults,
+  resolveExplorationRolesForMerge,
+} from '../../utils/explorationRoleEvaluation';
+import { stagePuzzleJobSaves } from '../../hooks/useCareerPuzzleQueries';
+import { explorationRolesToOverviewSaves } from '../../utils/publishExplorationRolesToPuzzleJobOverview';
 
 /** Simulation UX: `/simulation` is the entry hub; `/puzzle-job` loads the latest run when needed. */
 const Simulation = () => {
@@ -130,6 +140,7 @@ const Simulation = () => {
   const [simulationJobState, setSimulationJobState] = useState('idle'); // idle | queued | running
   const [simulationProgress, setSimulationProgress] = useState(0);
   const [simResults, setSimResults] = useState(null);
+  const [expandOverviewGroups, setExpandOverviewGroups] = useState(false);
   const [loadingLast, setLoadingLast] = useState(true);
   const [simError, setSimError] = useState('');
   // Career goal autocomplete (server-side search, supports ESCO altLabels)
@@ -166,9 +177,13 @@ const Simulation = () => {
   // State to track if current results are from a saved simulation
   const [isViewingSavedSimulation, setIsViewingSavedSimulation] = useState(false);
   const isViewingSavedSimulationRef = useRef(false);
+  const selectedSimulationRef = useRef(null);
   useEffect(() => {
     isViewingSavedSimulationRef.current = isViewingSavedSimulation;
   }, [isViewingSavedSimulation]);
+  useEffect(() => {
+    selectedSimulationRef.current = selectedSimulation;
+  }, [selectedSimulation]);
 
   /** Card/grid edits on a saved simulation still need the navigation guard; ranking on the latest run auto-persists. */
   const markSavedSimulationDraftDirty = useCallback(() => {
@@ -435,12 +450,41 @@ const Simulation = () => {
   const handleExplorationRanked = useCallback(
     async ({ sessionId, roles, rankedRows }) => {
       const prev = withMaterializedEvaluationFlow(simResultsRef.current || simResults);
+      const rolesForMerge = resolveExplorationRolesForMerge(roles, rankedRows);
+      if (rolesForMerge.length) {
+        stagePuzzleJobSaves(explorationRolesToOverviewSaves(rolesForMerge));
+        setExpandOverviewGroups(true);
+      }
+      if (prev?.evaluationFlow && rolesForMerge.length) {
+        let merged = mergeExplorationRolesIntoSimulationResults(prev, rolesForMerge, { sessionId });
+        if (merged && merged !== prev) {
+          merged = clearWizardPausedOnResults(merged);
+          if (merged?.evaluationFlow) {
+            merged = {
+              ...merged,
+              evaluationFlow: normalizeEvaluationFlow(merged.evaluationFlow),
+            };
+          }
+          const immediate = withMaterializedEvaluationFlow({
+            ...(simResultsRef.current || prev),
+            ...merged,
+            evaluationFlow: merged.evaluationFlow,
+          });
+          simResultsRef.current = immediate;
+          setSimResults(immediate);
+        }
+      }
       if (!prev) {
-        console.warn('Exploration ranking finished, but no simulation results were loaded to merge into.');
-        return { ok: false, reason: 'no-results' };
+        return applyExplorationRankingToLastSimulation({
+          sessionId,
+          roles,
+          rankedRows,
+        });
       }
 
       const wasWizardPaused = Boolean(prev.evaluationFlow?.wizardPaused);
+      const viewingSaved = isViewingSavedSimulationRef.current;
+      const savedSimulation = viewingSaved ? selectedSimulationRef.current : null;
       const outcome = await applyExplorationRankingToLastSimulation({
         sessionId,
         roles,
@@ -450,7 +494,8 @@ const Simulation = () => {
           simulationDate: simulationDate || new Date(),
           profileCompletion,
         },
-        persistToServer: !isViewingSavedSimulationRef.current,
+        persistToServer: true,
+        savedSimulation: savedSimulation?.id ? savedSimulation : null,
       });
 
       if (!outcome.ok) {
@@ -489,9 +534,17 @@ const Simulation = () => {
       simResultsRef.current = next;
       setSimResults(next);
       noteCommittedFlow(next?.evaluationFlow);
-      setSimulationState('modified');
+      if (viewingSaved && outcome.persistedSaved && savedSimulation?.id) {
+        const nextSaved = { ...savedSimulation, results: next };
+        setSelectedSimulation(nextSaved);
+        setOriginalSimulationData(JSON.parse(JSON.stringify(nextSaved)));
+        setSimulationState('saved');
+        setHasUnsavedChanges(false);
+      } else {
+        setSimulationState('modified');
+        if (viewingSaved) markSavedSimulationDraftDirty();
+      }
       markLocalizationSyncedFromResults(next);
-      markSavedSimulationDraftDirty();
 
       // Mid-eval: reopen the ranking wizard so exploration ratings count toward progress.
       if (
@@ -2049,12 +2102,8 @@ const Simulation = () => {
                 )}
                 </Box>
               )}
-              {location.pathname === '/puzzle-job' && !simResults && !(loadingLast || simLoading) ? (
+              {location.pathname === '/puzzle-job' && !needsEmailVerification && !simResults && !(loadingLast || simLoading) ? (
                 <Box sx={{ order: 4, width: '100%' }}>
-                  <AddToPuzzleJob
-                    overviewVisible
-                    onRestoreRemovedRole={handleRestoreRankedRole}
-                  />
                   <SimulationCombinedRanking
                     evaluationFlow={null}
                     guardedNavigate={guardedNavigate}
@@ -2160,10 +2209,12 @@ const Simulation = () => {
                 </Box>
               ) : simResults && (
                 <Box sx={{ mt: { xs: 0, sm: 6 }, order: 1 }}>
-                  {location.pathname === '/puzzle-job' ? (
+                  {location.pathname === '/puzzle-job'
+                    && !needsEmailVerification
+                    && areBothSimulationRankingsComplete(safeSimResults.evaluationFlow) ? (
                     <AddToPuzzleJob
                       evaluationFlow={safeSimResults.evaluationFlow}
-                      overviewVisible={areBothSimulationRankingsComplete(safeSimResults.evaluationFlow)}
+                      overviewVisible
                       onMoveRankedToCool={handleReorderCombinedRankedRoles}
                       onRestoreRemovedRole={handleRestoreRankedRole}
                     />
@@ -2249,6 +2300,7 @@ const Simulation = () => {
                             : 0,
                         ].join(':')}
                         evaluationFlow={safeSimResults.evaluationFlow}
+                        expandRankGroups={expandOverviewGroups}
                         onUnlockMobileOutsideTheBox={handleUnlockMobileOutsideTheBox}
                         onSkipOutsideTheBox={handleSkipOutsideTheBox}
                         onResumeOutsideTheBox={handleResumeOutsideTheBox}
@@ -2359,6 +2411,8 @@ const Simulation = () => {
         maxWidth: 1200,
         mx: 'auto',
         ...(location.pathname === '/puzzle-job'
+          && !needsEmailVerification
+          && areBothSimulationRankingsComplete(simResults?.evaluationFlow)
           ? { pt: { xs: `${MOBILE_IDEA_BAR_CLEARANCE_PX}px`, sm: 0 } }
           : {}),
       }}

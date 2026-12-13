@@ -6,6 +6,7 @@ const logger = require('../../../../utils/logger');
 const IdentityExplorationSession = require('../../../../models/IdentityExplorationSession');
 const CareerIdentityProfile = require('../../../../models/CareerIdentityProfile');
 const { IDENTITY_PIPELINE_CONFIG } = require('../../../../../constants/identityPipelineConfig');
+const { EXPLORATION_PENDING_ROLE_CAP } = require('../../../../../constants/explorationPresentationConfig');
 const {
   getUnreadExplorationSession,
   isUnreadNotifiableExplorationSession,
@@ -181,7 +182,122 @@ async function storeExplorationSessionStep(ctx) {
   return typeof session.toObject === 'function' ? session.toObject() : session;
 }
 
+function explorationJobIdentityKeys(job) {
+  const keys = [];
+  if (job?.escoId) keys.push(String(job.escoId));
+  if (job?.careerPathId) keys.push(String(job.careerPathId));
+  return keys;
+}
+
+/**
+ * Add newly unlocked roles onto an unread Discover session.
+ * Duplicates are dropped. The set stops at EXPLORATION_PENDING_ROLE_CAP.
+ * Ranking already saved on the session is kept; the step returns to rating
+ * so the new roles can be ranked with the ones already waiting.
+ *
+ * @param {{
+ *   userId: string,
+ *   sessionId: string,
+ *   explorationJobs?: object[],
+ * }} ctx
+ * @returns {Promise<{ session: object|null, added: number, jobCount: number }>}
+ */
+async function appendExplorationJobsToSession(ctx) {
+  const session = await IdentityExplorationSession.findOne({
+    _id: ctx.sessionId,
+    userId: ctx.userId,
+    status: 'completed',
+    seenAt: null,
+  }).lean();
+
+  if (!session) {
+    return { session: null, added: 0, jobCount: 0 };
+  }
+
+  const existing = Array.isArray(session.explorationJobs) ? session.explorationJobs : [];
+  const known = new Set();
+  existing.forEach((job) => {
+    explorationJobIdentityKeys(job).forEach((key) => known.add(key));
+  });
+
+  const room = Math.max(0, EXPLORATION_PENDING_ROLE_CAP - existing.length);
+  const incoming = (ctx.explorationJobs || [])
+    .map(serializeExplorationJobForStorage)
+    .filter((job) => {
+      const keys = explorationJobIdentityKeys(job);
+      if (keys.length && keys.some((key) => known.has(key))) return false;
+      keys.forEach((key) => known.add(key));
+      return true;
+    })
+    .slice(0, room);
+
+  if (!incoming.length) {
+    return { session, added: 0, jobCount: existing.length };
+  }
+
+  const explorationJobs = existing.concat(incoming);
+  const rankingProgress = session.rankingProgress && typeof session.rankingProgress === 'object'
+    ? {
+      ...session.rankingProgress,
+      phase: 'eval',
+      totalCount: explorationJobs.length,
+    }
+    : session.rankingProgress;
+
+  const updated = await IdentityExplorationSession.findOneAndUpdate(
+    { _id: session._id, userId: ctx.userId, seenAt: null },
+    {
+      $set: {
+        explorationJobs,
+        rankingProgress: rankingProgress || null,
+        deltaMatchCount: (Number(session.deltaMatchCount) || 0) + incoming.length,
+      },
+    },
+    { new: true }
+  ).lean();
+
+  if (!updated) {
+    return { session, added: 0, jobCount: existing.length };
+  }
+
+  try {
+    const { logUserActivity, ACTIVITY_TYPES } = require('../../../userHistory/logUserActivity');
+    logUserActivity(ctx.userId, {
+      type: ACTIVITY_TYPES.ROLES_UNLOCKED,
+      meta: {
+        sessionId: String(updated._id),
+        roles: incoming.map((job) => ({
+          title: job.title,
+          escoId: job.escoId || null,
+          domain: job.domain || null,
+          source: job.source || null,
+        })),
+        roleCount: incoming.length,
+        accumulatedJobCount: explorationJobs.length,
+      },
+    });
+  } catch (historyErr) {
+    logger.warn('identity.pipeline.step.append_exploration_jobs.history_log_failed', {
+      error: historyErr?.message || String(historyErr),
+    });
+  }
+
+  logger.info('identity.pipeline.step.append_exploration_jobs', {
+    userId: String(ctx.userId),
+    sessionId: String(updated._id),
+    added: incoming.length,
+    jobCount: explorationJobs.length,
+  });
+
+  return {
+    session: updated,
+    added: incoming.length,
+    jobCount: explorationJobs.length,
+  };
+}
+
 module.exports = {
   storeExplorationSessionStep,
   serializeExplorationJobForStorage,
+  appendExplorationJobsToSession,
 };

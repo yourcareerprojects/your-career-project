@@ -31,7 +31,7 @@ const { getTraitEmbeddingsMetadata } = require('./traitEmbeddingsStore');
  * Bump when identity matching/scoring code changes without touching the constants
  * hashed in {@link buildIdentityEngineFingerprintPayload}.
  */
-const IDENTITY_ENGINE_LOGIC_VERSION = 1;
+const IDENTITY_ENGINE_LOGIC_VERSION = 2;
 
 /** @type {string|null} */
 let cachedFingerprint = null;

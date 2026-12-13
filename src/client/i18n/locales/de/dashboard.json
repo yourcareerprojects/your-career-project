@@ -686,6 +686,11 @@
       "title": "E-Mail-Bestätigung erforderlich",
       "description": "Bestätige deine E-Mail-Adresse, um dein Berufsweg-Puzzle zu bauen."
     },
+    "simulationGate": {
+      "title": "Zuerst eine Simulation",
+      "description": "Es gibt noch keinen Weg, an dem du arbeiten kannst. Starte dazu die Simulation auf PuzzleJOB.",
+      "cta": "Zur Simulation"
+    },
     "emptySlot": "Dein nächster Schritt",
     "emptySlotAria": "Nächste Schritte öffnen",
     "chooseNext": "Dein nächster Schritt",
@@ -918,6 +923,157 @@
     "menuLabel": "PuzzleYOU",
     "pageTitle": "PuzzleYOU",
     "pageSubtitle": "Dein Berufsleben ist ein Puzzle. Jede Erfahrung fügt dem Puzzlebild neue Erkenntnisse hinzu. So kannst du dich selbst besser kennenlernen.",
+    "aiCoachings": {
+      "title": "AI-Coachings",
+      "openTitle": "Offene AI-Coachings",
+      "cards": {
+        "desiredWork": "Deine Wünsche für deinen Arbeitsalltag",
+        "workEnjoyMost": "Was du gerne tust",
+        "topicsIndustriesInterest": "Was dich interessiert",
+        "naturallyGoodAt": "Deine Stärken",
+        "workEnvironmentFit": "Dein Umfeld",
+        "workingLifeAchievement": "Deine Ziele",
+        "myValues": "Deine Werte",
+        "howYouLearn": "Wie du gerne lernst",
+        "everydayInTenYears": "Dein Alltag in 10 Jahren",
+        "yourRoleModels": "Deine Vorbilder",
+        "whatSlowsYouDown": "Was dich bremst"
+      },
+      "desiredWork": {
+        "chat": {
+          "intro": "Ein kurzes Coaching hilft dir, die Arbeit zu beschreiben, die du den Großteil deiner Tage machen möchtest. Drei Fragen schauen auf die Tätigkeiten und ihr Ergebnis, worum die Arbeit geht, und wie ein guter Tag abläuft.",
+          "loading": "Die erste Frage wird vorbereitet…",
+          "thinking": "Denkt nach…",
+          "inputPlaceholder": "Schreib deine Antwort…",
+          "sendCta": "Senden"
+        },
+        "summary": {
+          "intro": "Aus deinen Antworten ergeben sich diese kurzen Stichpunkte für deinen Arbeitsalltag:",
+          "confirmCta": "Diese Stichpunkte speichern",
+          "lineLabel": "Punkt {{index}}"
+        },
+        "errors": {
+          "loadFailed": "Der Coaching-Chat konnte nicht gestartet werden. Bitte versuche es erneut.",
+          "sendFailed": "Deine Antwort konnte nicht gesendet werden. Bitte versuche es erneut.",
+          "emptyQuestion": "Es kam eine leere Frage zurück. Bitte versuche es erneut.",
+          "invalid": "Trag 1 bis 5 kurze Stichpunkte ein, mit höchstens 80 Zeichen und 6 Wörtern je Punkt.",
+          "saveFailed": "Die Beschreibung konnte nicht gespeichert werden. Bitte versuche es erneut."
+        }
+      },
+      "slowdown": {
+        "chat": {
+          "intro": "Ein kurzes Coaching hilft dir zu erkennen, was dich bremst, was dir den Antrieb nimmt, und was das für dich bedeutet. Drei Fragen schauen auf einen Moment, in dem du stehen geblieben bist, auf das Muster dahinter, und darauf, was du brauchst, um wieder in Gang zu kommen.",
+          "loading": "Die erste Frage wird vorbereitet…",
+          "thinking": "Denkt nach…",
+          "inputPlaceholder": "Deine Antwort…",
+          "sendCta": "Senden"
+        },
+        "summary": {
+          "intro": "Aus deinen Antworten scheint dich das zu bremsen:",
+          "confirmCta": "Bremsen speichern",
+          "lineLabel": "Bremse {{index}}"
+        },
+        "errors": {
+          "loadFailed": "Das Coaching konnte nicht gestartet werden. Bitte versuche es erneut.",
+          "sendFailed": "Deine Antwort konnte nicht gesendet werden. Bitte versuche es erneut.",
+          "emptyQuestion": "Die Frage war leer. Bitte versuche es erneut.",
+          "invalid": "Bitte 1 bis 6 Bremsen eintragen, mit höchstens 180 Zeichen pro Zeile."
+        }
+      },
+      "roleModels": {
+        "chat": {
+          "intro": "Ein kurzes Coaching hilft dir zu verstehen, zu wem du aufschaust, warum, und was das über dich sagt. Drei Fragen schauen auf eine konkrete Person, auf ein anderes Vorbild, und darauf, was diese Bewunderung über dich verrät.",
+          "loading": "Die erste Frage wird vorbereitet…",
+          "thinking": "Denkt nach…",
+          "inputPlaceholder": "Deine Antwort…",
+          "sendCta": "Senden"
+        },
+        "summary": {
+          "intro": "Aus deinen Antworten scheint diese Bewunderung das über dich zu sagen:",
+          "confirmCta": "Erkenntnisse speichern",
+          "lineLabel": "Erkenntnis {{index}}"
+        },
+        "errors": {
+          "loadFailed": "Das Coaching konnte nicht gestartet werden. Bitte versuche es erneut.",
+          "sendFailed": "Deine Antwort konnte nicht gesendet werden. Bitte versuche es erneut.",
+          "emptyQuestion": "Die Frage war leer. Bitte versuche es erneut.",
+          "invalid": "Bitte 1 bis 6 Erkenntnisse eintragen, mit höchstens 180 Zeichen pro Zeile."
+        }
+      },
+      "futureLife": {
+        "chat": {
+          "intro": "Ein kurzes Coaching hilft dir, dir einen gewöhnlichen Tag in zehn Jahren vorzustellen: wie du leben willst, und wo die Arbeit in diesem Leben sitzt. Drei Fragen schauen auf diesen Tag, auf das, was darin stimmen muss, und darauf, wie Arbeit dazu passt.",
+          "loading": "Die erste Frage wird vorbereitet…",
+          "thinking": "Denkt nach…",
+          "inputPlaceholder": "Deine Antwort…",
+          "sendCta": "Senden"
+        },
+        "summary": {
+          "intro": "Aus deinen Antworten scheint dir ein Tag in zehn Jahren so auszusehen:",
+          "confirmCta": "Alltag speichern",
+          "lineLabel": "Wunsch {{index}}"
+        },
+        "errors": {
+          "loadFailed": "Das Coaching konnte nicht gestartet werden. Bitte versuche es erneut.",
+          "sendFailed": "Deine Antwort konnte nicht gesendet werden. Bitte versuche es erneut.",
+          "emptyQuestion": "Die Frage war leer. Bitte versuche es erneut.",
+          "invalid": "Bitte 1 bis 6 Wünsche eintragen, mit höchstens 180 Zeichen pro Zeile."
+        }
+      },
+      "learning": {
+        "chat": {
+          "intro": "Ein kurzes Coaching hilft dir zu verstehen, wie du am liebsten an Neues herangehst. Drei Fragen schauen auf deinen Einstieg, auf das, was Lernen bei dir festhält, und darauf, woran du merkst, dass es sitzt.",
+          "loading": "Die erste Frage wird vorbereitet…",
+          "thinking": "Denkt nach…",
+          "inputPlaceholder": "Deine Antwort…",
+          "sendCta": "Senden"
+        },
+        "summary": {
+          "intro": "Aus deinen Antworten scheint dir Lernen so am besten zu liegen:",
+          "confirmCta": "Lernwege speichern",
+          "lineLabel": "Lernweg {{index}}"
+        },
+        "errors": {
+          "loadFailed": "Das Coaching konnte nicht gestartet werden. Bitte versuche es erneut.",
+          "sendFailed": "Deine Antwort konnte nicht gesendet werden. Bitte versuche es erneut.",
+          "emptyQuestion": "Die Frage war leer. Bitte versuche es erneut.",
+          "invalid": "Bitte 1 bis 6 Lernwege eintragen, mit höchstens 180 Zeichen pro Zeile."
+        }
+      },
+      "values": {
+        "chat": {
+          "intro": "Ein kurzes Coaching hilft dir zu benennen, was dich innerlich antreibt. Drei Fragen schauen auf einen Moment, der sich richtig anfühlte, einen Moment, der sich falsch anfühlte, und auf das, was du schützen würdest.",
+          "loading": "Die erste Frage wird vorbereitet…",
+          "thinking": "Denkt nach…",
+          "inputPlaceholder": "Deine Antwort…",
+          "sendCta": "Senden"
+        },
+        "summary": {
+          "intro": "Aus deinen Antworten scheinen dich diese Werte zu bewegen:",
+          "confirmCta": "Werte speichern",
+          "lineLabel": "Wert {{index}}"
+        },
+        "errors": {
+          "loadFailed": "Das Coaching konnte nicht gestartet werden. Bitte versuche es erneut.",
+          "sendFailed": "Deine Antwort konnte nicht gesendet werden. Bitte versuche es erneut.",
+          "emptyQuestion": "Die Frage war leer. Bitte versuche es erneut.",
+          "invalid": "Bitte 1 bis 6 Werte eintragen, mit höchstens 180 Zeichen pro Zeile."
+        }
+      },
+      "newCoaching": "Neues Coaching",
+      "newCoachingEmpty": "Du hast alle Coachings abgeschlossen.",
+      "start": "Starten",
+      "update": "Coaching wiederholen",
+      "edit": "Bearbeiten",
+      "loadError": "Die Coachings konnten nicht geladen werden.",
+      "saveError": "Dieses Coaching konnte nicht gespeichert werden.",
+      "close": "Schließen"
+    },
+    "yourPuzzle": {
+      "open": "Dein Puzzle",
+      "title": "Dein Puzzle",
+      "close": "Schließen"
+    },
     "profileGate": {
       "title": "Vollständiges Profil erforderlich",
       "description": "Dein Profil ist zu {{current}}% ausgefüllt. Erreiche mindestens {{min}}%, um dein Identitäts-Puzzle freizuschalten."
@@ -991,7 +1147,6 @@
       "helpText": "Durch deine Aktivitäten in der App aktualisierst du dein Puzzle. Dadurch erhältst du neue Berufsvorschläge. Was möchtest du als nächstes tun?",
       "completeSimulationFirst": "Schließe zuerst deine Berufssimulation ab. Danach kannst du durch deine Aktivitäten in der App neue Berufe entdecken.",
       "ctaCompleteSimulation": "Zur Simulation",
-      "ctaUpdateProfile": "Profil aktualisieren",
       "ctaPuzzlePath": "Meinen Weg puzzlen",
       "ctaRateIdentity": "Meine Identitäts-Puzzle bewerten",
       "ctaRateIdentityDisabled": "Alle Puzzle-Stücke haben bereits dein Feedback.",
@@ -1005,7 +1160,6 @@
       "continueBody": "Du hast {{evaluated}} von {{total}} Berufen bewertet. Mach dort weiter, wo du aufgehört hast.",
       "discoverTitle": "Neue Berufe für dich",
       "discoverSubtitle": "Basierend auf der Änderung deiner beruflichen Identität lohnen sich diese Rollen neu zur Erkundung.",
-      "roleIntro": "Schau dir diese Rolle an und wähle Behalten, Überspringen oder Ablehnen — wie nach einer Simulation.",
       "preparingRoles": "Deine neuen Rollenvorschläge werden vorbereitet…",
       "rankingTitle": "Dein Ranking",
       "rankingDescription": "Ziehe Rollen zwischen Behalten, Überspringen und Ablehnen, um dein Ranking zu verfeinern.",

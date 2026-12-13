@@ -1,5 +1,5 @@
 /**
- * EvidenceProcessor — turns user profile / CV / career / simulation signals
+ * EvidenceProcessor — turns coaching, profile, CV, and cool-mark signals
  * into normalized IdentityEvidence records keyed by trait id.
  *
  * Trait discovery runs through the unified pipeline in evidenceAggregation.js.
@@ -9,6 +9,11 @@
 const crypto = require('crypto');
 const { aggregateSemanticEvidence } = require('./evidenceAggregation');
 const { pushEvidence, textBlob, stableId } = require('./evidenceTextUtils');
+const {
+  getEvaluationFlow,
+  isExplorationRankingRole,
+  listEvaluationFlowRoles,
+} = require('../../utils/evaluationFlowRoles');
 
 /**
  * Future AI / coaching / journal sources can call this with pre-shaped evidence.
@@ -36,21 +41,60 @@ async function processUserEvidence(user, options = {}) {
   return { evidenceByTrait };
 }
 
+function coolRoleIds(result) {
+  const flow = getEvaluationFlow(result);
+  if (!flow) return [];
+  const ids = [];
+  for (const role of listEvaluationFlowRoles(flow)) {
+    const key = String(role?.userEvaluation || '').trim().toLowerCase();
+    if (key !== 'keep' && key !== 'cool') continue;
+    if (isExplorationRankingRole(role)) continue;
+    const id = role.escoId || role.id || role.stepId || role.careerPathId || '';
+    if (id) ids.push(String(id));
+  }
+  return ids.sort();
+}
+
 /**
  * Fingerprint of user fields that should trigger a refresh when changed.
  */
 function computeSourceFingerprint(user) {
+  const profile = user?.profile || {};
   const payload = {
-    answers: user?.profile?.userIdentityAnswers || {},
-    who: user?.profile?.who_are_you?.identity_embedding_text || '',
-    structured: user?.profile?.structuredUserInfo || {},
-    docs: (user?.profile?.documents || []).map((d) => ({
+    coaching: {
+      workEnjoyMost: profile.userIdentityAnswers?.workEnjoyMost || '',
+      topicsIndustriesInterest: profile.userIdentityAnswers?.topicsIndustriesInterest || '',
+      naturallyGoodAt: profile.userIdentityAnswers?.naturallyGoodAt || '',
+      workEnvironmentFit: profile.userIdentityAnswers?.workEnvironmentFit || '',
+      workingLifeAchievement: profile.userIdentityAnswers?.workingLifeAchievement || '',
+      desiredWork: profile.desiredWorkReflection?.lines || [],
+      values: profile.valuesReflection?.lines || [],
+      learning: profile.learningReflection?.lines || [],
+      futureLife: profile.futureLifeReflection?.lines || [],
+      roleModels: profile.roleModelReflection?.lines || [],
+      slowdown: profile.slowdownReflection?.lines || [],
+    },
+    structured: profile.structuredUserInfo || {},
+    docs: (profile.documents || []).map((d) => ({
       id: d._id || d.path,
       status: d.extractionStatus,
       semantic: d.semanticEnrichmentStatus,
     })),
     simCount: Array.isArray(user?.simulationResults) ? user.simulationResults.length : 0,
+    coolMarks: (user?.puzzleJobSaves || [])
+      .filter((row) => row?.fromRanking !== true)
+      .map((row) => ({
+        entityType: row?.entityType || '',
+        entityId: row?.entityId || '',
+        userEvaluation: row?.userEvaluation || 'keep',
+        title: row?.title || null,
+      })),
     lastSim: user?.lastSimulationResult?._id || user?.lastSimulationResult?.updatedAt || null,
+    lastSimCool: coolRoleIds(user?.lastSimulationResult),
+    savedSimCool: (user?.simulationResults || []).slice(-5).map((sim) => ({
+      id: sim.id || sim._id || null,
+      cool: coolRoleIds(sim),
+    })),
     simRatings: (user?.simulationResults || []).slice(-5).map((sim) => ({
       id: sim.id || sim._id,
       updatedAt: sim.updatedAt || sim.timestamp || null,

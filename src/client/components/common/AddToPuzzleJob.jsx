@@ -15,6 +15,7 @@ import {
   useTheme,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
+import AddOutlinedIcon from '@mui/icons-material/AddOutlined';
 import CloseIcon from '@mui/icons-material/Close';
 import SearchIcon from '@mui/icons-material/Search';
 import { useTranslation } from 'react-i18next';
@@ -67,6 +68,15 @@ const COMPACT_BUTTON_SX = {
     mr: 0.5,
     '& > *:nth-of-type(1)': { fontSize: 18 },
   },
+};
+
+/** Same metrics as ProfilePageActionBar's desktop "Neues Coaching" button on PuzzleYOU. */
+const DESKTOP_BUTTON_SX = {
+  fontWeight: 600,
+  px: 3,
+  py: 1.5,
+  fontSize: '1rem',
+  width: 'auto',
 };
 
 const EXPLORE_TYPES = ['role', 'schoolform', 'apprenticeship', 'studyProgram'];
@@ -177,6 +187,7 @@ export default function AddToPuzzleJob({
       saved: true,
       userEvaluation: 'keep',
       syncRanking: false,
+      fromRanking: false,
       title: result.title,
       degreeLevel: result.degreeLevel || null,
       category: catalogCategory(result.entityType),
@@ -228,16 +239,26 @@ export default function AddToPuzzleJob({
   };
 
   return (
-    <Box sx={{ mb: { xs: open ? 3 : 0, sm: 3 } }}>
-      <Button
-        variant={open ? 'outlined' : 'contained'}
-        color="primary"
-        startIcon={open ? <CloseIcon /> : <AddIcon />}
-        onClick={toggleSearch}
-        sx={{ fontWeight: 600, display: { xs: 'none', sm: 'inline-flex' } }}
+    <Box sx={{ mb: { xs: open ? 3 : 0, sm: 4 } }}>
+      <Box
+        sx={{
+          display: { xs: 'none', sm: 'flex' },
+          justifyContent: 'center',
+          alignItems: 'center',
+          width: '100%',
+        }}
       >
-        {ideaLabel}
-      </Button>
+        <Button
+          size="medium"
+          variant={open ? 'outlined' : 'contained'}
+          color="primary"
+          startIcon={open ? <CloseIcon /> : <AddOutlinedIcon />}
+          onClick={toggleSearch}
+          sx={DESKTOP_BUTTON_SX}
+        >
+          {ideaLabel}
+        </Button>
+      </Box>
       <Portal>
         <Box
           role="region"

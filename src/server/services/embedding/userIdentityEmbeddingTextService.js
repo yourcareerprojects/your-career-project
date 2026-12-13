@@ -1,14 +1,17 @@
 /**
  * Embedding-optimized user identity text: LLM generation, fingerprint cache, MongoDB persistence.
  *
- * Regenerates when the five canonical identity answers change (see fingerprint).
- * Legacy: personal bio only, or flat evaluation payloads (bio / careerGoal / userInterests), map into the five-field shape.
+ * The only source is the desired-work coaching (profile.desiredWorkReflection.lines):
+ * short phrases for the work the person wants to spend their days doing.
+ * The five identity answers stay on the profile for narratives and completion.
+ * They do not feed this text.
  *
  * @module services/embedding/userIdentityEmbeddingTextService
  */
 
 const crypto = require('crypto');
 const { buildMessages } = require('../../prompts/generateUserIdentityEmbeddingText');
+const { normalizeDesiredWorkReflectionLines } = require('../../../constants/desiredWorkReflection');
 const { openaiProvider } = require('../jobAnalysis/roleIdentityComposer');
 const { normalizeForEmbedding } = require('../ai/normalizeForEmbedding');
 
@@ -131,6 +134,7 @@ function getCanonicalIdentitySources(profile) {
 
 /**
  * Stable fingerprint for the five identity answers (normalized).
+ * Kept for profile identity answers. The embedding cache uses desired-work lines.
  *
  * @param {Record<string, string>} answers
  * @returns {string} hex sha256
@@ -147,6 +151,47 @@ function computeUserIdentitySourceFingerprint(answers) {
 }
 
 /**
+ * @param {unknown} lines
+ * @returns {string[]}
+ */
+function desiredWorkLinesFromSource(lines) {
+  return normalizeDesiredWorkReflectionLines(lines);
+}
+
+/**
+ * @param {object} [profile]
+ * @returns {string[]}
+ */
+function desiredWorkLinesFromProfile(profile) {
+  return desiredWorkLinesFromSource(profile?.desiredWorkReflection?.lines);
+}
+
+/**
+ * Flat matching profile may carry desiredWorkLines or the stored reflection.
+ *
+ * @param {object} userProfile
+ * @returns {string[]}
+ */
+function desiredWorkLinesFromFlatUserProfile(userProfile) {
+  if (!userProfile || typeof userProfile !== 'object') return [];
+  if (Array.isArray(userProfile.desiredWorkLines)) {
+    return desiredWorkLinesFromSource(userProfile.desiredWorkLines);
+  }
+  return desiredWorkLinesFromSource(userProfile.desiredWorkReflection?.lines);
+}
+
+/**
+ * Stable fingerprint for the desired-work phrases that feed the identity embedding.
+ *
+ * @param {unknown} lines
+ * @returns {string} hex sha256
+ */
+function computeDesiredWorkIdentityFingerprint(lines) {
+  const normalized = desiredWorkLinesFromSource(lines);
+  return crypto.createHash('sha256').update(JSON.stringify(normalized), 'utf8').digest('hex');
+}
+
+/**
  * Legacy deterministic text (no LLM). Used only as last-resort fallback.
  *
  * @param {Record<string, string>} answers
@@ -158,6 +203,18 @@ function buildUserIdentityTextLegacy(answers) {
     if (n[k]) parts.push(`${LEGACY_ANSWER_LABELS[k]}: ${n[k]}`);
   }
   return parts.join('. ').trim() || FALLBACK_IDENTITY_TEXT;
+}
+
+/**
+ * Deterministic text when the embedding model is unavailable.
+ *
+ * @param {unknown} lines
+ * @returns {string}
+ */
+function buildDesiredWorkIdentityTextLegacy(lines) {
+  const normalized = desiredWorkLinesFromSource(lines);
+  if (!normalized.length) return FALLBACK_IDENTITY_TEXT;
+  return `Wants to spend the working day on: ${normalized.join('; ')}.`;
 }
 
 function parseLlmJson(content) {
@@ -174,23 +231,23 @@ function parseLlmJson(content) {
 }
 
 /**
- * Call LLM to produce User Identity Text.
+ * Call LLM to produce User Identity Text from desired-work phrases.
  *
- * @param {Record<string, string>} answers – normalized five fields
+ * @param {unknown} lines
  * @returns {Promise<string>}
  */
-async function generateUserIdentityEmbeddingTextLlm(answers) {
-  const n = normalizeUserIdentityAnswers(answers);
-  if (isUserIdentityAnswersEmpty(n)) {
+async function generateUserIdentityEmbeddingTextLlm(lines) {
+  const normalizedLines = desiredWorkLinesFromSource(lines);
+  if (!normalizedLines.length) {
     return FALLBACK_IDENTITY_TEXT;
   }
 
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey || !String(apiKey).trim()) {
-    return buildUserIdentityTextLegacy(n);
+    return buildDesiredWorkIdentityTextLegacy(normalizedLines);
   }
 
-  const messages = buildMessages(n);
+  const messages = buildMessages({ desiredWorkLines: normalizedLines });
 
   const raw = await openaiProvider(messages, {
     temperature: 0.2,
@@ -203,18 +260,18 @@ async function generateUserIdentityEmbeddingTextLlm(answers) {
 /**
  * Dedupe concurrent LLM calls for the same fingerprint.
  *
- * @param {Record<string, string>} answers
+ * @param {string[]} lines
  * @param {string} fingerprint
  * @returns {Promise<string>}
  */
-async function generateWithDedupe(answers, fingerprint) {
+async function generateWithDedupe(lines, fingerprint) {
   if (llmInflightByFingerprint.has(fingerprint)) {
     return llmInflightByFingerprint.get(fingerprint);
   }
-  const promise = generateUserIdentityEmbeddingTextLlm(answers)
+  const promise = generateUserIdentityEmbeddingTextLlm(lines)
     .catch((err) => {
       console.warn('[userIdentityEmbeddingText] LLM failed, using legacy fallback:', err.message);
-      return buildUserIdentityTextLegacy(answers);
+      return buildDesiredWorkIdentityTextLegacy(lines);
     })
     .finally(() => {
       llmInflightByFingerprint.delete(fingerprint);
@@ -245,11 +302,10 @@ function answersFromFlatUserProfile(userProfile) {
 }
 
 /**
- * Resolve text for embedding from userProfile (flat shape used by matching) or nested cache fields.
+ * Resolve text for embedding from the desired-work phrases on a flat matching profile.
  *
- * userProfile may include:
- * - userIdentityAnswers (five strings) or legacy flat bio / careerGoal / userInterests (e.g. evaluation fixtures)
- * - embeddingOptimizedUserIdentityText, embeddingUserIdentitySourceFingerprint
+ * A cached who_are_you identity text is not used. That field used to be built from
+ * the five identity answers and would override this source.
  *
  * @param {object} userProfile
  * @returns {Promise<string>}
@@ -259,13 +315,8 @@ async function resolveUserIdentityEmbeddingText(userProfile) {
     return FALLBACK_IDENTITY_TEXT;
   }
 
-  const explicitWhoAreYouIdentityText = String(userProfile.identityEmbeddingText || '').trim();
-  if (explicitWhoAreYouIdentityText) {
-    return explicitWhoAreYouIdentityText;
-  }
-
-  const answers = answersFromFlatUserProfile(userProfile);
-  const fp = computeUserIdentitySourceFingerprint(answers);
+  const lines = desiredWorkLinesFromFlatUserProfile(userProfile);
+  const fp = computeDesiredWorkIdentityFingerprint(lines);
   const cachedText = userProfile.embeddingOptimizedUserIdentityText;
   const cachedFp = userProfile.embeddingUserIdentitySourceFingerprint;
 
@@ -278,26 +329,26 @@ async function resolveUserIdentityEmbeddingText(userProfile) {
     return cachedText.trim();
   }
 
-  if (isUserIdentityAnswersEmpty(answers)) {
+  if (!lines.length) {
     return FALLBACK_IDENTITY_TEXT;
   }
 
-  return generateWithDedupe(answers, fp);
+  return generateWithDedupe(lines, fp);
 }
 
 /**
- * Refresh stored embedding text on a Mongoose user document when fingerprint changes or cache missing.
+ * Refresh stored embedding text on a Mongoose user document when the desired-work phrases change.
  *
  * @param {{ profile?: object, save?: () => Promise<unknown> }} user
- * @param {{ forceRegenerate?: boolean, reuseWhoAreYouText?: boolean }} [options]
+ * @param {{ forceRegenerate?: boolean }} [options]
  * @returns {Promise<void>}
  */
 async function refreshUserIdentityEmbeddingOnUserDocument(user, options = {}) {
   if (!user?.profile) return;
-  const { forceRegenerate = false, reuseWhoAreYouText = true } = options;
+  const { forceRegenerate = false } = options;
 
-  const answers = getCanonicalIdentitySources(user.profile);
-  const fp = computeUserIdentitySourceFingerprint(answers);
+  const lines = desiredWorkLinesFromProfile(user.profile);
+  const fp = computeDesiredWorkIdentityFingerprint(lines);
 
   if (!user.profile.careerSimulationInputs || typeof user.profile.careerSimulationInputs !== 'object') {
     user.profile.careerSimulationInputs = {};
@@ -313,16 +364,14 @@ async function refreshUserIdentityEmbeddingOnUserDocument(user, options = {}) {
     return;
   }
 
-  let text;
-  const explicitWhoAreYouIdentityText = String(user.profile?.who_are_you?.identity_embedding_text || '').trim();
-  if (reuseWhoAreYouText && explicitWhoAreYouIdentityText) {
-    text = explicitWhoAreYouIdentityText;
-  } else if (isUserIdentityAnswersEmpty(answers)) {
-    text = FALLBACK_IDENTITY_TEXT;
-  } else {
-    text = await generateWithDedupe(answers, fp);
-  }
+  const text = lines.length
+    ? await generateWithDedupe(lines, fp)
+    : FALLBACK_IDENTITY_TEXT;
 
+  if (!user.profile.who_are_you || typeof user.profile.who_are_you !== 'object') {
+    user.profile.who_are_you = {};
+  }
+  user.profile.who_are_you.identity_embedding_text = text;
   csi.embeddingOptimizedUserIdentityText = text;
   csi.embeddingUserIdentitySourceFingerprint = fp;
   await persistUserIdentityEmbeddingCacheFields(user, text, fp);
@@ -347,6 +396,7 @@ async function persistUserIdentityEmbeddingCacheFields(user, text, fp) {
       $set: {
         'profile.careerSimulationInputs.embeddingOptimizedUserIdentityText': text,
         'profile.careerSimulationInputs.embeddingUserIdentitySourceFingerprint': fp,
+        'profile.who_are_you.identity_embedding_text': text,
       },
     }
   );
@@ -356,7 +406,7 @@ async function persistUserIdentityEmbeddingCacheFields(user, text, fp) {
  * Reload user and refresh identity embedding cache after profile save (non-blocking).
  *
  * @param {string} userId
- * @param {{ forceRegenerate?: boolean, reuseWhoAreYouText?: boolean }} [options]
+ * @param {{ forceRegenerate?: boolean }} [options]
  */
 function scheduleRefreshUserIdentityEmbeddingForUser(userId, options = {}) {
   if (!userId) return;
@@ -410,7 +460,10 @@ module.exports = {
   normalizeUserIdentityAnswers,
   getCanonicalIdentitySources,
   computeUserIdentitySourceFingerprint,
+  computeDesiredWorkIdentityFingerprint,
+  desiredWorkLinesFromProfile,
   buildUserIdentityTextLegacy,
+  buildDesiredWorkIdentityTextLegacy,
   resolveUserIdentityEmbeddingText,
   refreshUserIdentityEmbeddingOnUserDocument,
   scheduleRefreshUserIdentityEmbeddingForUser,

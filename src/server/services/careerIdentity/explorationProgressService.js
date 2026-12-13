@@ -100,11 +100,16 @@ async function getIdentityExplorationProgress(userId, currentIdentity, options =
 
   const changeScore = roundScore(result.changeScore);
   const cappedChangeScore = roundScore(Math.min(changeScore, threshold));
-  const remainingScore = roundScore(Math.max(0, threshold - changeScore));
-  const progressPercent = Math.max(
-    0,
-    Math.min(100, Math.round((cappedChangeScore / threshold) * 100))
-  );
+  // Unread roles are one card state: the bar stays full until the user
+  // opens them. The raw changeScore is still the delta since baseline, so a
+  // later cycle can keep accumulating underneath that display.
+  const waitingForRoles = Boolean(options.hasUnreadExploration);
+  const remainingScore = waitingForRoles
+    ? 0
+    : roundScore(Math.max(0, threshold - changeScore));
+  const progressPercent = waitingForRoles
+    ? 100
+    : Math.max(0, Math.min(100, Math.round((cappedChangeScore / threshold) * 100)));
   const phase = resolveExplorationProgressPhase({
     changeScore,
     threshold,

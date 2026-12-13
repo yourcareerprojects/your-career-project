@@ -1,5 +1,9 @@
 const puzzlePathService = require('../services/careerPuzzle/puzzlePathService');
+const { seedProfileStepsFromExtraction } = require('../services/careerPuzzle/puzzleSeedService');
 const puzzleJobSaveService = require('../services/careerPuzzle/puzzleJobSaveService');
+const {
+  scheduleIdentityExplorationAfterActivity,
+} = require('../services/careerIdentity/scheduleIdentityExplorationAfterActivity');
 const { submitMissingLinkReport } = require('../services/careerPuzzle/missingLinkReportService');
 const User = require('../models/User');
 const logger = require('../utils/logger');
@@ -154,6 +158,33 @@ async function savePathAndReset(req, res) {
     return res.json({ puzzle });
   } catch (err) {
     return handleError(res, err, 'Failed to save career path');
+  }
+}
+
+/**
+ * POST /api/career-puzzle/seed-profile-steps
+ * body: { seniority?, education?, workExperience? }
+ * Fills the untouched profile path from catalog records matched to the CV.
+ */
+async function seedProfileSteps(req, res) {
+  try {
+    const userId = getUserId(req);
+    if (!userId) return res.status(401).json({ message: 'Unauthorized' });
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    await seedProfileStepsFromExtraction(userId, {
+      seniority: body.seniority,
+      education: body.education,
+      workExperience: body.workExperience,
+      skillDomains: body.skillDomains,
+      documentId: body.documentId,
+    }, { language: getLanguage(req) });
+    const [workspace, saves] = await Promise.all([
+      puzzlePathService.getWorkspace(userId, { language: getLanguage(req) }),
+      puzzleJobSaveService.listSaves(userId),
+    ]);
+    return res.json({ puzzle: { ...workspace, saves } });
+  } catch (err) {
+    return handleError(res, err, 'Failed to prepare profile steps');
   }
 }
 
@@ -343,7 +374,7 @@ async function listSaves(req, res) {
 
 /**
  * PUT /api/career-puzzle/saves
- * body: { entityType, entityId, saved, simulationId?, syncRanking?, origin? }
+ * body: { entityType, entityId, saved, simulationId?, syncRanking?, origin?, fromRanking? }
  */
 async function putSave(req, res) {
   try {
@@ -357,8 +388,18 @@ async function putSave(req, res) {
       simulationId: req.body.simulationId,
       syncRanking: req.body.syncRanking,
       origin: req.body.origin,
+      fromRanking: req.body.fromRanking,
     });
-    return res.json(result);
+    if (result.scheduleExploration !== false) {
+      scheduleIdentityExplorationAfterActivity(userId, {
+        language: getLanguage(req),
+        continueWhileUnread: true,
+      });
+    }
+    return res.json({
+      saves: result.saves,
+      rankingSync: result.rankingSync,
+    });
   } catch (err) {
     return handleError(res, err, 'Failed to update saved item');
   }
@@ -422,6 +463,7 @@ module.exports = {
   appendPiece,
   undoTip,
   savePathAndReset,
+  seedProfileSteps,
   ensureDraftPath,
   beginEditSession,
   commitEditSession,

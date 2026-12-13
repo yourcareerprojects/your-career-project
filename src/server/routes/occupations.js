@@ -22,6 +22,7 @@ const {
   listOccupationDomainFilterValues,
 } = require('../../constants/industries');
 const { mergeSimulationPoolFilter } = require('../services/simulation/simulationCareerPathPoolFilter');
+const { lookupOccupationCards } = require('../services/occupations/occupationCardLookup');
 const {
   escapeRegExp,
   classifyOccupationSearchMatch,
@@ -211,6 +212,21 @@ router.get('/lookup', async (req, res) => {
         skillDomainsLegacy: withAttachedSkills.skillDomains || null,
       }
     });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// POST /api/occupations/lookup-batch
+// Body: { items: [{ careerPathId?, escoId? }], lang? }
+// One lean read for the unlocked-roles popup. Omits embedding vectors.
+router.post('/lookup-batch', async (req, res) => {
+  try {
+    const result = await lookupOccupationCards(req.body?.items, req.language);
+    if (!result.ok) {
+      return res.status(result.status).json({ success: false, error: result.error });
+    }
+    return res.json({ success: true, occupations: result.occupations });
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
   }

@@ -180,7 +180,7 @@ async function runCareerSimulationImpl(reqLike, resLike, deps, runtimeOpts = {})
     toPositiveIntEnv,
     attachDeterministicStepIdsToPrioritizedLists,
     buildCareerPathDocMapsForSteps,
-    localizeOneCareerPathShapedStep,
+    localizeCareerPathShapedSteps,
     logControllerError,
     ALGORITHM_VERSION,
     SCORING_VERSION,
@@ -604,7 +604,9 @@ async function runCareerSimulationImpl(reqLike, resLike, deps, runtimeOpts = {})
       mostSeniorWorkExperience,
       embeddingOptimizedUserIdentityText: enrichedInputs.embeddingOptimizedUserIdentityText,
       embeddingUserIdentitySourceFingerprint: enrichedInputs.embeddingUserIdentitySourceFingerprint,
-      identityEmbeddingText: String(profile?.who_are_you?.identity_embedding_text || '').trim(),
+      desiredWorkLines: Array.isArray(profile?.desiredWorkReflection?.lines)
+        ? profile.desiredWorkReflection.lines
+        : [],
     };
     logMemory('after_user_profile_for_scoring', {
       userId: String(userId),
@@ -892,7 +894,9 @@ async function runCareerSimulationImpl(reqLike, resLike, deps, runtimeOpts = {})
         mostSeniorWorkExperience,
         embeddingOptimizedUserIdentityText: enrichedInputs.embeddingOptimizedUserIdentityText,
         embeddingUserIdentitySourceFingerprint: enrichedInputs.embeddingUserIdentitySourceFingerprint,
-        identityEmbeddingText: String(profile?.who_are_you?.identity_embedding_text || '').trim(),
+        desiredWorkLines: Array.isArray(profile?.desiredWorkReflection?.lines)
+          ? profile.desiredWorkReflection.lines
+          : [],
       }, {
         nextK: 25,
         outsideK: 25,
@@ -931,12 +935,13 @@ async function runCareerSimulationImpl(reqLike, resLike, deps, runtimeOpts = {})
     const outsideRolesRaw = prioritizedLists.outsideTheBoxRoles.map(stripVectors);
     const responseLanguage = reqLike.language;
     const careerPathMaps = await buildCareerPathDocMapsForSteps([...nextRolesRaw, ...outsideRolesRaw]);
-    const nextRolesForResponse = await Promise.all(
-      nextRolesRaw.map((s) => localizeOneCareerPathShapedStep(s, responseLanguage, careerPathMaps))
+    const localizedRoles = await localizeCareerPathShapedSteps(
+      [...nextRolesRaw, ...outsideRolesRaw],
+      responseLanguage,
+      careerPathMaps
     );
-    const outsideRolesForResponse = await Promise.all(
-      outsideRolesRaw.map((s) => localizeOneCareerPathShapedStep(s, responseLanguage, careerPathMaps))
-    );
+    const nextRolesForResponse = localizedRoles.slice(0, nextRolesRaw.length);
+    const outsideRolesForResponse = localizedRoles.slice(nextRolesRaw.length);
 
     // Initial display: top 10 per category (client handles evaluation UX; lists stay full for ranking context)
     const nextSteps = nextRolesForResponse.slice(0, 10).map((item) => ({

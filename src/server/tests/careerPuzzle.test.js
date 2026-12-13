@@ -284,18 +284,23 @@ describe('locked profile step limits', () => {
     })).toBe(false);
   });
 
-  it('allows deleting locked steps only above the minimum of two', () => {
-    expect(MIN_LOCKED_PROFILE_STEPS).toBe(2);
+  it('allows deleting every locked profile step, including the last one', () => {
+    expect(MIN_LOCKED_PROFILE_STEPS).toBe(0);
+    expect(
+      canRemoveLockedProfileStep({
+        nodes: [{ locked: true }],
+      })
+    ).toBe(true);
     expect(
       canRemoveLockedProfileStep({
         nodes: [{ locked: true }, { locked: true }],
       })
-    ).toBe(false);
+    ).toBe(true);
     expect(
       canRemoveLockedProfileStep({
-        nodes: [{ locked: true }, { locked: true }, { locked: true }],
+        nodes: [],
       })
-    ).toBe(true);
+    ).toBe(false);
   });
 });
 

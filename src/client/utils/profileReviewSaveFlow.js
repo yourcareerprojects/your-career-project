@@ -504,7 +504,14 @@ async function saveExtractedProfileReview({
     }
   }
 
-  const identityCheck = validateReviewIdentityStep({ userIdentity });
+  const requireIdentityAnswers = profileData?.__reviewOptions?.requireIdentityAnswers !== false;
+  const optionalStructuredKeys = Array.isArray(profileData?.__reviewOptions?.optionalStructuredKeys)
+    ? profileData.__reviewOptions.optionalStructuredKeys
+    : [];
+  const identityCheck = validateReviewIdentityStep(
+    { userIdentity },
+    { required: requireIdentityAnswers }
+  );
   if (!identityCheck.ok) {
     throw new ProfileReviewSaveError('Identity validation failed', {
       userMessage: translate('documentUpload.review.errors.fixHighlightedFields'),
@@ -513,7 +520,10 @@ async function saveExtractedProfileReview({
     });
   }
 
-  const lengthCheck = validateReviewSavePayload({ userIdentity, structuredUserInfo });
+  const lengthCheck = validateReviewSavePayload(
+    { userIdentity, structuredUserInfo },
+    { optionalStructuredKeys }
+  );
   if (!lengthCheck.ok) {
     throw new ProfileReviewSaveError('Review field validation failed', {
       userMessage: translate('documentUpload.review.errors.fixHighlightedFields'),
@@ -543,6 +553,7 @@ async function saveExtractedProfileReview({
     },
     body: JSON.stringify({
       mode: reviewMode,
+      ...(profileData?.__reviewOptions?.resetIdentityCoachings ? { resetIdentityCoachings: true } : {}),
       ...(profileData?.name?.trim() ? { name: profileData.name.trim() } : {}),
       seniority: normalizedSeniority,
       userIdentity,

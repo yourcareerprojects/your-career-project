@@ -19,8 +19,14 @@ import SearchIcon from '@mui/icons-material/Search';
 import { useTranslation } from 'react-i18next';
 import { IndustrySectorOptionLabel } from '../profile/IndustrySectorChip';
 
-/** Touch screens, including a phone held sideways. A floating menu cannot stay put there. */
-export const PUZZLE_PHONE_SEARCH_MEDIA = '(hover: none) and (pointer: coarse)';
+/**
+ * A phone, including sideways. A wide touch desktop still has a coarse pointer,
+ * so width and height keep that screen on the side-by-side layout.
+ */
+export const PUZZLE_PHONE_SEARCH_MEDIA = [
+  '(hover: none) and (pointer: coarse) and (max-width: 899.95px)',
+  '(hover: none) and (pointer: coarse) and (max-height: 500px)',
+].join(', ');
 
 /**
  * Layers above the add-step sheet (domain list, detail, credential).

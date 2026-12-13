@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Button, Tooltip } from '@mui/material';
+import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder';
 import { useTranslation } from 'react-i18next';
 
 /** Phones keep a tap hovered, so a hover tooltip stays open after Cool is pressed. */
@@ -89,6 +90,7 @@ export default function PuzzleCoolButton({
           disabled={disabled}
           aria-pressed={selected}
           aria-label={tooltip}
+          startIcon={<FavoriteBorderIcon sx={{ fontSize: '1rem' }} />}
           onPointerDown={stopDrag}
           onMouseDown={stopDrag}
           onTouchStart={stopDrag}

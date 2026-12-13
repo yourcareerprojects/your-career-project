@@ -13,6 +13,7 @@ const {
   listIndustryOptions,
   formatIndustryTaxonomyForPrompt,
   inferIndustriesFromText,
+  suggestIndustriesFromContext,
 } = require('../../constants/industries');
 
 describe('industries taxonomy', () => {
@@ -198,6 +199,19 @@ describe('industries taxonomy', () => {
     expect(inferIndustriesFromText('Worked in medtech medical devices')).toEqual(
       expect.arrayContaining(['Healthcare'])
     );
+    const fromCv = suggestIndustriesFromContext([
+      'Krankenschwester im Gesundheitswesen',
+      'Plan driving lessons',
+      'Education',
+      'Healthcare',
+    ], { limit: 5 });
+    expect(fromCv[0]).toBe('Healthcare');
+    expect(fromCv).toContain('Education');
+    expect(fromCv).not.toContain('Aerospace');
+    expect(suggestIndustriesFromContext([
+      'Worked as a veterinarian in animal care',
+    ])).toContain('Animals and Veterinary');
+    expect(suggestIndustriesFromContext(['employed', '6', 'mid_level', 'bachelors'])).toEqual([]);
     expect(resolveCanonicalIndustry('medtech')).toBe('Healthcare');
     expect(resolveIndustryId('MedTech')).toBe('healthcare');
     expect(resolveIndustryId('Biophysik')).toBe('natural_sciences');

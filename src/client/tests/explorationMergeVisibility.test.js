@@ -138,4 +138,32 @@ describe('exploration merge visibility on ranked boards', () => {
     const combined = buildCombinedRankedRows(merged.evaluationFlow);
     expect(combined.some((r) => r.id === 'exploration-s1-e7')).toBe(true);
   });
+
+  it('puts a hidden ranked role back on the PuzzleJOB overview when it is rated again', () => {
+    const flow = fullyRankedFlow();
+    flow.roles = flow.roles.map((role) => (
+      role.escoId === 'e1' ? { ...role, removedFromOverview: true } : role
+    ));
+
+    const merged = mergeExplorationRolesIntoSimulationResults(
+      { simulationId: 'sim-1', evaluationFlow: flow },
+      [
+        {
+          id: 'exploration-s1-e1',
+          escoId: 'e1',
+          title: 'A',
+          userEvaluation: 'keep',
+          matchScore: 0.9,
+          source: 'highest_delta',
+        },
+      ],
+      { sessionId: 's4' }
+    );
+
+    const role = merged.evaluationFlow.roles.find((item) => item.escoId === 'e1');
+    expect(role.removedFromOverview).toBe(false);
+    expect(role.userEvaluation).toBe('keep');
+    const combined = buildCombinedRankedRows(merged.evaluationFlow);
+    expect(combined.some((row) => row.step?.escoId === 'e1' || row.escoId === 'e1')).toBe(true);
+  });
 });

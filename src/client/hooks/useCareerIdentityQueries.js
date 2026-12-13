@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from 'react-query';
+import { EXPLORATION_MEANINGFUL_CHANGE_SCORE } from '../../constants/explorationPresentationConfig';
 import { queryClient } from '../queryClient';
 import { baseUILanguage } from './useProfileQueries';
 import {
@@ -12,6 +13,112 @@ export const careerIdentityExplorationLatestKey = ['career-identity', 'explorati
 
 /** How long to aggressively poll after an identity-affecting profile/activity write. */
 export const EXPLORATION_ACTIVITY_WATCH_MS = 120_000;
+
+/** Keep a just-measured score if a slower identity refetch still has the previous baseline. */
+const PROGRESS_SCORE_FLOOR_MS = 20_000;
+
+/** @type {{ score: number, expiresAt: number } | null} */
+let progressScoreFloor = null;
+
+function roundProgressScore(value) {
+  return Math.round(Math.max(0, Number(value) || 0) * 10) / 10;
+}
+
+/**
+ * Percent of the way from the last role unlock to the next one.
+ * @param {number} changeScore
+ * @param {number} threshold
+ */
+export function progressPercentForChangeScore(changeScore, threshold) {
+  const goal = Number(threshold) > 0 ? Number(threshold) : EXPLORATION_MEANINGFUL_CHANGE_SCORE;
+  const capped = Math.min(goal, Math.max(0, Number(changeScore) || 0));
+  return Math.max(0, Math.min(100, Math.round((capped / goal) * 100)));
+}
+
+/**
+ * Write an in-progress change score onto the Discover card without marking roles ready.
+ * @param {object|null|undefined} progress
+ * @param {number} changeScore
+ * @param {number} [threshold]
+ */
+export function withAccumulatedExplorationProgress(progress, changeScore, threshold) {
+  if (!progress?.hasBaseline || progress.phase === 'delivered') return progress;
+  const goal = Number(threshold) > 0
+    ? Number(threshold)
+    : (Number(progress.threshold) || EXPLORATION_MEANINGFUL_CHANGE_SCORE);
+  const nextScore = roundProgressScore(changeScore);
+  const cappedChangeScore = roundProgressScore(Math.min(nextScore, goal));
+  return {
+    ...progress,
+    phase: nextScore >= goal ? 'ready' : 'accumulating',
+    changeScore: nextScore,
+    cappedChangeScore,
+    threshold: goal,
+    progressPercent: progressPercentForChangeScore(nextScore, goal),
+    remainingScore: roundProgressScore(Math.max(0, goal - nextScore)),
+    isReady: nextScore >= goal,
+    activityPending: false,
+  };
+}
+
+export function holdExplorationProgressScore(changeScore) {
+  const score = roundProgressScore(changeScore);
+  if (score <= 0) return;
+  if (!progressScoreFloor || score >= progressScoreFloor.score) {
+    progressScoreFloor = { score, expiresAt: Date.now() + PROGRESS_SCORE_FLOOR_MS };
+  }
+}
+
+export function clearExplorationProgressScoreFloor() {
+  progressScoreFloor = null;
+}
+
+/**
+ * A career-identity response that started before the pipeline finished can still
+ * say 0%. Keep the score the pipeline just reported until the server catches up.
+ * @param {object|null|undefined} identity
+ */
+export function applyExplorationProgressScoreFloor(identity) {
+  if (!identity?.explorationProgress) return identity;
+  if (!progressScoreFloor || Date.now() > progressScoreFloor.expiresAt) {
+    progressScoreFloor = null;
+    return identity;
+  }
+  if (identity.explorationNotification?.hasUnreadExploration) {
+    progressScoreFloor = null;
+    return identity;
+  }
+  const incoming = Number(identity.explorationProgress.changeScore) || 0;
+  if (incoming + 0.05 >= progressScoreFloor.score) {
+    progressScoreFloor = null;
+    return identity;
+  }
+  return {
+    ...identity,
+    explorationProgress: withAccumulatedExplorationProgress(
+      identity.explorationProgress,
+      progressScoreFloor.score,
+      identity.explorationProgress.threshold
+    ),
+  };
+}
+
+/** Show partial Discover progress after a below-threshold pipeline run. */
+export function applyExplorationAccumulatedProgress(changeScore, threshold) {
+  holdExplorationProgressScore(changeScore);
+  queryClient.setQueryData(getCareerIdentityQueryKeyFull(), (prev) => {
+    if (!prev?.explorationProgress?.hasBaseline) return prev;
+    if (prev.explorationNotification?.hasUnreadExploration) return prev;
+    return {
+      ...prev,
+      explorationProgress: withAccumulatedExplorationProgress(
+        prev.explorationProgress,
+        changeScore,
+        threshold || prev.explorationProgress.threshold
+      ),
+    };
+  });
+}
 
 /** @type {number} */
 let explorationActivityWatchUntil = 0;
@@ -67,11 +174,12 @@ export function applyExplorationPreparingHint(payload = {}) {
   queryClient.setQueryData(getCareerIdentityQueryKeyFull(), (prev) => {
     if (!prev?.explorationProgress?.hasBaseline) return prev;
     if (prev.explorationNotification?.hasUnreadExploration) return prev;
-    const threshold = Number(prev.explorationProgress.threshold) || 5;
+    const threshold = Number(prev.explorationProgress.threshold) || EXPLORATION_MEANINGFUL_CHANGE_SCORE;
     const changeScore = Number(payload.changeScore);
     const nextScore = Number.isFinite(changeScore) && changeScore > 0
       ? changeScore
       : Math.max(Number(prev.explorationProgress.changeScore) || 0, threshold);
+    holdExplorationProgressScore(nextScore);
     return {
       ...prev,
       explorationProgress: {
@@ -117,7 +225,9 @@ export async function fetchCareerIdentity() {
     headers: authHeaders(),
   });
   const data = await parseJson(response);
-  return data.identity;
+  return applyExplorationProgressScoreFloor(
+    withoutConsumedExplorationNotification(data.identity)
+  );
 }
 
 export async function fetchIdentityTraitDetail(traitId) {
@@ -169,9 +279,31 @@ export function useIdentityTraitDetailQuery(traitId, options = {}) {
   );
 }
 
+const consumedExplorationSessionIds = new Set();
+
+function sessionWasConsumed(sessionId) {
+  return Boolean(sessionId) && consumedExplorationSessionIds.has(String(sessionId));
+}
+
+function withoutConsumedExplorationNotification(identity) {
+  if (!identity?.explorationNotification?.hasUnreadExploration) return identity;
+  if (!sessionWasConsumed(identity.explorationNotification.sessionId)) return identity;
+  return applyExplorationConsumedToIdentityCache(identity);
+}
+
+function withoutConsumedLatestSession(latest) {
+  if (!latest?.hasUnreadExploration) return latest;
+  const sessionId = latest.session?._id || latest.session?.id || null;
+  if (!sessionWasConsumed(sessionId)) return latest;
+  return { ...latest, hasUnreadExploration: false };
+}
+
 export function useLatestExplorationQuery(options = {}) {
   const { enabled = true } = options;
-  return useQuery(careerIdentityExplorationLatestKey, fetchLatestExplorationSession, {
+  return useQuery(careerIdentityExplorationLatestKey, async () => {
+    const latest = await fetchLatestExplorationSession();
+    return withoutConsumedLatestSession(latest);
+  }, {
     enabled,
     staleTime: 30 * 1000,
     retry: 1,
@@ -195,7 +327,7 @@ export function useExplorationSessionQuery(sessionId, options = {}) {
 
 function applyExplorationConsumedToIdentityCache(prev) {
   if (!prev) return prev;
-  const threshold = Number(prev.explorationProgress?.threshold) || 5;
+  const threshold = Number(prev.explorationProgress?.threshold) || EXPLORATION_MEANINGFUL_CHANGE_SCORE;
   return {
     ...prev,
     explorationNotification: {
@@ -230,7 +362,11 @@ function applyExplorationConsumedToLatestCache(prev) {
 }
 
 /** Instantly leave Discover / 100% in the React Query cache (before /seen returns). */
-export function optimisticallyConsumeExplorationProgress() {
+export function optimisticallyConsumeExplorationProgress(sessionId = null) {
+  clearExplorationProgressScoreFloor();
+  if (sessionId) consumedExplorationSessionIds.add(String(sessionId));
+  void queryClient.cancelQueries(getCareerIdentityQueryKeyFull());
+  void queryClient.cancelQueries(careerIdentityExplorationLatestKey);
   queryClient.setQueryData(
     getCareerIdentityQueryKeyFull(),
     applyExplorationConsumedToIdentityCache

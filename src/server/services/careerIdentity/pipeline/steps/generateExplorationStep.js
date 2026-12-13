@@ -22,6 +22,7 @@ const { rankExplorationCandidates } = require('../../explorationRankingService')
  *   acceptedJobIds?: string[],
  *   previouslyShownJobIds?: string[],
  *   explorationSize?: number,
+ *   jobSlotLimit?: number,
  *   gate?: object,
  * }} ctx
  * @returns {Promise<{
@@ -47,11 +48,16 @@ async function generateExplorationStep(ctx) {
   }
 
   const presentation = ctx.gate?.presentation || {};
-  const minJobs = Math.max(1, Number(presentation.minJobs) || 1);
-  const maxJobs = Math.max(
+  let minJobs = Math.max(1, Number(presentation.minJobs) || 1);
+  let maxJobs = Math.max(
     minJobs,
     Math.min(10, Number(presentation.maxJobs) || Number(ctx.explorationSize) || 5)
   );
+  const slotLimit = Number(ctx.jobSlotLimit);
+  if (Number.isFinite(slotLimit) && slotLimit > 0) {
+    maxJobs = Math.max(1, Math.min(maxJobs, Math.floor(slotLimit)));
+    minJobs = Math.min(minJobs, maxJobs);
+  }
 
   const ranking = rankExplorationCandidates(ctx.deltaJobMatches, {
     previouslyShownJobIds,

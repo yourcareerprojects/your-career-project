@@ -10,6 +10,11 @@ jest.mock('../utils/persistLastSimulationProgress', () => ({
 
 jest.mock('../hooks/useProfileQueries', () => ({
   invalidateLastSimulationQuery: jest.fn(),
+  invalidateSavedSimulationsListQuery: jest.fn(),
+}));
+
+jest.mock('../utils/publishExplorationRolesToPuzzleJobOverview', () => ({
+  publishExplorationRolesToPuzzleJobOverview: jest.fn(() => Promise.resolve({ count: 1, failed: 0 })),
 }));
 
 const {
@@ -21,6 +26,9 @@ const {
   flushPersistLastSimulationProgress,
 } = require('../utils/persistLastSimulationProgress');
 const { invalidateLastSimulationQuery } = require('../hooks/useProfileQueries');
+const {
+  publishExplorationRolesToPuzzleJobOverview,
+} = require('../utils/publishExplorationRolesToPuzzleJobOverview');
 const {
   applyExplorationRankingToLastSimulation,
 } = require('../utils/applyExplorationRankingToLastSimulation');
@@ -78,6 +86,7 @@ describe('applyExplorationRankingToLastSimulation', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     flushPersistLastSimulationProgress.mockResolvedValue(null);
+    publishExplorationRolesToPuzzleJobOverview.mockResolvedValue({ count: 1, failed: 0 });
   });
 
   it('returns no-roles without persisting', async () => {
@@ -119,6 +128,7 @@ describe('applyExplorationRankingToLastSimulation', () => {
     });
     expect(outcome.ok).toBe(true);
     expect(outcome.unchanged).toBe(false);
+    expect(publishExplorationRolesToPuzzleJobOverview).toHaveBeenCalled();
     const flow = outcome.results.evaluationFlow;
     const keys = (flow.nextSteps || []).map((r) => r.escoId);
     expect(keys).toContain('e-new');

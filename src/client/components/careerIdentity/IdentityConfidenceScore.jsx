@@ -125,7 +125,6 @@ export default function IdentityConfidenceScore({ trait }) {
   return (
     <Box
       sx={{
-        mt: 2.5,
         display: 'flex',
         alignItems: 'center',
         gap: 2.5,

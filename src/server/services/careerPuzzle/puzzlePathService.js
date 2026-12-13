@@ -21,12 +21,9 @@ const {
   NEXT_STEPS_POOL_PER_CATEGORY,
   MAX_USER_PATH_STEPS,
   MAX_LOCKED_PROFILE_STEPS,
-  MIN_LOCKED_PROFILE_STEPS,
   countPlanningSteps,
-  countLockedProfileSteps,
   isAtUserStepLimit,
   isAtLockedProfileStepLimit,
-  canRemoveLockedProfileStep,
 } = require('./puzzleGraphService');
 const { ensurePuzzleCatalogSeededOnce } = require('./puzzleCatalogService');
 const { mergeSimulationPoolFilter } = require('../simulation/simulationCareerPathPoolFilter');
@@ -868,7 +865,6 @@ async function mirrorLockedProfileSpine(puzzle, sourcePath) {
   if (!sourcePath) return false;
   let dirty = ensureProfileStepIds(sourcePath);
   const sourceLocked = orderSpineNodes(sourcePath).filter((node) => node.locked);
-  if (!sourceLocked.length) return dirty;
   const sourceKey = lockedSpineKey(sourcePath);
   for (const path of puzzle.paths || []) {
     if (path.pathId === sourcePath.pathId) continue;
@@ -2968,6 +2964,7 @@ async function updatePathNode(userId, pathId, instanceId, patch = {}) {
   const puzzle = await getOrCreateWorkspace(userId);
   const path = findActivePath(puzzle, pathId);
   rejectDirectFavoriteEdit(path);
+  if (!path.isFavorite && !path.editSourcePathId) path.profileStepsUserEdited = true;
   const node = (path.nodes || []).find((n) => n.instanceId === instanceId);
   if (!node) {
     const err = new Error('Path node not found');
@@ -3083,8 +3080,7 @@ async function updatePathNode(userId, pathId, instanceId, patch = {}) {
 
 /**
  * Remove a path node.
- * - Locked profile steps: only when more than {@link MIN_LOCKED_PROFILE_STEPS} remain,
- *   except a step the user added (`profile.custom`), which can be removed while another profile step stays.
+ * - Every locked profile step can be removed, including the last one.
  * - An unlocked step whose follower would not be a valid next step leaves a hole.
  * - While a hole is open, only the latest bridge piece, the goal when it is the tip,
  *   or the path tip after the goal can be removed.
@@ -3096,24 +3092,13 @@ async function deleteLockedProfileNode(userId, pathId, instanceId) {
   const puzzle = await getOrCreateWorkspace(userId);
   const path = findActivePath(puzzle, pathId);
   rejectDirectFavoriteEdit(path);
+  if (!path.isFavorite && !path.editSourcePathId) path.profileStepsUserEdited = true;
   const node = (path.nodes || []).find((n) => n.instanceId === instanceId);
   if (!node) {
     const err = new Error('Path node not found');
     err.status = 404;
     throw err;
   }
-  const manualProfileStep = node.pieceKey === CUSTOM_PROFILE_PIECE_KEY;
-  const lockedCount = countLockedProfileSteps(path);
-  if (node.locked && !canRemoveLockedProfileStep(path)) {
-    if (!(manualProfileStep && lockedCount > 1)) {
-      const err = new Error(
-        `Keep at least ${MIN_LOCKED_PROFILE_STEPS} profile steps on this path`
-      );
-      err.status = 400;
-      throw err;
-    }
-  }
-
   return removeSpineNode(puzzle, path, instanceId);
 }
 
@@ -3135,6 +3120,7 @@ async function appendLockedProfileNode(userId, pathId, body = {}) {
   const puzzle = await getOrCreateWorkspace(userId);
   const path = findActivePath(puzzle, pathId);
   rejectDirectFavoriteEdit(path);
+  if (!path.isFavorite && !path.editSourcePathId) path.profileStepsUserEdited = true;
 
   if (isAtLockedProfileStepLimit(path)) {
     const err = new Error(

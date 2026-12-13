@@ -8,7 +8,10 @@ import {
 import CelebrationOutlinedIcon from '@mui/icons-material/CelebrationOutlined';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useExplorationSessionQuery } from '../../hooks/useCareerIdentityQueries';
+import {
+  optimisticallyConsumeExplorationProgress,
+  useExplorationSessionQuery,
+} from '../../hooks/useCareerIdentityQueries';
 import { baseUILanguage } from '../../hooks/useProfileQueries';
 import { useEvalActionNudge, EVAL_RATING_NUDGE_BUTTON_KEYS } from '../../hooks/useEvalActionNudge';
 import SimulationWizardDialog from '../common/SimulationWizardDialog';
@@ -23,6 +26,8 @@ import {
   applyExplorationRankingProgress,
   buildExplorationEvaluationRoles,
   buildExplorationRankingProgress,
+  peekCachedExplorationOccupations,
+  rolesFromExplorationOccupations,
 } from '../../utils/explorationRoleEvaluation';
 import {
   cancelPersistExplorationRankingProgress,
@@ -60,6 +65,7 @@ export default function IdentityExplorationDiscoverDialog({
   const [pauseDialogOpen, setPauseDialogOpen] = useState(false);
   const swipeStageRef = useRef(null);
   const builtForSessionRef = useRef(null);
+  const finishingRef = useRef(false);
   const rolesRef = useRef(roles);
   const phaseRef = useRef(phase);
   const rankedRowsRef = useRef(rankedRows);
@@ -128,6 +134,7 @@ export default function IdentityExplorationDiscoverDialog({
       builtForSessionRef.current = null;
       return undefined;
     }
+    finishingRef.current = false;
     if (!sessionId || sessionQuery.isLoading || sessionQuery.isError) return undefined;
 
     const buildKey = `${sessionId}::${jobsBuildKey}`;
@@ -135,47 +142,56 @@ export default function IdentityExplorationDiscoverDialog({
 
     let cancelled = false;
     builtForSessionRef.current = buildKey;
-    setEnriching(true);
     setEnrichError('');
+
+    const publishBuiltRoles = (nextRoles) => {
+      const restored = applyExplorationRankingProgress(
+        nextRoles,
+        sessionQuery.data?.rankingProgress
+      );
+      setRoles(restored.roles);
+      setPhase(restored.phase);
+      setRankedRows(restored.rankedRows);
+      setEnriching(false);
+
+      // Clear wizardPaused on resume so the next pause can re-flag it.
+      if (sessionQuery.data?.rankingProgress?.wizardPaused) {
+        persistProgress(
+          {
+            phase: restored.phase,
+            roles: restored.roles,
+            rankedRows: restored.rankedRows,
+            wizardPaused: false,
+          },
+          { flush: false }
+        );
+      }
+    };
+
+    if (!jobs.length) {
+      setRoles([]);
+      setEnriching(false);
+      return undefined;
+    }
+
+    const cachedOccupations = peekCachedExplorationOccupations(jobs, lang);
+    if (cachedOccupations) {
+      publishBuiltRoles(rolesFromExplorationOccupations(jobs, cachedOccupations, { sessionId }));
+      return undefined;
+    }
+
+    setEnriching(true);
     setPhase('eval');
     setRankedRows(null);
 
     (async () => {
       try {
-        if (!jobs.length) {
-          if (!cancelled) {
-            setRoles([]);
-            setEnriching(false);
-          }
-          return;
-        }
         const nextRoles = await buildExplorationEvaluationRoles(jobs, {
           sessionId,
           lang,
         });
         if (cancelled) return;
-
-        const restored = applyExplorationRankingProgress(
-          nextRoles,
-          sessionQuery.data?.rankingProgress
-        );
-        setRoles(restored.roles);
-        setPhase(restored.phase);
-        setRankedRows(restored.rankedRows);
-        setEnriching(false);
-
-        // Clear wizardPaused on resume so the next pause can re-flag it.
-        if (sessionQuery.data?.rankingProgress?.wizardPaused) {
-          persistProgress(
-            {
-              phase: restored.phase,
-              roles: restored.roles,
-              rankedRows: restored.rankedRows,
-              wizardPaused: false,
-            },
-            { flush: false }
-          );
-        }
+        publishBuiltRoles(nextRoles);
       } catch (err) {
         if (!cancelled) {
           setRoles([]);
@@ -296,9 +312,14 @@ export default function IdentityExplorationDiscoverDialog({
 
   const loading =
     open
-    && (sessionQuery.isLoading || enriching)
     && !enrichError
-    && phase === 'eval';
+    && !sessionQuery.isError
+    && phase === 'eval'
+    && (
+      sessionQuery.isLoading
+      || enriching
+      || (jobs.length > 0 && roles.length === 0)
+    );
   const showError = open && (sessionQuery.isError || Boolean(enrichError));
   const showEmpty = open && !loading && !showError && totalRoles === 0;
 
@@ -369,31 +390,30 @@ export default function IdentityExplorationDiscoverDialog({
     }
 
     return (
-      <>
-        <Typography variant="body2" color="text.secondary">
-          {t('careerIdentity.exploration.roleIntro')}
-        </Typography>
-        <Box ref={swipeStageRef} sx={{ position: 'relative', overflow: 'visible' }}>
-          <RoleEvaluationCard
-            key={currentRole.id}
-            role={currentRole}
-            categoryKey="nextSteps"
-            inlineDetails
-            stickyTop={0}
-            simulationIdForCards={`exploration-${sessionId || 'session'}`}
-            onEvaluate={handleEvaluate}
-            showEvalNudge
-            getButtonNudgeSx={evalNudge.getButtonNudgeSx}
-            nudgeInteractionHandlers={evalNudge.interactionHandlers}
-            swipeStageRef={swipeStageRef}
-            expandSwipeToPanel
-          />
-        </Box>
-      </>
+      <Box ref={swipeStageRef} sx={{ position: 'relative', overflow: 'visible' }}>
+        <RoleEvaluationCard
+          key={currentRole.id}
+          role={currentRole}
+          categoryKey="nextSteps"
+          inlineDetails
+          showRoleWhileFitLoads
+          stickyTop={0}
+          simulationIdForCards={`exploration-${sessionId || 'session'}`}
+          onEvaluate={handleEvaluate}
+          showEvalNudge
+          getButtonNudgeSx={evalNudge.getButtonNudgeSx}
+          nudgeInteractionHandlers={evalNudge.interactionHandlers}
+          swipeStageRef={swipeStageRef}
+          expandSwipeToPanel
+        />
+      </Box>
     );
   };
 
-  const handleFinishComplete = useCallback(async () => {
+  const handleFinishComplete = useCallback(() => {
+    if (finishingRef.current) return;
+    finishingRef.current = true;
+
     // Snapshot synchronously before close/reset — awaiting persist here previously
     // allowed roles state to clear before onComplete, so simulation merge got [].
     const sessionSnapshot = sessionId;
@@ -407,22 +427,28 @@ export default function IdentityExplorationDiscoverDialog({
       rolesForMerge = rankedSnapshot.filter((row) => row && row.userEvaluation != null);
     }
 
-    if (typeof onComplete === 'function') {
-      try {
-        await onComplete({
-          sessionId: sessionSnapshot,
-          roles: rolesForMerge,
-          rankedRows: rankedSnapshot,
-        });
-      } catch (err) {
-        console.warn('Exploration onComplete handoff failed:', err);
-      }
-    }
+    // Drop the debounced ranking write. Fertig already has the rated roles, and
+    // that PUT would put the Discover card back until mark-seen finishes.
+    cancelPersistExplorationRankingProgress();
+    optimisticallyConsumeExplorationProgress(sessionSnapshot);
+
+    // Close immediately. Saving the ranking into the simulation waits on several
+    // requests, and leaving the dialog up makes Fertig look like it does nothing.
     onClose?.();
 
-    // Draft progress is cleared by mark-seen. Cancel pending puts so a late ranking
-    // write cannot race after consume; merge already received the role snapshot above.
-    cancelPersistExplorationRankingProgress();
+    void (async () => {
+      if (typeof onComplete === 'function') {
+        try {
+          await onComplete({
+            sessionId: sessionSnapshot,
+            roles: rolesForMerge,
+            rankedRows: rankedSnapshot,
+          });
+        } catch (err) {
+          console.warn('Exploration onComplete handoff failed:', err);
+        }
+      }
+    })();
   }, [onComplete, sessionId, onClose]);
 
   const handleRequestClose = useCallback(() => {

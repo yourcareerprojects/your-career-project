@@ -150,9 +150,11 @@ function uniqStrings(values) {
 const INSTITUTION_NAME_PATTERN = /([A-Z][a-zA-Z\s&]+(?:University|College|Institute|School|Academy))/g;
 
 const EDUCATION_SECTION_STOP =
-  '(?=\\n\\s*(?:Experience|Skills|Work|Projects|Certifications|$))';
+  '(?=\\n\\s*(?:Experience|Berufserfahrung|Skills|Kenntnisse|Work|Projects|Projekte|Certifications|Zertifikate|$))';
+const EXPERIENCE_SECTION_HEADER =
+  '(?:Work\\s+Experience|Professional\\s+Experience|Employment(?:\\s+History)?|Berufserfahrung|Berufliche\\s+Erfahrung|Beruflicher\\s+Werdegang|Berufliche\\s+(?:Tätigkeiten|Taetigkeiten|Stationen)|(?:Work\\s+)?Experience|Tätigkeiten|Taetigkeiten|Werdegang)';
 const EXPERIENCE_SECTION_STOP =
-  '(?=\\n\\s*(?:Education|Skills|Projects|Certifications|$))';
+  '(?=\\n\\s*(?:Education|Ausbildung|Studium|Skills|Kenntnisse|Fähigkeiten|Faehigkeiten|Kompetenzen|Projects|Projekte|Certifications|Zertifikate|Weiterbildung|$))';
 
 function extractEducationSectionText(text, maxSectionLen = 800) {
   const t = String(text || '');
@@ -181,7 +183,10 @@ function extractEducationInstitutionsFromText(text, options = {}) {
 function extractExperienceSectionText(text, maxSectionLen = 1400) {
   const t = String(text || '');
   const match = t.match(
-    new RegExp(`(?:Work\\s+)?Experience[\\s\\S]{0,${maxSectionLen}}${EXPERIENCE_SECTION_STOP}`, 'i')
+    new RegExp(
+      `(?:^|\\n)\\s*${EXPERIENCE_SECTION_HEADER}\\b[\\s\\S]{0,${maxSectionLen}}${EXPERIENCE_SECTION_STOP}`,
+      'i'
+    )
   );
   return match ? match[0] : '';
 }
@@ -221,12 +226,65 @@ function extractWorkExperienceDescriptionLinesFromText(text, options = {}) {
   const { maxLines = 4, maxSectionLen = 1000, minLineLen = 15 } = options;
   const expText = extractExperienceSectionText(text, maxSectionLen);
   if (!expText) return [];
-  const body = expText.replace(/(?:Work\s+)?Experience\s*/i, '');
+  const body = expText.replace(
+    new RegExp(`(?:^|\\n)\\s*${EXPERIENCE_SECTION_HEADER}\\b\\s*[:\\-]?\\s*`, 'i'),
+    ''
+  );
   return body
     .split(/\n/)
     .map((line) => line.trim())
     .filter((line) => line.length > minLineLen)
     .slice(0, maxLines);
+}
+
+const RESPONSIBILITY_BULLET_PREFIX = /^[\s]*[•\-\*\u2022\u2013\u2014\u00b7]\s*/;
+
+function looksLikeExperienceHeaderLine(line) {
+  const text = String(line || '').trim();
+  if (!text || text.length > 80) return false;
+  if (/^\d{4}\s*[-–—/]/.test(text)) return true;
+  if (/^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|januar|februar|märz|maerz|april|mai|juni|juli|august|september|oktober|november|dezember)\b/i.test(text)) {
+    return true;
+  }
+  if (/[,:;]/.test(text)) return false;
+  const roleAtCompany = text.match(/^(.+?)\s+(?:at|bei)\s+(.+)$/i);
+  if (!roleAtCompany) return false;
+  if (text.split(/\s+/).length > 6) return false;
+  if (/^(?:der|die|das|dem|den|des|the|a|an)\b/i.test(roleAtCompany[2].trim())) return false;
+  return true;
+}
+
+/**
+ * Duty lines from an experience section, including German headings and bullet lists.
+ * Job-title / date lines are skipped unless they are explicit bullets.
+ * @param {string} text
+ * @param {{ maxLines?: number, maxSectionLen?: number, minLineLen?: number }} [options]
+ * @returns {string[]}
+ */
+function extractResponsibilityBulletsFromText(text, options = {}) {
+  const { maxLines = 12, maxSectionLen = 4000, minLineLen = 12 } = options;
+  const expText = extractExperienceSectionText(text, maxSectionLen);
+  if (!expText) return [];
+  const body = expText.replace(
+    new RegExp(`(?:^|\\n)\\s*${EXPERIENCE_SECTION_HEADER}\\b\\s*[:\\-]?\\s*`, 'i'),
+    ''
+  );
+  const seen = new Set();
+  const bullets = [];
+  for (const rawLine of body.split(/\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    const isBullet = RESPONSIBILITY_BULLET_PREFIX.test(line);
+    const stripped = line.replace(RESPONSIBILITY_BULLET_PREFIX, '').trim();
+    if (stripped.length < minLineLen) continue;
+    if (!isBullet && (looksLikeExperienceHeaderLine(stripped) || stripped.length < 40)) continue;
+    const key = stripped.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    bullets.push(stripped.slice(0, 300));
+    if (bullets.length >= maxLines) break;
+  }
+  return bullets;
 }
 
 function extractFromTextHeuristics(text) {
@@ -455,5 +513,6 @@ module.exports = {
   extractEducationInstitutionsFromText,
   extractWorkExperienceJobsFromText,
   extractWorkExperienceDescriptionLinesFromText,
+  extractResponsibilityBulletsFromText,
 };
 

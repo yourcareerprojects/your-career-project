@@ -27,11 +27,27 @@ function findDraftPath(puzzle) {
   return paths.find((path) => !path.isFavorite && !path.editSourcePathId) || null;
 }
 
+/** Automatic education/experience seeds, not steps the user added. */
+function isNarrativeSeedNode(node) {
+  const key = String(node?.pieceKey || node?.piece?.key || '');
+  if (!/^(edu|exp)\./.test(key)) return false;
+  return !(node?.entityType && node?.entityId);
+}
+
 /**
  * The locked profile path, shared with PuzzlePATH.
- * @param {{ canEdit?: boolean }} props
+ * `embedded` drops the page chrome so the same editor can sit in onboarding.
+ * `emphasizeAdd` makes adding a step the primary action when onboarding has no CV.
+ * `seedPending` hides the current steps until CV seeding has replaced the automatic placeholders.
+ * @param {{ canEdit?: boolean, embedded?: boolean, emphasizeAdd?: boolean, seedPending?: boolean, onReadyChange?: (state: { ready: boolean, lockedStepCount: number }) => void }} props
  */
-export default function ProfileCareerPathSection({ canEdit = false }) {
+export default function ProfileCareerPathSection({
+  canEdit = false,
+  embedded = false,
+  emphasizeAdd = false,
+  seedPending = false,
+  onReadyChange = null,
+}) {
   const { t } = useTranslation(['onboarding', 'dashboard']);
   const puzzleQuery = useCareerPuzzleQuery();
   const ensureDraftMutation = useEnsurePuzzleDraftMutation();
@@ -50,13 +66,23 @@ export default function ProfileCareerPathSection({ canEdit = false }) {
   const pathId = workingPath?.pathId || null;
   const nodes = workingPath?.nodes || [];
   const lockedNodes = useMemo(() => nodes.filter((node) => node.locked), [nodes]);
+  const hasCatalogStep = lockedNodes.some((node) => node.entityType && node.entityId);
+  const visibleNodes = useMemo(
+    () => (
+      embedded && !hasCatalogStep
+        ? lockedNodes
+        : lockedNodes.filter((node) => !isNarrativeSeedNode(node))
+    ),
+    [embedded, hasCatalogStep, lockedNodes]
+  );
 
   useEffect(() => {
-    if (!canEdit || !puzzleQuery.isSuccess || draft) return undefined;
+    if (seedPending || !canEdit || !puzzleQuery.isSuccess || draft) return undefined;
     if (ensureDraftMutation.isLoading || ensureDraftMutation.isError) return undefined;
     ensureDraftMutation.mutate();
     return undefined;
   }, [
+    seedPending,
     canEdit,
     puzzleQuery.isSuccess,
     draft,
@@ -75,11 +101,7 @@ export default function ProfileCareerPathSection({ canEdit = false }) {
   const canAdd = canEdit
     && !workingPath?.atLockedStepLimit
     && lockedStepCount < maxLockedSteps;
-  const canDeleteLockedStep = Boolean(workingPath?.canDeleteLockedStep)
-    || lockedStepCount > (workingPath?.minLockedSteps || 2);
-  const editingIsManual = editingNodeLive?.pieceKey === 'profile.custom';
-  const canDeleteEditingNode = Boolean(editingNodeLive?.locked)
-    && (canDeleteLockedStep || editingIsManual);
+  const canDeleteEditingNode = Boolean(editingNodeLive?.locked);
   const saving = updateNodeMutation.isLoading || appendLockedMutation.isLoading;
 
   const profileFieldContext = useMemo(() => {
@@ -171,19 +193,19 @@ export default function ProfileCareerPathSection({ canEdit = false }) {
     && puzzleQuery.isSuccess
     && !draft
     && !ensureDraftMutation.isError;
-  const loading = puzzleQuery.isLoading || waitingForDraft;
+  const loading = seedPending || puzzleQuery.isLoading || waitingForDraft;
 
-  return (
-    <Paper sx={{ p: { xs: 2, sm: 3 }, mb: 4, ...profileSectionScrollMarginSx }} elevation={1}>
-      <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
-        <AccountTreeIcon color="primary" sx={{ mr: 1 }} />
-        <Typography variant="h6" sx={{ fontWeight: 600 }}>
-          {t('profilePage.sections.careerPath')}
-        </Typography>
-      </Box>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        {t('profilePage.careerPath.description')}
-      </Typography>
+  useEffect(() => {
+    if (typeof onReadyChange !== 'function') return undefined;
+    onReadyChange({
+      ready: !loading && (puzzleQuery.isError || lockedStepCount >= 1),
+      lockedStepCount,
+    });
+    return undefined;
+  }, [onReadyChange, loading, puzzleQuery.isError, lockedStepCount]);
+
+  const body = (
+    <>
 
       {puzzleQuery.isError ? (
         <Alert severity="error" sx={{ mb: 2 }}>
@@ -192,8 +214,13 @@ export default function ProfileCareerPathSection({ canEdit = false }) {
       ) : null}
 
       {loading ? (
-        <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', py: 4, gap: 1.5 }}>
           <CircularProgress size={28} />
+          {seedPending ? (
+            <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center' }}>
+              {t('profilePathStep.loading')}
+            </Typography>
+          ) : null}
         </Box>
       ) : (
         <>
@@ -210,7 +237,7 @@ export default function ProfileCareerPathSection({ canEdit = false }) {
             >
               <Button
                 fullWidth
-                variant="outlined"
+                variant={emphasizeAdd ? 'contained' : 'outlined'}
                 startIcon={<AddIcon />}
                 onClick={() => {
                   setEditingNode(null);
@@ -222,24 +249,28 @@ export default function ProfileCareerPathSection({ canEdit = false }) {
               </Button>
             </Box>
           ) : null}
-          <PuzzleCanvas
-            nodes={lockedNodes}
-            showTipSlot={false}
-            onPieceEditClick={
-              canEdit
-                ? (node) => {
-                  setCreating(false);
-                  setEditingNode(node);
-                }
-                : undefined
-            }
-            onPieceMoreClick={(node) => setDetailNode(node)}
-          />
-          <Box sx={{ display: 'flex', justifyContent: 'center', mt: 2 }}>
-            <Button component={RouterLink} to="/puzzle-path" variant="text" size="small">
-              {t('profilePage.careerPath.openPuzzle')}
-            </Button>
-          </Box>
+          {visibleNodes.length > 0 ? (
+            <PuzzleCanvas
+              nodes={visibleNodes}
+              showTipSlot={false}
+              onPieceEditClick={
+                canEdit
+                  ? (node) => {
+                    setCreating(false);
+                    setEditingNode(node);
+                  }
+                  : undefined
+              }
+              onPieceMoreClick={(node) => setDetailNode(node)}
+            />
+          ) : null}
+          {embedded || visibleNodes.length === 0 ? null : (
+            <Box sx={{ display: 'flex', justifyContent: 'center', mt: 2 }}>
+              <Button component={RouterLink} to="/puzzle-path" variant="text" size="small">
+                {t('profilePage.careerPath.openPuzzle')}
+              </Button>
+            </Box>
+          )}
         </>
       )}
 
@@ -311,6 +342,20 @@ export default function ProfileCareerPathSection({ canEdit = false }) {
           {snackbar.message}
         </Alert>
       </Snackbar>
+    </>
+  );
+
+  if (embedded) return body;
+
+  return (
+    <Paper sx={{ p: { xs: 2, sm: 3 }, mb: 4, ...profileSectionScrollMarginSx }} elevation={1}>
+      <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
+        <AccountTreeIcon color="primary" sx={{ mr: 1 }} />
+        <Typography variant="h6" sx={{ fontWeight: 600 }}>
+          {t('profilePage.sections.careerPath')}
+        </Typography>
+      </Box>
+      {body}
     </Paper>
   );
 }

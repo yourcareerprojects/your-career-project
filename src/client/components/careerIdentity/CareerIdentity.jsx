@@ -4,9 +4,15 @@ import {
   Box,
   CircularProgress,
 } from '@mui/material';
+import AddOutlinedIcon from '@mui/icons-material/AddOutlined';
+import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
+import ExtensionOutlinedIcon from '@mui/icons-material/ExtensionOutlined';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
+import { useNavigationGuardContext } from '../../contexts/NavigationGuardContext';
+import { useLastSimulationQuery } from '../../hooks/useProfileQueries';
+import { isIdentityExplorationUnlockedBySimulation } from '../../utils/identityExplorationSimulationUnlock';
 import {
   useCareerIdentityQuery,
   useLatestExplorationQuery,
@@ -22,12 +28,15 @@ import {
 } from '../../utils/identityTraitChangeHighlights';
 import useConfirmationDialog from '../../hooks/useConfirmationDialog';
 import ConfirmationDialog from '../common/ConfirmationDialog';
-import IdentityGraph from './IdentityGraph';
+import ProfilePageActionBar from '../profile/ProfilePageActionBar';
+import IdentityPuzzleDialog from './IdentityPuzzleDialog';
 import IdentitySidebar from './IdentitySidebar';
 import IdentityExplorationProgressPopup from './IdentityExplorationProgressPopup';
+import AiCoachingsSection from '../aiCoachings/AiCoachingsSection';
 import IdentityExplorationDiscoverDialog from './IdentityExplorationDiscoverDialog';
 import IdentityTraitEvaluationDialog from './IdentityTraitEvaluationDialog';
 import { applyExplorationRankingToLastSimulation } from '../../utils/applyExplorationRankingToLastSimulation';
+import { useWarmExplorationDiscoverRoles } from '../../hooks/useWarmExplorationDiscoverRoles';
 
 /**
  * Whether committing `vote` for this trait node is predicted to drop it from the puzzle.
@@ -50,7 +59,12 @@ function predictsVoteWouldRemove(trait, vote) {
  */
 export default function CareerIdentity() {
   const { t } = useTranslation('dashboard');
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
+  const { guardedNavigate } = useNavigationGuardContext();
+  const lastSimQuery = useLastSimulationQuery({ enabled: isAuthenticated });
+  const simulationUnlocked = isIdentityExplorationUnlockedBySimulation(lastSimQuery.data);
+  const rankingsKnown = !isAuthenticated || lastSimQuery.isFetched || lastSimQuery.isError;
+  const showSimulationCta = rankingsKnown && !simulationUnlocked;
   const [searchParams, setSearchParams] = useSearchParams();
   const identityQuery = useCareerIdentityQuery();
   const latestExplorationQuery = useLatestExplorationQuery();
@@ -61,6 +75,9 @@ export default function CareerIdentity() {
   const [discoverOpen, setDiscoverOpen] = useState(false);
   const [activeSessionId, setActiveSessionId] = useState(null);
   const [traitEvalOpen, setTraitEvalOpen] = useState(false);
+  const [puzzleOpen, setPuzzleOpen] = useState(false);
+  const [newCoachingOpen, setNewCoachingOpen] = useState(false);
+  const [requestedCoachingId, setRequestedCoachingId] = useState(null);
   const [changedTraitIds, setChangedTraitIds] = useState(() => new Set());
   const markSeenInFlightRef = useRef(new Set());
   const consumedSessionIdsRef = useRef(new Set());
@@ -71,10 +88,41 @@ export default function CareerIdentity() {
     () => resolveExplorationNotification(identity, latestExplorationQuery.data),
     [identity, latestExplorationQuery.data]
   );
+  useWarmExplorationDiscoverRoles(explorationNotification, latestExplorationQuery.data, {
+    enabled: simulationUnlocked,
+  });
   const selectedTrait = useMemo(() => {
     if (!selectedTraitId || !identity?.nodes) return null;
     return identity.nodes.find((n) => n.id === selectedTraitId) || null;
   }, [identity, selectedTraitId]);
+
+  const puzzlePageActions = useMemo(() => [
+    {
+      key: 'your-puzzle',
+      label: t('careerIdentity.yourPuzzle.open'),
+      shortLabel: t('careerIdentity.yourPuzzle.open'),
+      variant: 'outlined',
+      startIcon: <ExtensionOutlinedIcon />,
+      onClick: () => setPuzzleOpen(true),
+    },
+    showSimulationCta
+      ? {
+          key: 'go-to-simulation',
+          label: t('careerIdentity.progress.ctaCompleteSimulation'),
+          shortLabel: t('careerIdentity.progress.ctaCompleteSimulation'),
+          variant: 'contained',
+          startIcon: <ArrowForwardIcon />,
+          onClick: () => guardedNavigate('/puzzle-job'),
+        }
+      : {
+          key: 'new-coaching',
+          label: t('careerIdentity.aiCoachings.newCoaching'),
+          shortLabel: t('careerIdentity.aiCoachings.newCoaching'),
+          variant: 'contained',
+          startIcon: <AddOutlinedIcon />,
+          onClick: () => setNewCoachingOpen(true),
+        },
+  ], [t, showSimulationCta, guardedNavigate]);
 
   // Re-diff against the frozen pre-visit baseline whenever identity refreshes
   // (stale cache → post-profile-edit traits) so the glow appears without a reload.
@@ -108,17 +156,28 @@ export default function CareerIdentity() {
     }
   }, [identity, selectedTrait, selectedTraitId]);
 
-  // Open trait-rating wizard when arriving via ?rateTraits=1 (e.g. from simulation CTA).
+  // Open trait-rating, the new-coaching picker, or a coaching via query params.
   useEffect(() => {
-    if (searchParams.get('rateTraits') !== '1') return;
-    setTraitEvalOpen(true);
+    const rateTraits = searchParams.get('rateTraits') === '1';
+    const newCoaching = searchParams.get('newCoaching') === '1';
+    const coachingParam = String(searchParams.get('coaching') || '').trim();
+    if (!rateTraits && !newCoaching && !coachingParam) return;
+    if (rateTraits) setTraitEvalOpen(true);
+    if (newCoaching) setNewCoachingOpen(true);
+    if (coachingParam) setRequestedCoachingId(coachingParam);
     const next = new URLSearchParams(searchParams);
     next.delete('rateTraits');
+    next.delete('newCoaching');
+    next.delete('coaching');
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
 
   const handleRateIdentity = useCallback(() => {
     setTraitEvalOpen(true);
+  }, []);
+
+  const handleRequestedCoachingHandled = useCallback(() => {
+    setRequestedCoachingId(null);
   }, []);
 
   const markSeenOnce = useCallback(
@@ -144,9 +203,10 @@ export default function CareerIdentity() {
   }, []);
 
   const handleExplorationRanked = useCallback(async ({ sessionId, roles, rankedRows }) => {
-    // Reset the progress card immediately; defer server mark-seen until after merge
-    // so rankingProgress is not wiped mid-handoff.
-    optimisticallyConsumeExplorationProgress();
+    // The dialog already resets the card. Mark the delivery seen now so a
+    // refetch during the overview save cannot bring Discover back.
+    optimisticallyConsumeExplorationProgress(sessionId);
+    markSeenOnce(sessionId);
 
     try {
       const outcome = await applyExplorationRankingToLastSimulation({
@@ -170,8 +230,6 @@ export default function CareerIdentity() {
     } catch (err) {
       console.warn('Failed to merge exploration roles into simulation ranking:', err);
       return { ok: false, reason: 'error' };
-    } finally {
-      markSeenOnce(sessionId);
     }
   }, [markSeenOnce]);
 
@@ -250,6 +308,15 @@ export default function CareerIdentity() {
         </Alert>
       ) : null}
 
+      <ProfilePageActionBar actions={puzzlePageActions} />
+
+      <AiCoachingsSection
+        requestedCoachingId={requestedCoachingId}
+        onRequestedCoachingHandled={handleRequestedCoachingHandled}
+        pickerOpen={newCoachingOpen}
+        onPickerClose={() => setNewCoachingOpen(false)}
+      />
+
       <IdentityExplorationProgressPopup
         progress={identity?.explorationProgress || null}
         explorationNotification={explorationNotification}
@@ -258,7 +325,12 @@ export default function CareerIdentity() {
         canRateIdentity={(identity?.nodes || []).some((node) => node.userVote == null)}
       />
 
-      <IdentityGraph
+      <IdentityPuzzleDialog
+        open={puzzleOpen}
+        onClose={() => {
+          setPuzzleOpen(false);
+          setSelectedTraitId(null);
+        }}
         nodes={identity?.nodes || []}
         connections={identity?.connections || []}
         selectedTraitId={selectedTraitId}
@@ -267,7 +339,7 @@ export default function CareerIdentity() {
       />
 
       <IdentitySidebar
-        open={Boolean(selectedTrait) && !traitEvalOpen}
+        open={puzzleOpen && Boolean(selectedTrait) && !traitEvalOpen}
         trait={selectedTrait}
         onClose={() => setSelectedTraitId(null)}
         votePending={voteMutation.isLoading || dialogState.loading}

@@ -27,8 +27,8 @@ const MAX_USER_PATH_STEPS = 3;
 /** Max locked profile / "from your profile" pieces per path. */
 const MAX_LOCKED_PROFILE_STEPS = 10;
 
-/** Minimum locked profile pieces that must remain on a path. */
-const MIN_LOCKED_PROFILE_STEPS = 2;
+/** Profile steps have no required remainder. Every locked profile step can be removed. */
+const MIN_LOCKED_PROFILE_STEPS = 0;
 
 /**
  * Count unlocked pieces the user added (excludes profile seed locks).
@@ -74,7 +74,7 @@ function isAtLockedProfileStepLimit(path, limit = MAX_LOCKED_PROFILE_STEPS) {
 }
 
 /**
- * True when a locked profile step may be removed (more than the minimum remain).
+ * True when a locked profile step may be removed.
  * @param {{ nodes?: Array<{ locked?: boolean }> }} path
  */
 function canRemoveLockedProfileStep(path, min = MIN_LOCKED_PROFILE_STEPS) {

@@ -25,7 +25,7 @@ import PuzzlePiece from './PuzzlePiece';
 import PuzzleConnector from './PuzzleConnector';
 import NextStepSelector from './NextStepSelector';
 import { usePuzzlePhoneLayout, usePuzzleSheetHistory } from './PuzzleDomainFilter';
-import PathManager from './PathManager';
+import PathManager, { PATH_DESKTOP_BUTTON_SX } from './PathManager';
 import PuzzlePieceEditDialog from './PuzzlePieceEditDialog';
 import SchoolCredentialDialog from './SchoolCredentialDialog';
 import { credentialPromptNeeded } from '../../../constants/studyCredentials';
@@ -77,8 +77,9 @@ export default function CareerPuzzle({ pathId: pathIdProp = null, mode = 'draft'
   const isSavedMode = mode === 'saved';
   const phoneLayout = usePuzzlePhoneLayout();
   const wideLayout = useMediaQuery('(min-width:900px)', { noSsr: true });
-  // A touch phone, including sideways, and any window narrow enough that the
+  // A phone, including sideways, and any window narrow enough that the
   // catalog would sit under the path. The green tile opens the sheet there.
+  // A wide desktop keeps the next-step column, even when it has a touch screen.
   const sheetLayout = phoneLayout || !wideLayout;
   const [selectorOpen, setSelectorOpen] = useState(!sheetLayout);
   usePuzzleSheetHistory(sheetLayout && selectorOpen, () => setSelectorOpen(false));
@@ -126,6 +127,7 @@ export default function CareerPuzzle({ pathId: pathIdProp = null, mode = 'draft'
       {
         ...target,
         saved: !selected,
+        fromRanking: false,
         title: source?.title || source?.snapshot?.title || source?.piece?.title,
         category: source?.category || source?.snapshot?.category || source?.piece?.category,
         degreeLevel: source?.degreeLevel || source?.piece?.degreeLevel || null,
@@ -343,10 +345,6 @@ export default function CareerPuzzle({ pathId: pathIdProp = null, mode = 'draft'
   const maxLockedSteps = workingPath?.maxLockedSteps || 10;
   const canAddLockedStep =
     !Boolean(workingPath?.atLockedStepLimit) && lockedStepCount < maxLockedSteps;
-  const canDeleteLockedStep =
-    Boolean(workingPath?.canDeleteLockedStep) ||
-    lockedStepCount > (workingPath?.minLockedSteps || 2);
-  const editingIsManualProfileStep = editingNodeLive?.pieceKey === 'profile.custom';
   const pathCatalogItemKeys = useMemo(() => {
     const editingId = creatingLocked ? '' : editingNodeLive?.instanceId || '';
     return nodes
@@ -356,9 +354,7 @@ export default function CareerPuzzle({ pathId: pathIdProp = null, mode = 'draft'
       ))
       .filter(Boolean);
   }, [nodes, creatingLocked, editingNodeLive?.instanceId]);
-  const canDeleteEditingNode =
-    Boolean(editingNodeLive?.locked) &&
-    (canDeleteLockedStep || editingIsManualProfileStep);
+  const canDeleteEditingNode = Boolean(editingNodeLive?.locked);
   const nextSteps = nextStepsQuery.data?.steps || [];
   const tipNode = useMemo(() => {
     if (!nodes.length) return null;
@@ -417,7 +413,9 @@ export default function CareerPuzzle({ pathId: pathIdProp = null, mode = 'draft'
     plannedStepCount >= (workingPath?.maxUserSteps || 3) ||
     Boolean(workingPath?.atStepLimit) ||
     Boolean(nextStepsQuery.data?.atStepLimit);
+  const profilePathEmpty = !isSavedMode && nodes.length === 0;
   const showTipSlot =
+    !profilePathEmpty &&
     !atStepLimit &&
     (nextStepsQuery.isLoading ||
       nextStepsQuery.isFetching ||
@@ -1063,6 +1061,20 @@ export default function CareerPuzzle({ pathId: pathIdProp = null, mode = 'draft'
 
   return (
     <>
+      <PathManager
+        hidden={profilePathEmpty}
+        canUndo={canUndo}
+        canSave={canUndo}
+        isFavorite={Boolean(workingPath?.isFavorite)}
+        undoPending={undoMutation.isLoading}
+        savePending={isSavedMode ? commitSessionMutation.isLoading : saveMutation.isLoading}
+        showSave={!isSavedMode}
+        savedEdit={isSavedMode}
+        hasUnsavedChanges={hasUnsavedChanges}
+        onUndo={() => undoMutation.mutate({ pathId })}
+        onSaveClick={isSavedMode ? handleSaveChangesClick : handleOpenSaveDialog}
+        onSaveCopyClick={handleOpenCopyDialog}
+      />
       <Box
         sx={{
           display: 'flex',
@@ -1072,6 +1084,28 @@ export default function CareerPuzzle({ pathId: pathIdProp = null, mode = 'draft'
         }}
       >
         <Box sx={{ flex: 1, width: '100%' }}>
+          {profilePathEmpty ? (
+            <Box sx={{ maxWidth: 520, mx: 'auto', textAlign: 'center', px: 2, py: 2 }}>
+              {errorMessage ? (
+                <Alert severity="error" sx={{ mb: 2, textAlign: 'left' }}>
+                  {errorMessage}
+                </Alert>
+              ) : null}
+              {canAddLockedStep ? (
+                <Button
+                  variant="contained"
+                  color="primary"
+                  startIcon={<AddIcon />}
+                  onClick={handleOpenCreateLocked}
+                  disabled={pieceDialogSaving}
+                  sx={PATH_DESKTOP_BUTTON_SX}
+                >
+                  {t('careerPuzzle.addProfileStep')}
+                </Button>
+              ) : null}
+            </Box>
+          ) : (
+          <>
           <PuzzleCanvas
             nodes={nodes}
             onTipSlotClick={() => setSelectorOpen(true)}
@@ -1138,22 +1172,11 @@ export default function CareerPuzzle({ pathId: pathIdProp = null, mode = 'draft'
               </Button>
             </Box>
           ) : null}
-          <PathManager
-            canUndo={canUndo}
-            canSave={canUndo}
-            isFavorite={Boolean(workingPath?.isFavorite)}
-            undoPending={undoMutation.isLoading}
-            savePending={isSavedMode ? commitSessionMutation.isLoading : saveMutation.isLoading}
-            showSave={!isSavedMode}
-            savedEdit={isSavedMode}
-            hasUnsavedChanges={hasUnsavedChanges}
-            onUndo={() => undoMutation.mutate({ pathId })}
-            onSaveClick={isSavedMode ? handleSaveChangesClick : handleOpenSaveDialog}
-            onSaveCopyClick={handleOpenCopyDialog}
-          />
+          </>
+          )}
         </Box>
 
-        {sheetLayout ? (
+        {profilePathEmpty ? null : sheetLayout ? (
           <Dialog
             fullScreen
             open={selectorOpen}
@@ -1210,15 +1233,8 @@ export default function CareerPuzzle({ pathId: pathIdProp = null, mode = 'draft'
               width: '100%',
               maxWidth: { md: 420 },
               alignSelf: { md: 'flex-start' },
-              position: { md: 'sticky' },
-              top: { md: 88 },
-              // Cap the panel at the viewport so results scroll inside it
-              // instead of resizing the page and detaching the domain menu.
-              maxHeight: { md: 'calc(100dvh - 112px)' },
-              overflowX: { md: 'hidden' },
-              overflowY: { md: 'auto' },
-              overscrollBehavior: { md: 'contain' },
-              overflowAnchor: 'none',
+              // Room for the tile hover (scale + shadow) without a nested scroll area.
+              px: 1.5,
               display: (gapInfo || selectorOpen) ? 'block' : 'none',
             }}
           >

@@ -11,6 +11,12 @@ const COACHING_KEYS = [
   'strengths',
   'workEnvironment',
   'workingLifeAchievement',
+  'values',
+  'learning',
+  'futureLife',
+  'roleModels',
+  'slowdown',
+  'desiredWork',
 ];
 
 describe('coachingCvContext', () => {
@@ -57,6 +63,58 @@ describe('coachingCvContext', () => {
       expect(typeof block).toBe('string');
       expect(block.length).toBeGreaterThan(0);
     }
+  });
+
+  it('uses CV situations for values questions and leaves identity hints out', () => {
+    const normalized = normalizeCoachingCvContext(sampleContext);
+    const block = formatCoachingCvContextBlock('values', normalized, 'en');
+    expect(block).toContain('Situations from the CV');
+    expect(block).toContain('Leading cross-functional teams');
+    expect(block).toContain('Do not ask whether a job title');
+    expect(block).not.toContain('Building products');
+    expect(block).not.toContain('Move into leadership');
+  });
+
+  it('uses learning situations from the CV and does not treat skills as methods', () => {
+    const normalized = normalizeCoachingCvContext(sampleContext);
+    const block = formatCoachingCvContextBlock('learning', normalized, 'en');
+    expect(block).toContain('Situations from the CV');
+    expect(block).toContain('Leading cross-functional teams');
+    expect(block).toContain('Skills they are still building');
+    expect(block).toContain('AI Product Strategy');
+    expect(block).toContain('Do not ask whether a skill');
+    expect(block).not.toContain('Building products');
+    expect(block).not.toContain('Python');
+  });
+
+  it('uses today’s workday for future-life questions and leaves career goals out', () => {
+    const normalized = normalizeCoachingCvContext(sampleContext);
+    const block = formatCoachingCvContextBlock('futureLife', normalized, 'en');
+    expect(block).toContain('What today’s workday looks like');
+    expect(block).toContain('Leading cross-functional teams');
+    expect(block).toContain('Do not ask them to name a future job title');
+    expect(block).not.toContain('Move into leadership');
+    expect(block).not.toContain('Building products');
+  });
+
+  it('uses nearby people for role-model questions and leaves identity goals out', () => {
+    const normalized = normalizeCoachingCvContext(sampleContext);
+    const block = formatCoachingCvContextBlock('roleModels', normalized, 'en');
+    expect(block).toContain('Places where other people were visible');
+    expect(block).toContain('Leading cross-functional teams');
+    expect(block).toContain('Do not ask them to name a famous person');
+    expect(block).not.toContain('Move into leadership');
+    expect(block).not.toContain('Building products');
+  });
+
+  it('uses stalling situations for slowdown questions and leaves identity goals out', () => {
+    const normalized = normalizeCoachingCvContext(sampleContext);
+    const block = formatCoachingCvContextBlock('slowdown', normalized, 'en');
+    expect(block).toContain('Situations where work can stall');
+    expect(block).toContain('Leading cross-functional teams');
+    expect(block).toContain('Do not ask whether a job title or a skill');
+    expect(block).not.toContain('Move into leadership');
+    expect(block).not.toContain('Building products');
   });
 
   it('returns empty block when context is absent', () => {

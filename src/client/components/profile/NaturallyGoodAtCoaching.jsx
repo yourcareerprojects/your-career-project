@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Box,
   Button,
@@ -25,12 +25,9 @@ import {
   useCoachingChatAutoScroll,
 } from '../../hooks/useCoachingChatAutoScroll';
 import { getProfileApiLangQuery } from '../../utils/profileApiLangQuery';
-import SkillDomainPicker from './SkillDomainPicker';
-import SkillDomainChip from './SkillDomainChip';
 import CoachingChatFailureAlert from './CoachingChatFailureAlert';
 
 const STRENGTH_COUNT = 5;
-const SKILL_DOMAIN_MAX = 5;
 
 async function postNaturallyGoodAtCoaching({ seniority, messages, lang, token, cvContext }) {
   const res = await fetch(`/api/profile/naturally-good-at-coaching?${getProfileApiLangQuery()}`, {
@@ -92,11 +89,10 @@ function formatNaturallyGoodAtAsText({ strengths = [] } = {}) {
 }
 
 /**
- * Summary panel with editable strengths and skill domain selection.
+ * Summary panel with editable strengths.
  */
 export function NaturallyGoodAtSummaryPanel({
   strengths = [],
-  skillDomains = [],
   onSummaryChange,
   onUserEdited,
   onEditingChange,
@@ -104,7 +100,6 @@ export function NaturallyGoodAtSummaryPanel({
   showConfirm = false,
   confirmCta,
   onConfirm,
-  recommendationContextTexts = [],
   onRestartChat,
   initialEditing = false,
 }) {
@@ -113,11 +108,6 @@ export function NaturallyGoodAtSummaryPanel({
   const [strengthDrafts, setStrengthDrafts] = useState(() => (
     initialEditing
       ? normalizeListDrafts(strengths.length > 0 ? strengths : [], STRENGTH_COUNT)
-      : []
-  ));
-  const [skillDomainDrafts, setSkillDomainDrafts] = useState(() => (
-    initialEditing
-      ? (skillDomains.length > 0 ? [...skillDomains] : [])
       : []
   ));
 
@@ -129,25 +119,21 @@ export function NaturallyGoodAtSummaryPanel({
 
   const startEditing = () => {
     setStrengthDrafts(normalizeListDrafts(strengths.length > 0 ? strengths : [], STRENGTH_COUNT));
-    setSkillDomainDrafts(skillDomains.length > 0 ? [...skillDomains] : []);
     setEditing(true);
   };
 
   const cancelEditing = () => {
     setEditing(false);
     setStrengthDrafts([]);
-    setSkillDomainDrafts([]);
   };
 
   const saveEditing = () => {
     const cleanedStrengths = strengthDrafts.map((item) => String(item || '').trim()).filter(Boolean);
-    const cleanedDomains = skillDomainDrafts.map((item) => String(item || '').trim()).filter(Boolean);
-    if (cleanedStrengths.length === 0 || cleanedDomains.length === 0) return;
-    onSummaryChange?.({ strengths: cleanedStrengths, skillDomains: cleanedDomains });
+    if (cleanedStrengths.length === 0) return;
+    onSummaryChange?.({ strengths: cleanedStrengths });
     onUserEdited?.();
     setEditing(false);
     setStrengthDrafts([]);
-    setSkillDomainDrafts([]);
   };
 
   const renderStrengthList = (items, drafts, setDrafts, label) => {
@@ -198,35 +184,6 @@ export function NaturallyGoodAtSummaryPanel({
     );
   };
 
-  const renderSkillDomains = () => {
-    if (editing) {
-      return (
-        <Box sx={{ mb: 2 }}>
-          <SkillDomainPicker
-            value={skillDomainDrafts}
-            onChange={setSkillDomainDrafts}
-            label={t('naturallyGoodAtCoaching.summary.skillDomainsHeading')}
-            maxItems={SKILL_DOMAIN_MAX}
-            recommendationContextTexts={recommendationContextTexts}
-          />
-        </Box>
-      );
-    }
-    if (skillDomains.length === 0) return null;
-    return (
-      <Box sx={{ mb: 1.5 }}>
-        <Typography variant="subtitle2" sx={{ mb: 0.75 }}>
-          {t('naturallyGoodAtCoaching.summary.skillDomainsHeading')}
-        </Typography>
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
-          {skillDomains.map((item, idx) => (
-            <SkillDomainChip key={`skill-domain-${idx}-${item}`} label={item} domainKey={item} />
-          ))}
-        </Box>
-      </Box>
-    );
-  };
-
   return (
     <Box>
       {introText ? (
@@ -245,7 +202,6 @@ export function NaturallyGoodAtSummaryPanel({
           setStrengthDrafts,
           t('naturallyGoodAtCoaching.summary.strengthsHeading')
         )}
-        {renderSkillDomains()}
       </Paper>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
         {canEdit && !editing ? (
@@ -275,7 +231,7 @@ export function NaturallyGoodAtSummaryPanel({
             size="small"
             variant="contained"
             onClick={onConfirm}
-            disabled={strengths.length === 0 || skillDomains.length === 0}
+            disabled={strengths.length === 0}
           >
             {confirmCta}
           </Button>
@@ -299,7 +255,6 @@ const NaturallyGoodAtCoaching = ({
   confirmInFooter = false,
   onSummaryFooterStateChange,
   onBindConfirm,
-  recommendationContextTexts = [],
   cvContext = null,
   layout = 'dialog',
 }) => {
@@ -320,28 +275,6 @@ const NaturallyGoodAtCoaching = ({
   const [manualEntry, setManualEntry] = useState(Boolean(initialManualEntry));
   const [summaryEditing, setSummaryEditing] = useState(startInManualEntry);
   const [bootstrapNonce, setBootstrapNonce] = useState(0);
-  const profileContextKey = useMemo(
-    () => JSON.stringify(
-      (Array.isArray(recommendationContextTexts) ? recommendationContextTexts : [])
-        .map((item) => String(item || '').trim())
-        .filter(Boolean)
-    ),
-    [recommendationContextTexts]
-  );
-  const skillDomainRecommendationContext = useMemo(() => {
-    const texts = [];
-    try {
-      const fromProfile = JSON.parse(profileContextKey);
-      if (Array.isArray(fromProfile)) texts.push(...fromProfile);
-    } catch {
-      // ignore malformed context
-    }
-    strengths.forEach((item) => texts.push(String(item || '').trim()));
-    messages
-      .filter((msg) => msg?.role === 'user')
-      .forEach((msg) => texts.push(String(msg.content || '').trim()));
-    return texts.filter(Boolean);
-  }, [profileContextKey, strengths, messages]);
   const messagesRef = useRef(messages);
   const bootstrapStartedRef = useRef(false);
   const requestNextRef = useRef(null);
@@ -473,11 +406,10 @@ const NaturallyGoodAtCoaching = ({
 
   const handleConfirmSummary = useCallback(() => {
     const cleanedStrengths = strengths.map((item) => String(item || '').trim()).filter(Boolean);
-    const cleanedDomains = skillDomains.map((item) => String(item || '').trim()).filter(Boolean);
-    if (cleanedStrengths.length === 0 || cleanedDomains.length === 0) return;
-    const summary = { strengths: cleanedStrengths, skillDomains: cleanedDomains };
+    if (cleanedStrengths.length === 0) return;
+    const summary = { strengths: cleanedStrengths };
     onComplete(summary, formatNaturallyGoodAtAsText(summary), { userEdited });
-  }, [strengths, skillDomains, onComplete, userEdited]);
+  }, [strengths, onComplete, userEdited]);
 
   const handleRestartChat = useCallback(() => {
     bootstrapStartedRef.current = false;
@@ -500,15 +432,14 @@ const NaturallyGoodAtCoaching = ({
       onSummaryFooterStateChange({ canConfirm: false, isEditing: false, hasSummary: false });
       return undefined;
     }
-    const hasSummary = strengths.some((item) => String(item || '').trim())
-      && skillDomains.some((item) => String(item || '').trim());
+    const hasSummary = strengths.some((item) => String(item || '').trim());
     onSummaryFooterStateChange({
       canConfirm: true,
       isEditing: summaryEditing,
       hasSummary,
     });
     return undefined;
-  }, [phase, strengths, skillDomains, summaryEditing, onSummaryFooterStateChange]);
+  }, [phase, strengths, summaryEditing, onSummaryFooterStateChange]);
 
   useEffect(() => () => {
     onSummaryFooterStateChange?.({ canConfirm: false, isEditing: false, hasSummary: false });
@@ -524,10 +455,8 @@ const NaturallyGoodAtCoaching = ({
     return (
       <NaturallyGoodAtSummaryPanel
         strengths={strengths}
-        skillDomains={skillDomains}
-        onSummaryChange={({ strengths: nextStrengths, skillDomains: nextDomains }) => {
+        onSummaryChange={({ strengths: nextStrengths }) => {
           setStrengths(nextStrengths);
-          setSkillDomains(nextDomains);
         }}
         onUserEdited={() => setUserEdited(true)}
         onEditingChange={setSummaryEditing}
@@ -537,9 +466,8 @@ const NaturallyGoodAtCoaching = ({
         showConfirm={!confirmInFooter}
         confirmCta={t('naturallyGoodAtCoaching.summary.confirmCta')}
         onConfirm={handleConfirmSummary}
-        recommendationContextTexts={skillDomainRecommendationContext}
         onRestartChat={handleRestartChat}
-        initialEditing={manualEntry && strengths.length === 0 && skillDomains.length === 0}
+        initialEditing={manualEntry && strengths.length === 0}
       />
     );
   }

@@ -5,6 +5,8 @@ import {
   Box,
   Typography,
   TextField,
+  useMediaQuery,
+  useTheme,
   Paper,
   List,
   ListItemButton,
@@ -45,6 +47,8 @@ const TYPE_OPTIONS = ['all', ...EXPLORE_TYPES];
 
 const RoleSearch = () => {
   const { t } = useTranslation('dashboard');
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('sm'), { noSsr: true });
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -164,6 +168,7 @@ const RoleSearch = () => {
       saved: !selected,
       userEvaluation: 'keep',
       syncRanking: false,
+      fromRanking: false,
       title: detailResult.title,
       degreeLevel: detailResult.degreeLevel || null,
       category: rankingPuzzleCategory(detailResult),
@@ -234,7 +239,7 @@ const RoleSearch = () => {
                 event.currentTarget.blur();
               }}
               placeholder={t('roleSearch.searchPlaceholder')}
-              autoFocus
+              autoFocus={!isMobile}
               InputProps={{
                 startAdornment: (
                   <InputAdornment position="start">

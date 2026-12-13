@@ -9,7 +9,7 @@
  *
  * High-level model (presentation-driven)
  * ----------------
- *   meaningful change = changeScore ≥ EXPLORATION_MEANINGFUL_CHANGE_SCORE (5)
+ *   meaningful change = changeScore ≥ EXPLORATION_MEANINGFUL_CHANGE_SCORE (20)
  *   exploration always computed when meaningful
  *   size / prominence / notify = f(changeScore) with fatigue dampening
  *

@@ -150,6 +150,19 @@ function areBothSimulationRankingsComplete(evaluationFlow) {
   return next.length > 0 && ootb.length > 0;
 }
 
+/**
+ * A role that was suggested and then rated in Discover, not chosen elsewhere.
+ * @param {object|null|undefined} role
+ * @returns {boolean}
+ */
+function isExplorationRankingRole(role) {
+  if (!role || typeof role !== 'object') return false;
+  if (role.source === 'exploration') return true;
+  if (role.explorationSessionId) return true;
+  const id = String(role.id || role.stepId || role.instanceId || '');
+  return id.startsWith('exploration-');
+}
+
 module.exports = {
   getEvaluationFlow,
   listEvaluationFlowRoles,
@@ -157,4 +170,5 @@ module.exports = {
   unwrapEvaluationRole,
   compareRolesForRead,
   areBothSimulationRankingsComplete,
+  isExplorationRankingRole,
 };

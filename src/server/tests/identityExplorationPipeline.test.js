@@ -306,6 +306,7 @@ describe('identityExplorationPipeline', () => {
       nodes: [
         { id: 'leadership', category: 'leadership', confidence: 0.76, layer: 'confirmed' },
         { id: 'teamwork', category: 'social_orientation', confidence: 0.52, layer: 'emerging' },
+        { id: 'analytical_thinking', category: 'thinking_style', confidence: 0.7, layer: 'confirmed' },
       ],
     };
 
@@ -330,12 +331,15 @@ describe('identityExplorationPipeline', () => {
 
     expect(secondResult.status).toBe('completed');
 
-    // Completed delivery must not advance the accumulation baseline — that waits for consume.
+    // A delivery under the cap moves the baseline forward so the next
+    // meaningful change can add more roles to the same waiting set.
     const profile = await CareerIdentityProfile.findOne({ userId }).lean();
-    expect(profile.lastIdentitySnapshot.pieces[0].confidence).toBeCloseTo(0.7, 2);
+    expect(
+      profile.lastIdentitySnapshot.pieces.find((entry) => entry.traitId === 'leadership')?.confidence
+    ).toBeCloseTo(0.76, 2);
     expect(
       profile.lastIdentitySnapshot.pieces.find((entry) => entry.traitId === 'teamwork')?.confidence
-    ).toBeCloseTo(0.45, 2);
+    ).toBeCloseTo(0.52, 2);
 
     matchSpy.mockRestore();
     exploreSpy.mockRestore();
@@ -499,9 +503,12 @@ describe('identityExplorationPipeline', () => {
 
     const profile = await CareerIdentityProfile.findOne({ userId }).lean();
     expect(profile.lastExplorationSessionId).toBeTruthy();
-    // Baseline stays on pre-delivery snapshot until the user consumes the roles.
-    expect(profile.lastIdentitySnapshot.pieces).toHaveLength(1);
-    expect(profile.lastIdentitySnapshot.pieces[0].traitId).toBe('teamwork');
+    // Delivery under the cap advances the baseline to the identity that produced the roles.
+    expect(profile.lastIdentitySnapshot.pieces.map((entry) => entry.traitId).sort()).toEqual([
+      'analytical_thinking',
+      'leadership',
+      'teamwork',
+    ]);
 
     const session = await IdentityExplorationSession.findById(profile.lastExplorationSessionId).lean();
     expect(session.status).toBe('completed');
@@ -725,5 +732,162 @@ describe('identityExplorationPipeline', () => {
 
     matchSpy.mockRestore();
     initialFitSpy.mockRestore();
+  });
+
+  it('appends later unlocks to the unread set up to 15 roles', async () => {
+    await CareerIdentityProfile.create({ userId, traits: [] });
+    await saveSnapshot(userId, createSnapshot([
+      piece('teamwork', 0.4, 'social_orientation', 'emerging'),
+    ]));
+
+    const deltaService = require('../services/careerIdentity/deltaJobMatchingService');
+    const explorationService = require('../services/careerIdentity/careerExplorationService');
+    const easySignals = {
+      interactionCount: 4,
+      averageConfidence: 0.4,
+      stability: 0.2,
+      traitOverlap: 0.2,
+      historicalCalmness: 0.5,
+      recentExplorationSessions: 0,
+      recentExplorationJobs: 0,
+      hoursSinceLastExploration: null,
+    };
+
+    const job = (id) => ({
+      role: role(id, ['leadership']),
+      oldScore: 0.2,
+      newScore: 0.7,
+      delta: 0.5,
+      source: 'highest_delta',
+    });
+
+    const matchSpy = jest
+      .spyOn(deltaService, 'matchJobsByIdentityDelta')
+      .mockResolvedValue([job('manager')]);
+    const exploreSpy = jest
+      .spyOn(explorationService, 'generateCareerExploration')
+      .mockResolvedValueOnce({
+        triggerLevel: 'mild',
+        explanation: 'First shift.',
+        explorationJobs: [job('manager')],
+      })
+      .mockResolvedValueOnce({
+        triggerLevel: 'mild',
+        explanation: 'Second shift.',
+        explorationJobs: [job('analyst')],
+      })
+      .mockResolvedValueOnce({
+        triggerLevel: 'mild',
+        explanation: 'Duplicate shift.',
+        explorationJobs: [job('manager')],
+      });
+
+    const first = await runIdentityExplorationPipeline({
+      userId,
+      currentIdentity: {
+        nodes: [
+          { id: 'leadership', category: 'leadership', confidence: 0.85, layer: 'confirmed' },
+        ],
+      },
+      language: 'en',
+      triggerSource: 'test',
+      roles: [role('unused')],
+      bypassSimulationUnlockGate: true,
+      signals: easySignals,
+    });
+    expect(first.status).toBe('completed');
+
+    const second = await runIdentityExplorationPipeline({
+      userId,
+      currentIdentity: {
+        nodes: [
+          { id: 'leadership', category: 'leadership', confidence: 0.85, layer: 'confirmed' },
+          { id: 'analytical_thinking', category: 'thinking_style', confidence: 0.9, layer: 'confirmed' },
+        ],
+      },
+      language: 'en',
+      triggerSource: 'test',
+      roles: [role('unused')],
+      bypassSimulationUnlockGate: true,
+      signals: easySignals,
+    });
+    expect(second.status).toBe('completed');
+    expect(String(second.sessionId)).toBe(String(first.sessionId));
+
+    const waiting = await IdentityExplorationSession.findById(first.sessionId).lean();
+    expect(waiting.seenAt).toBeNull();
+    expect(waiting.explorationJobs.map((entry) => entry.escoId)).toEqual(['manager', 'analyst']);
+
+    await IdentityExplorationSession.updateOne(
+      { _id: waiting._id },
+      {
+        $set: {
+          rankingProgress: {
+            phase: 'ranked',
+            evaluations: { 'exploration-x-manager': 'keep' },
+            evaluatedCount: 1,
+            totalCount: 2,
+          },
+        },
+      }
+    );
+
+    const duplicate = await runIdentityExplorationPipeline({
+      userId,
+      currentIdentity: {
+        nodes: [
+          { id: 'leadership', category: 'leadership', confidence: 0.85, layer: 'confirmed' },
+          { id: 'analytical_thinking', category: 'thinking_style', confidence: 0.9, layer: 'confirmed' },
+          { id: 'mentoring', category: 'social_orientation', confidence: 0.88, layer: 'confirmed' },
+        ],
+      },
+      language: 'en',
+      triggerSource: 'test',
+      roles: [role('unused')],
+      bypassSimulationUnlockGate: true,
+      signals: easySignals,
+    });
+    expect(duplicate.status).toBe('skipped_empty_pool');
+
+    const stillWaiting = await IdentityExplorationSession.findById(first.sessionId).lean();
+    expect(stillWaiting.seenAt).toBeNull();
+    expect(stillWaiting.explorationJobs).toHaveLength(2);
+    expect(stillWaiting.rankingProgress.evaluations['exploration-x-manager']).toBe('keep');
+
+    const filler = Array.from({ length: 15 }, (_, index) => ({
+      careerPathId: `cap-${index}`,
+      escoId: `cap-${index}`,
+      title: { en: `cap-${index}`, de: `cap-${index}` },
+      domain: 'Engineering',
+      oldScore: 0.2,
+      newScore: 0.6,
+      delta: 0.4,
+      source: 'highest_delta',
+    }));
+    await IdentityExplorationSession.updateOne(
+      { _id: waiting._id },
+      { $set: { explorationJobs: filler } }
+    );
+
+    const capped = await runIdentityExplorationPipeline({
+      userId,
+      currentIdentity: {
+        nodes: [
+          { id: 'leadership', category: 'leadership', confidence: 0.95, layer: 'confirmed' },
+        ],
+      },
+      language: 'en',
+      triggerSource: 'test',
+      roles: [role('unused')],
+      bypassSimulationUnlockGate: true,
+      signals: easySignals,
+    });
+    expect(capped.status).toBe('skipped_pending_delivery');
+    const atCap = await IdentityExplorationSession.findById(waiting._id).lean();
+    expect(atCap.explorationJobs).toHaveLength(15);
+    expect(atCap.seenAt).toBeNull();
+
+    matchSpy.mockRestore();
+    exploreSpy.mockRestore();
   });
 });

@@ -6,8 +6,6 @@ import TopicsIndustriesCoaching, { formatInterestTopicsAsText } from './TopicsIn
 import NaturallyGoodAtCoaching, { formatNaturallyGoodAtAsText } from './NaturallyGoodAtCoaching';
 import WorkEnvironmentCoaching from './WorkEnvironmentCoaching';
 import WorkingLifeAchievementCoaching from './WorkingLifeAchievementCoaching';
-import { getProfileStructuredListMaxItems } from '../../../constants/profileReviewFieldLimits';
-import { normalizeIndustryDomains } from '../../../constants/industries';
 
 const COACHING_INTRO_KEYS = {
   workEnjoyMost: 'workEnjoyCoaching.chat.intro',
@@ -19,26 +17,15 @@ const COACHING_INTRO_KEYS = {
 
 const COACHING_LAYOUT = 'page';
 
-function capStructuredList(items, arrayKey) {
-  return (Array.isArray(items) ? items : [])
-    .map((item) => String(item || '').trim())
-    .filter(Boolean)
-    .slice(0, getProfileStructuredListMaxItems(arrayKey));
-}
-
 function buildCoachingCvContextFromProfile(profileData) {
   if (!profileData || typeof profileData !== 'object') return null;
   const userIdentity = profileData.userIdentity || profileData.userIdentityAnswers || {};
-  const structuredUserInfo = profileData.structuredUserInfo || {};
   const seniority = profileData.seniority || {};
   const hasIdentityHints = Object.values(userIdentity).some((value) => String(value || '').trim());
-  const hasStructured = ['skillDomains', 'domains', 'skills', 'keyResponsibilities', 'skillsInDevelopment']
-    .some((key) => Array.isArray(structuredUserInfo[key]) && structuredUserInfo[key].length > 0);
   const hasSeniority = Object.values(seniority).some((value) => value != null && value !== '');
-  if (!hasIdentityHints && !hasStructured && !hasSeniority) return null;
+  if (!hasIdentityHints && !hasSeniority) return null;
   return {
     seniority,
-    structuredUserInfo,
     identityHints: userIdentity,
   };
 }
@@ -49,21 +36,20 @@ function buildCoachingCvContextFromProfile(profileData) {
 const ProfileIdentityCoachingEditor = ({
   fieldKey,
   profileData,
-  recommendationContextTexts = [],
   restartKey = 0,
   onComplete,
   disabled = false,
+  showIntro = true,
 }) => {
   const { t } = useTranslation('onboarding');
   const seniority = profileData?.seniority || {};
   const cvContext = useMemo(() => buildCoachingCvContextFromProfile(profileData), [profileData]);
   const introKey = COACHING_INTRO_KEYS[fieldKey];
 
-  const handleComplete = useCallback((formattedText, structuredPatch = null) => {
+  const handleComplete = useCallback((formattedText) => {
     onComplete?.({
       fieldKey,
       formattedText: String(formattedText || '').trim(),
-      structuredPatch,
     });
   }, [fieldKey, onComplete]);
 
@@ -93,13 +79,7 @@ const ProfileIdentityCoachingEditor = ({
               const interestTopics = (summary?.interestTopics || [])
                 .map((item) => String(item || '').trim())
                 .filter(Boolean);
-              const industries = capStructuredList(summary?.industries, 'domains');
-              handleComplete(
-                formatInterestTopicsAsText(interestTopics),
-                {
-                  domains: normalizeIndustryDomains(industries, { keepUnknown: true }),
-                }
-              );
+              handleComplete(formatInterestTopicsAsText(interestTopics));
             }}
           />
         );
@@ -109,7 +89,6 @@ const ProfileIdentityCoachingEditor = ({
             layout={COACHING_LAYOUT}
             seniority={seniority}
             cvContext={cvContext}
-            recommendationContextTexts={recommendationContextTexts}
             initialStrengths={[]}
             initialSkillDomains={[]}
             initialMessages={[]}
@@ -117,11 +96,7 @@ const ProfileIdentityCoachingEditor = ({
               const strengths = (summary?.strengths || [])
                 .map((item) => String(item || '').trim())
                 .filter(Boolean);
-              const skillDomains = capStructuredList(summary?.skillDomains, 'skillDomains');
-              handleComplete(
-                formattedText || formatNaturallyGoodAtAsText({ strengths }),
-                { skillDomains }
-              );
+              handleComplete(formattedText || formatNaturallyGoodAtAsText({ strengths }));
             }}
           />
         );
@@ -164,7 +139,7 @@ const ProfileIdentityCoachingEditor = ({
         minHeight: 0,
       }}
     >
-      {introKey ? (
+      {showIntro && introKey ? (
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
           {t(introKey)}
         </Typography>

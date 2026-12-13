@@ -21,6 +21,8 @@ const IdentityEvidenceSchema = new mongoose.Schema(
         'education',
         'simulation',
         'profile',
+        'coaching',
+        'cool',
       ],
       required: true,
     },

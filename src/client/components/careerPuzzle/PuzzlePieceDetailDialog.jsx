@@ -14,6 +14,7 @@ import {
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import AddIcon from '@mui/icons-material/Add';
+import RemoveCircleOutlineIcon from '@mui/icons-material/RemoveCircleOutline';
 import RouteIcon from '@mui/icons-material/Route';
 import { useTranslation } from 'react-i18next';
 import { readPathEndpoint } from '../../../constants/catalogEndpoint';
@@ -313,6 +314,7 @@ export default function PuzzlePieceDetailDialog({
                 color="error"
                 size="small"
                 disabled={removing || adding || coolPending}
+                startIcon={removing ? undefined : <RemoveCircleOutlineIcon sx={{ fontSize: '1rem' }} />}
                 onClick={onRemove}
                 sx={PATH_ACTION_BTN_SX}
               >

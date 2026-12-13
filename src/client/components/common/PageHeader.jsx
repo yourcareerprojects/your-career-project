@@ -49,7 +49,14 @@ export const PAGE_DESCRIPTION_SX = {
 /**
  * Standard page title and description — matches Saved Simulations list pages.
  */
-const PageHeader = ({ title, description, sx, titleSx, descriptionSx }) => {
+const PageHeader = ({
+  title,
+  description,
+  sx,
+  titleSx,
+  descriptionSx,
+  titleComponent = 'h1',
+}) => {
   const hasDescription = description != null && description !== '';
 
   return (
@@ -57,7 +64,7 @@ const PageHeader = ({ title, description, sx, titleSx, descriptionSx }) => {
       {title != null && title !== '' && (
         <Typography
           variant="h4"
-          component="h1"
+          component={titleComponent}
           sx={{
             ...PAGE_TITLE_SX,
             mb: hasDescription ? PAGE_TITLE_SX.mb : PAGE_DESCRIPTION_SX.mb,

@@ -111,6 +111,11 @@ const PuzzlePathSchema = new mongoose.Schema(
      */
     gapBeforeInstanceId: { type: String, default: null },
     gapAfterInstanceId: { type: String, default: null },
+    /**
+     * Set when the user adds, edits, or removes a profile step.
+     * CV seeding only replaces a path that is still the automatic education/experience seed.
+     */
+    profileStepsUserEdited: { type: Boolean, default: false },
     nodes: { type: [PuzzleNodeSchema], default: [] },
   },
   { _id: false }

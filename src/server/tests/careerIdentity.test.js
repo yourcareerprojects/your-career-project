@@ -117,10 +117,10 @@ describe('evidenceProcessor', () => {
       profile: {
         userIdentityAnswers: {
           workEnjoyMost: 'I enjoy helping patients and teamwork in healthcare',
-          topicsIndustriesInterest: '',
-          naturallyGoodAt: '',
-          workEnvironmentFit: '',
-          workingLifeAchievement: 'I want to make an impact on society',
+          workingLifeAchievement: 'I want to make an impact on society and keep helping patients',
+        },
+        desiredWorkReflection: {
+          lines: ['Helping patients in a team'],
         },
       },
       lastSimulationResult: {
@@ -147,7 +147,7 @@ describe('evidenceProcessor', () => {
     expect(helping.length).toBeGreaterThan(0);
     expect(helping[0].explanation.en).toMatch(/fittingly:|"|help/i);
     expect(helping[0].explanation.en.toLowerCase()).toContain('help');
-    expect(helping[0].sourceType).toMatch(/reflection|simulation/);
+    expect(helping[0].sourceType).toMatch(/coaching|simulation|cool/);
 
     // Careers appear as evidence sources, not trait ids
     expect(evidenceByTrait.has('firefighter')).toBe(false);
@@ -156,60 +156,70 @@ describe('evidenceProcessor', () => {
     expect(simulationEvidence.length).toBeGreaterThan(0);
   });
 
-  it('does not duplicate identity narrative content already present in reflections', async () => {
-    const { collectReflectionEvidence } = require('../services/careerIdentity/evidenceSources');
+  it('uses all five identity coachings and the later line coachings', () => {
+    const { collectCoachingEvidence } = require('../services/careerIdentity/evidenceSources');
 
-    const user = {
+    const items = collectCoachingEvidence({
       updatedAt: new Date('2026-01-10'),
       profile: {
         userIdentityAnswers: {
-          workEnvironmentFit: 'Herausforderungen meistern und komplexe Probleme lösen',
+          workEnjoyMost: 'I enjoy helping patients every day',
+          topicsIndustriesInterest: 'Health and education',
+          naturallyGoodAt: 'Explaining a route clearly',
+          workEnvironmentFit: 'Quiet rooms with a small team',
+          workingLifeAchievement: 'I want to make an impact on society',
         },
         who_are_you: {
-          raw_answers: ['', '', '', 'Herausforderungen meistern und komplexe Probleme lösen', ''],
           summary_text: {
-            en: JSON.stringify(['', '', '', 'Herausforderungen meistern und komplexe Probleme lösen', '']),
-            de: JSON.stringify(['', '', '', 'Herausforderungen meistern und komplexe Probleme lösen', '']),
+            en: JSON.stringify(['Generated summary that must stay out', '', '', '', '']),
           },
-          identity_embedding_text: 'Someone who thrives on Herausforderungen in complex settings',
+          identity_embedding_text: 'Someone who helps patients',
         },
-      },
-    };
-
-    const items = collectReflectionEvidence(user);
-    const texts = items.map((item) => item.text.toLowerCase());
-
-    // Reflection answer is kept
-    expect(texts.some((t) => t.includes('herausforderungen meistern'))).toBe(true);
-    // Exact narrative copy / fragment is not added again under the same question
-    const whoItems = items.filter((item) =>
-      String(item.toEvidence('complex_problem_solving', 0.8).sourceId || '').startsWith(
-        'identity:who_are_you'
-      )
-    );
-    expect(whoItems.every((item) => !/^herausforderungen$/i.test(item.text.trim()))).toBe(true);
-    expect(
-      whoItems.every((item) => !/herausforderungen meistern und komplexe probleme lösen/i.test(item.text))
-    ).toBe(true);
-  });
-
-  it('uses profile page titles for reflection and structured evidence labels', async () => {
-    const {
-      collectReflectionEvidence,
-      collectStructuredProfileEvidence,
-    } = require('../services/careerIdentity/evidenceSources');
-
-    const reflectionItems = collectReflectionEvidence({
-      updatedAt: new Date('2026-01-10'),
-      profile: {
-        userIdentityAnswers: {
-          workEnjoyMost: 'Lösungen im Team entwickeln',
+        valuesReflection: {
+          lines: ['I care about fairness for other people'],
         },
       },
     });
-    const reflectionLabel = reflectionItems[0].toEvidence('teamwork', 0.8).label;
-    expect(reflectionLabel.de).toBe('Welche Arbeitstätigkeiten führst du am liebsten aus?');
-    expect(reflectionLabel.en).toBe('What kind of work do you enjoy doing most?');
+    const texts = items.map((item) => item.text.toLowerCase());
+    const sourceIds = items.map((item) => item.toEvidence('making_impact', 0.8).sourceId);
+
+    expect(texts.some((text) => text.includes('impact on society'))).toBe(true);
+    expect(texts.some((text) => text.includes('helping patients every day'))).toBe(true);
+    expect(texts.some((text) => text.includes('health and education'))).toBe(true);
+    expect(texts.some((text) => text.includes('explaining a route clearly'))).toBe(true);
+    expect(texts.some((text) => text.includes('quiet rooms'))).toBe(true);
+    expect(texts.some((text) => text.includes('fairness'))).toBe(true);
+    expect(texts.some((text) => text.includes('generated summary'))).toBe(false);
+    expect(texts.some((text) => text.includes('someone who helps patients'))).toBe(false);
+    expect(sourceIds.every((id) => String(id).startsWith('coaching:'))).toBe(true);
+    expect(sourceIds).toEqual(expect.arrayContaining([
+      'coaching:workEnjoyMost',
+      'coaching:topicsIndustriesInterest',
+      'coaching:naturallyGoodAt',
+      'coaching:workEnvironmentFit',
+      'coaching:workingLifeAchievement',
+      'coaching:values',
+    ]));
+  });
+
+  it('uses coaching and structured profile titles for evidence labels', async () => {
+    const {
+      collectCoachingEvidence,
+      collectStructuredProfileEvidence,
+      collectPuzzleCoolEvidence,
+    } = require('../services/careerIdentity/evidenceSources');
+
+    const coachingItems = collectCoachingEvidence({
+      updatedAt: new Date('2026-01-10'),
+      profile: {
+        userIdentityAnswers: {
+          workingLifeAchievement: 'Lösungen im Team entwickeln',
+        },
+      },
+    });
+    const coachingLabel = coachingItems[0].toEvidence('teamwork', 0.8).label;
+    expect(coachingLabel.de).toBe('Was möchtest du in deinem Berufsleben erreichen?');
+    expect(coachingLabel.en).toBe('What would you like to achieve in your working life?');
 
     const profileItems = collectStructuredProfileEvidence({
       updatedAt: new Date('2026-01-10'),
@@ -222,23 +232,159 @@ describe('evidenceProcessor', () => {
     const profileLabel = profileItems[0].toEvidence('creativity', 0.8).label;
     expect(profileLabel.de).toBe('Deine Lernziele');
     expect(profileLabel.en).toBe('Your learning goals');
+
+    const coolItems = collectPuzzleCoolEvidence({
+      puzzleJobSaves: [
+        {
+          entityType: 'studyProgram',
+          entityId: 'stud.informatik',
+          userEvaluation: 'keep',
+          title: { en: 'Computer Science', de: 'Informatik' },
+        },
+        {
+          entityType: 'apprenticeship',
+          entityId: 'appr.baker',
+          userEvaluation: 'dislike',
+          title: { en: 'Baker', de: 'Bäcker' },
+        },
+        {
+          entityType: 'role',
+          entityId: 'esco-nurse',
+          title: { en: 'Nurse', de: 'Pflegefachkraft' },
+        },
+      ],
+    }, new Set(['esco-nurse']));
+    expect(coolItems).toHaveLength(1);
+    const coolLabel = coolItems[0].toEvidence('analytical_thinking', 0.8).label;
+    expect(coolLabel.en).toBe('Study program: Computer Science');
+    expect(coolLabel.de).toBe('Studiengang: Informatik');
   });
 
-  it('changes fingerprint when profile answers change', () => {
+  it('does not treat Cool marks from ranking suggested roles as new identity evidence', () => {
+    const {
+      collectSimulationEvidence,
+      collectPuzzleCoolEvidence,
+    } = require('../services/careerIdentity/evidenceSources');
+
+    const simulationItems = collectSimulationEvidence({
+      lastSimulationResult: {
+        results: {
+          evaluationFlow: {
+            roles: [
+              {
+                id: 'sim-1',
+                escoId: 'esco-nurse',
+                userEvaluation: 'keep',
+                source: 'simulation',
+                title: 'Nurse',
+                description: 'Care for patients in a ward',
+              },
+              {
+                id: 'exploration-1',
+                escoId: 'esco-analyst',
+                userEvaluation: 'keep',
+                source: 'exploration',
+                explorationSessionId: 'sess-1',
+                title: 'Analyst',
+                description: 'Review data and write findings for a team',
+              },
+            ],
+          },
+        },
+      },
+    });
+    const texts = simulationItems.map((item) => item.text.toLowerCase());
+    expect(texts.some((text) => text.includes('patients'))).toBe(true);
+    expect(texts.some((text) => text.includes('analyst'))).toBe(false);
+
+    const coolItems = collectPuzzleCoolEvidence({
+      puzzleJobSaves: [
+        {
+          entityType: 'role',
+          entityId: 'esco-analyst',
+          userEvaluation: 'keep',
+          fromRanking: true,
+          title: { en: 'Data analyst' },
+        },
+        {
+          entityType: 'role',
+          entityId: 'esco-guide',
+          userEvaluation: 'keep',
+          title: { en: 'Tour guide in the city' },
+        },
+      ],
+    }, new Set());
+    expect(coolItems).toHaveLength(1);
+    expect(coolItems[0].text.toLowerCase()).toContain('tour guide');
+  });
+
+  it('changes fingerprint when coaching answers or cool marks change', () => {
     const base = {
       profile: {
-        userIdentityAnswers: { workEnjoyMost: 'a' },
+        userIdentityAnswers: { workEnjoyMost: 'a', workingLifeAchievement: 'impact' },
         documents: [],
       },
+      puzzleJobSaves: [],
     };
-    const changed = {
+    const earlierAnswerOnly = {
       ...base,
       profile: {
         ...base.profile,
-        userIdentityAnswers: { workEnjoyMost: 'b' },
+        userIdentityAnswers: { workEnjoyMost: 'b', workingLifeAchievement: 'impact' },
       },
     };
-    expect(computeSourceFingerprint(base)).not.toBe(computeSourceFingerprint(changed));
+    const workingLifeChanged = {
+      ...base,
+      profile: {
+        ...base.profile,
+        userIdentityAnswers: { workEnjoyMost: 'a', workingLifeAchievement: 'teach' },
+      },
+    };
+    const coolAdded = {
+      ...base,
+      puzzleJobSaves: [
+        { entityType: 'schoolform', entityId: 'gymnasium', userEvaluation: 'keep', title: { en: 'Gymnasium' } },
+      ],
+    };
+    expect(computeSourceFingerprint(base)).not.toBe(computeSourceFingerprint(earlierAnswerOnly));
+    expect(computeSourceFingerprint(base)).not.toBe(computeSourceFingerprint(workingLifeChanged));
+    expect(computeSourceFingerprint(base)).not.toBe(computeSourceFingerprint(coolAdded));
+
+    const rankingOnly = {
+      ...base,
+      puzzleJobSaves: [
+        {
+          entityType: 'role',
+          entityId: 'esco-analyst',
+          userEvaluation: 'keep',
+          fromRanking: true,
+          title: { en: 'Analyst' },
+        },
+      ],
+      lastSimulationResult: {
+        results: {
+          evaluationFlow: {
+            roles: [
+              {
+                escoId: 'esco-analyst',
+                userEvaluation: 'keep',
+                source: 'exploration',
+                explorationSessionId: 'sess-1',
+              },
+            ],
+          },
+        },
+      },
+    };
+    const withoutThoseMarks = {
+      ...base,
+      lastSimulationResult: {
+        results: { evaluationFlow: { roles: [] } },
+      },
+    };
+    expect(computeSourceFingerprint(withoutThoseMarks)).toBe(
+      computeSourceFingerprint(rankingOnly)
+    );
   });
 });
 

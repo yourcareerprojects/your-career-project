@@ -4,6 +4,7 @@ const {
   flattenRoleSkillCatalog,
   splitSkillsByType,
   shortlistSkillDomainsForCoaching,
+  shortlistLearningGoalSkills,
   resolveSelectedSkillCatalogEntries,
   buildRoleSkillSearchBundle,
 } = require('../services/careerPathSkillService');
@@ -76,6 +77,48 @@ describe('role skill search + recommendations', () => {
     expect(bundle.flatCatalog[0]._labelTokens).toEqual(expect.any(Array));
     expect(bundle.flatCatalog[0]._labelLower).toBe('data analysis');
     expect(bundle.catalogIndex.byLabel.get('data analysis')).toBeTruthy();
+  });
+
+  it('suggests next learning steps and leaves out skills the person already has', () => {
+    const catalog = flattenRoleSkillCatalog({
+      requiredSkills: [
+        { key: 'javascript', label: 'JavaScript' },
+        { key: 'python', label: 'Python' },
+        { key: 'project_management', label: 'Project Management' },
+        { key: 'agile_project_management', label: 'Agile Project Management' },
+        { key: 'regulatory_affairs', label: 'Regulatory Affairs' },
+        { key: 'mathematics_instruction', label: 'Mathematics Instruction' },
+        { key: 'advanced_mathematics_instruction', label: 'Advanced Mathematics Instruction' },
+      ],
+      optionalSkills: [],
+    });
+    const suggestions = shortlistLearningGoalSkills(catalog, {
+      contextTexts: [
+        'employed',
+        'bachelors',
+        'Move into product leadership',
+        'Regulatory Affairs',
+        'Own the product roadmap',
+      ],
+      ownedLabels: ['JavaScript', 'Python', 'Project Management', 'Mathematics Instruction'],
+      anchorLabels: ['Project Management'],
+      limit: 5,
+    });
+    const labels = suggestions.map((item) => item.label);
+    expect(labels).not.toEqual(expect.arrayContaining([
+      'JavaScript',
+      'Python',
+      'Project Management',
+      'Mathematics Instruction',
+    ]));
+    expect(labels[0]).toBe('Agile Project Management');
+    expect(labels).toContain('Regulatory Affairs');
+    expect(labels).not.toContain('Advanced Mathematics Instruction');
+  });
+
+  it('returns no learning goals when there is no profile to match', () => {
+    const catalog = flattenRoleSkillCatalog(CATALOG);
+    expect(shortlistLearningGoalSkills(catalog, { contextTexts: [], ownedLabels: [], limit: 5 })).toEqual([]);
   });
 
   it('shortlist skips unrelated catalog entries without scoring them', () => {

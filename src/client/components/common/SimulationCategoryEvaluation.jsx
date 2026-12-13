@@ -13,6 +13,7 @@ import {
   useTheme,
 } from '@mui/material';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
+import RemoveCircleOutlineIcon from '@mui/icons-material/RemoveCircleOutline';
 import RouteIcon from '@mui/icons-material/Route';
 import ThumbUpAltOutlinedIcon from '@mui/icons-material/ThumbUpAltOutlined';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
@@ -30,7 +31,7 @@ import {
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   getEvaluationVisibleSlotCount,
@@ -46,10 +47,6 @@ import {
 } from '../../utils/combinedRankingRoleAccent';
 import { getCategoryColors, rankingPuzzleCategory } from '../careerPuzzle/puzzleVisuals';
 import { PATH_ACTION_BTN_SX } from '../careerPuzzle/PuzzleCoolButton';
-import {
-  MOBILE_APP_BAR_HEIGHT_PX,
-  MOBILE_IDEA_BAR_HEIGHT_PX,
-} from './AddToPuzzleJob';
 import { getCareerStepMatchScorePercent } from '../../utils/careerStepMatchScore';
 import { getRoleTitleForLocale, getRoleTitleEnglishForMatch } from '../../utils/roleTitleDisplay';
 import { storeSimulationResultDetails } from '../../utils/simulationResultSessionStore';
@@ -59,7 +56,8 @@ import { degreeLevelLabel, titleWithDegree } from '../careerPuzzle/studyProgramT
 import { catalogRankingEvaluation, puzzleSaveKey } from '../../utils/puzzleJobSaves';
 import RoleEvaluationActionButtons from './RoleEvaluationActionButtons';
 import localizedContentService from '../../utils/localizedContentService';
-import { CareerStepRoleInlineBody, RoleFitPreparingPlaceholder } from './CareerStepRoleSections';
+import { CareerStepRoleInlineBody, formatSeniorityChipLabel, RoleFitPreparingPlaceholder } from './CareerStepRoleSections';
+import { WRAP_CHIP_LABEL_SX } from '../../constants/iconChipStyles';
 import PuzzlePieceDetailDialog from '../careerPuzzle/PuzzlePieceDetailDialog';
 import { useEvalActionNudge } from '../../hooks/useEvalActionNudge';
 import { useRoleFitExplanation } from '../../hooks/useRoleFitExplanation';
@@ -117,7 +115,7 @@ const swipeCueTextShadowSx = (theme) =>
  * Single-row layout once the card is wide enough to keep the title readable.
  * A 768px window still shows the nav drawer, so the card itself is the measure.
  */
-const RANK_CARD_DESKTOP = '@container rank-card (min-width: 560px)';
+const RANK_CARD_DESKTOP = '@media (min-width: 768px)';
 
 /** Same shape as the path-page actions. Content-sized so the filled button stays the one emphasis. */
 const rankCardActionBtnSx = {
@@ -243,6 +241,7 @@ export function RoleEvaluationCard({
   getButtonNudgeSx,
   nudgeInteractionHandlers,
   inlineDetails = false,
+  showRoleWhileFitLoads = false,
   stickyTop = LAYOUT_APP_BAR_HEIGHT_PX,
   simulationIdForCards = null,
   onSwipeExitStart,
@@ -453,14 +452,18 @@ export function RoleEvaluationCard({
         ? 'left'
         : null);
 
-  if (inlineDetails && !roleFitSettled) {
+  if (inlineDetails && !showRoleWhileFitLoads && !roleFitSettled) {
     return <RoleFitPreparingPlaceholder />;
   }
+
+  const occupationColor = getCategoryColors('occupation').accent;
+  const seniorityLabel = formatSeniorityChipLabel(role?.seniority);
 
   const inlineDetailsBlock = inlineDetails ? (
     <CareerStepRoleInlineBody
       stepDetails={role}
       simulationScopeId={simulationScopeId}
+      plain
     />
   ) : null;
 
@@ -697,24 +700,33 @@ export function RoleEvaluationCard({
         >
       <Card
         ref={cardRef}
-        variant="outlined"
+        variant={useStickyCardLayout ? 'elevation' : 'outlined'}
         elevation={0}
         sx={(theme) => ({
           position: 'relative',
-          borderStyle: 'solid',
-          borderWidth: useStickyCardLayout
-            ? `0 1px 1px 6px`
-            : `${CARD_ACCENT_TOP_BORDER_PX}px 1px 1px 6px`,
-          borderColor: `${accentColor} ${theme.palette.divider} ${theme.palette.divider} ${accentColor}`,
-          borderRadius: 2,
-          boxShadow: theme.shadows[1],
-          bgcolor: 'background.paper',
+          ...(useStickyCardLayout
+            ? {
+                border: 'none',
+                borderRadius: 0,
+                boxShadow: 'none',
+                bgcolor: 'transparent',
+              }
+            : {
+                borderStyle: 'solid',
+                borderWidth: `${CARD_ACCENT_TOP_BORDER_PX}px 1px 1px 6px`,
+                borderColor: `${accentColor} ${theme.palette.divider} ${theme.palette.divider} ${accentColor}`,
+                borderRadius: 2,
+                boxShadow: theme.shadows[1],
+                bgcolor: 'background.paper',
+              }),
           minHeight: inlineDetails ? undefined : 300,
           display: 'flex',
           flexDirection: 'column',
           height: inlineDetails ? 'auto' : '100%',
           overflow: 'visible',
-          cursor: enableSwipe ? (swipe.dragging ? 'grabbing' : 'grab') : 'auto',
+          cursor: enableSwipe
+            ? (swipe.dragging ? 'grabbing' : (useStickyCardLayout ? 'auto' : 'grab'))
+            : 'auto',
         })}
       >
         <CardContent
@@ -723,11 +735,10 @@ export function RoleEvaluationCard({
             flexDirection: 'column',
             flexGrow: 1,
             justifyContent: inlineDetails ? 'flex-start' : 'space-between',
-            gap: inlineDetails && !useStickyCardLayout ? 2 : 0,
+            gap: 0,
             overflow: 'visible',
-            p: 2,
-            pt: useStickyCardLayout ? 0 : 2,
-            '&:last-child': { pb: 2 },
+            p: useStickyCardLayout ? 0 : 2,
+            '&:last-child': { pb: useStickyCardLayout ? 0 : 2 },
           }}
         >
           {useStickyCardLayout ? (
@@ -739,31 +750,50 @@ export function RoleEvaluationCard({
                   top: `${stickyTop}px`,
                   zIndex: 2,
                   bgcolor: 'background.paper',
-                  borderBottom: '1px solid',
-                  borderColor: 'divider',
-                  mx: -2,
-                  px: 2,
-                  pt: 0,
                   pb: 1.5,
                 }}
               >
-                <Box
-                  aria-hidden
-                  sx={{
-                    height: CARD_ACCENT_TOP_BORDER_PX,
-                    bgcolor: accentColor,
-                    mx: -2,
-                    mb: 0.5,
-                    borderTopLeftRadius: 2,
-                    borderTopRightRadius: 2,
-                  }}
-                />
-                {titleRow}
-                <Box sx={{ mt: 1 }}>{evaluationActionBlock}</Box>
+                <Typography
+                  variant="h5"
+                  component="h2"
+                  sx={{ fontWeight: 700, wordBreak: 'break-word', lineHeight: 1.25 }}
+                >
+                  {roleTitle}
+                </Typography>
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 2 }}>
+                  <Chip
+                    label={t('careerPuzzle.categories.occupation')}
+                    sx={{
+                      fontWeight: 600,
+                      bgcolor: occupationColor,
+                      color: '#fff',
+                      '&:hover': { bgcolor: occupationColor },
+                      ...WRAP_CHIP_LABEL_SX,
+                    }}
+                  />
+                  {seniorityLabel ? (
+                    <Chip label={seniorityLabel} variant="outlined" sx={WRAP_CHIP_LABEL_SX} />
+                  ) : null}
+                </Box>
               </Box>
-              <Box sx={{ pt: 1.5 }}>
-                {cardBodyContent}
-                {scrollableEvaluationContent}
+              <Box sx={{ mt: 1.5 }}>
+                {inlineDetailsBlock}
+              </Box>
+              <Box
+                sx={{
+                  position: 'sticky',
+                  bottom: 0,
+                  zIndex: 2,
+                  mt: 3,
+                  pt: 2,
+                  pb: 0,
+                  bgcolor: 'background.paper',
+                  borderTop: '1px solid',
+                  borderColor: 'divider',
+                  boxShadow: (theme) => `0 -24px 0 ${theme.palette.background.paper}`,
+                }}
+              >
+                {evaluationActionBlock}
               </Box>
             </>
           ) : (
@@ -916,8 +946,6 @@ function RankingListCard({
   return (
     <Box
       sx={{
-        containerType: 'inline-size',
-        containerName: 'rank-card',
         width: '100%',
         minWidth: 0,
         maxWidth: '100%',
@@ -1089,6 +1117,7 @@ function RankingListCard({
                   variant="outlined"
                   color="inherit"
                   size="small"
+                  startIcon={<RemoveCircleOutlineIcon sx={{ fontSize: '1rem' }} />}
                   onClick={onRemove}
                   sx={rankCardActionBtnSx}
                 >
@@ -1196,14 +1225,19 @@ function RankColumn({
   expandToken = 0,
   expandTokenReady = true,
   suppressAutoOpen = false,
+  forceExpand = false,
 }) {
   const { t } = useTranslation('dashboard');
-  const [collapsed, setCollapsed] = useState(defaultCollapsed);
+  const [collapsed, setCollapsed] = useState(defaultCollapsed && !forceExpand);
   const expandTokenRef = useRef(expandToken);
   const expandBaselineSetRef = useRef(expandTokenReady);
   useEffect(() => {
+    if (forceExpand) setCollapsed(false);
+  }, [forceExpand]);
+  useEffect(() => {
     // The first count after data is ready is the page-entry baseline. Growing past
-    // that still opens the group; arriving with existing items does not.
+    // that still opens the group. Catalog rows already in that count are roles the
+    // person added, so the group opens instead of hiding them.
     // A drop sets suppressAutoOpen so that growth only updates the count.
     if (!expandTokenReady) {
       expandTokenRef.current = expandToken;
@@ -1212,6 +1246,7 @@ function RankColumn({
     if (!expandBaselineSetRef.current) {
       expandBaselineSetRef.current = true;
       expandTokenRef.current = expandToken;
+      if (expandToken > 0) setCollapsed(false);
       return;
     }
     // A drop into a closed group updates the count without opening it.
@@ -1333,6 +1368,7 @@ export function RankedGroupsView({
   onRemoveRankedRole,
   puzzleCategoryColors = false,
   catalogSeenReady = true,
+  expandRankGroups = false,
 }) {
   const { t, i18n } = useTranslation('dashboard');
   const [activeId, setActiveId] = useState(null);
@@ -1371,14 +1407,14 @@ export function RankedGroupsView({
     setRoleDetailRow(null);
   };
 
-  const openStepDetails = (role, row = null) => {
+  const openStepDetails = useCallback((role, row = null) => {
     if (typeof onOpenStepDetails === 'function') {
       onOpenStepDetails(role);
       return;
     }
     setRoleDetail(role || null);
     setRoleDetailRow(row);
-  };
+  }, [onOpenStepDetails]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -1635,6 +1671,7 @@ export function RankedGroupsView({
           expandToken={catalogByGroup.skip.length}
           expandTokenReady={catalogSeenReady}
           suppressAutoOpen={Object.values(placedGroup).includes('skip')}
+          forceExpand={expandRankGroups}
         >
           {renderGroupItems('skip')}
         </RankColumn>
@@ -1648,6 +1685,7 @@ export function RankedGroupsView({
           expandToken={catalogByGroup.dislike.length}
           expandTokenReady={catalogSeenReady}
           suppressAutoOpen={Object.values(placedGroup).includes('dislike')}
+          forceExpand={expandRankGroups}
         >
           {renderGroupItems('dislike')}
         </RankColumn>
@@ -1770,11 +1808,7 @@ export default function SimulationCategoryEvaluation({
 }) {
   const { t } = useTranslation('dashboard');
   const theme = useTheme();
-  const location = useLocation();
   const isMobileViewport = useMediaQuery(theme.breakpoints.down('sm'));
-  const ideaBarStickyTop = isMobileViewport && location.pathname === '/puzzle-job'
-    ? MOBILE_APP_BAR_HEIGHT_PX + MOBILE_IDEA_BAR_HEIGHT_PX
-    : undefined;
   const visibleSlotCount = getEvaluationVisibleSlotCount(isMobileViewport);
   const pending = useMemo(() => roles.filter((r) => r.userEvaluation == null), [roles]);
   const cardsToShow = useMemo(() => {
@@ -1824,7 +1858,6 @@ export default function SimulationCategoryEvaluation({
         getButtonNudgeSx={evalNudge.getButtonNudgeSx}
         nudgeInteractionHandlers={evalNudge.interactionHandlers}
         inlineDetails={useEvalStickyLayout}
-        stickyTop={ideaBarStickyTop}
         simulationIdForCards={simulationIdForCards}
         swipeHandoffToParent={swipeHandoff && interactive}
         onSwipeExitStart={(payload) => handleSwipeExitStart(role, payload)}
@@ -1839,7 +1872,6 @@ export default function SimulationCategoryEvaluation({
       evalNudge.interactionHandlers,
       guardedNavigate,
       handleSwipeExitStart,
-      ideaBarStickyTop,
       isViewingSavedSimulation,
       onEvaluate,
       savedSimulationId,

@@ -25,9 +25,6 @@ import {
   useCoachingChatAutoScroll,
 } from '../../hooks/useCoachingChatAutoScroll';
 import { getProfileApiLangQuery } from '../../utils/profileApiLangQuery';
-import IndustrySectorPicker from './IndustrySectorPicker';
-import IndustrySectorChip from './IndustrySectorChip';
-import { normalizeIndustryDomains } from '../../../constants/industries';
 import {
   TOPIC_COUNT,
   formatInterestTopicsAsText,
@@ -67,11 +64,10 @@ function normalizeListDrafts(drafts, targetCount) {
 }
 
 /**
- * Summary panel with editable interest topics and industries.
+ * Summary panel with editable interest topics.
  */
 export function TopicsIndustriesSummaryPanel({
   interestTopics = [],
-  industries = [],
   onSummaryChange,
   onUserEdited,
   onEditingChange,
@@ -79,7 +75,6 @@ export function TopicsIndustriesSummaryPanel({
   showConfirm = false,
   confirmCta,
   onConfirm,
-  lang = 'en',
   onRestartChat,
   initialEditing = false,
 }) {
@@ -88,11 +83,6 @@ export function TopicsIndustriesSummaryPanel({
   const [topicDrafts, setTopicDrafts] = useState(() => (
     initialEditing
       ? normalizeListDrafts(interestTopics.length > 0 ? interestTopics : [], TOPIC_COUNT)
-      : []
-  ));
-  const [industryDrafts, setIndustryDrafts] = useState(() => (
-    initialEditing
-      ? (industries.length > 0 ? [...industries] : [])
       : []
   ));
 
@@ -104,45 +94,24 @@ export function TopicsIndustriesSummaryPanel({
 
   const startEditing = () => {
     setTopicDrafts(normalizeListDrafts(interestTopics.length > 0 ? interestTopics : [], TOPIC_COUNT));
-    setIndustryDrafts(industries.length > 0 ? [...industries] : []);
     setEditing(true);
   };
 
   const cancelEditing = () => {
     setEditing(false);
     setTopicDrafts([]);
-    setIndustryDrafts([]);
   };
 
   const saveEditing = () => {
     const cleanedTopics = topicDrafts.map((item) => String(item || '').trim()).filter(Boolean);
-    const cleanedIndustries = normalizeIndustryDomains(
-      industryDrafts.map((item) => String(item || '').trim()).filter(Boolean),
-      { keepUnknown: false }
-    );
-    if (cleanedTopics.length === 0 || cleanedIndustries.length === 0) return;
-    onSummaryChange?.({ interestTopics: cleanedTopics, industries: cleanedIndustries });
+    if (cleanedTopics.length === 0) return;
+    onSummaryChange?.({ interestTopics: cleanedTopics });
     onUserEdited?.();
     setEditing(false);
     setTopicDrafts([]);
-    setIndustryDrafts([]);
   };
 
-  const renderList = (items, drafts, setDrafts, label, { industries: isIndustries = false } = {}) => {
-    if (editing && isIndustries) {
-      return (
-        <Box sx={{ mb: 2 }}>
-          <IndustrySectorPicker
-            value={drafts.filter(Boolean)}
-            onChange={(nextIndustries) => setDrafts(nextIndustries)}
-            lang={lang}
-            label={label}
-            maxItems={5}
-          />
-        </Box>
-      );
-    }
-
+  const renderList = (items, drafts, setDrafts, label) => {
     if (editing) {
       return (
         <Box sx={{ mb: 2 }}>
@@ -171,20 +140,6 @@ export function TopicsIndustriesSummaryPanel({
       );
     }
     if (items.length === 0) return null;
-    if (isIndustries) {
-      return (
-        <Box sx={{ mb: 1.5 }}>
-          <Typography variant="subtitle2" sx={{ mb: 0.75 }}>
-            {label}
-          </Typography>
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
-            {items.map((item, idx) => (
-              <IndustrySectorChip key={`${label}-${idx}-${item}`} value={item} lang={lang} />
-            ))}
-          </Box>
-        </Box>
-      );
-    }
     return (
       <Box sx={{ mb: 1.5 }}>
         <Typography variant="subtitle2" sx={{ mb: 0.75 }}>
@@ -222,13 +177,6 @@ export function TopicsIndustriesSummaryPanel({
           setTopicDrafts,
           t('topicsIndustriesCoaching.summary.interestTopicsHeading')
         )}
-        {renderList(
-          industries,
-          industryDrafts,
-          setIndustryDrafts,
-          t('documentUpload.review.goodAtCategories.domains', { ns: 'onboarding' }),
-          { industries: true }
-        )}
       </Paper>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
         {canEdit && !editing ? (
@@ -258,7 +206,7 @@ export function TopicsIndustriesSummaryPanel({
             size="small"
             variant="contained"
             onClick={onConfirm}
-            disabled={interestTopics.length === 0 || industries.length === 0}
+            disabled={interestTopics.length === 0}
           >
             {confirmCta}
           </Button>
@@ -432,11 +380,9 @@ const TopicsIndustriesCoaching = ({
 
   const handleConfirmSummary = useCallback(() => {
     const cleanedTopics = interestTopics.map((item) => String(item || '').trim()).filter(Boolean);
-    const cleanedIndustries = industries.map((item) => String(item || '').trim()).filter(Boolean);
-    if (cleanedTopics.length === 0 || cleanedIndustries.length === 0) return;
-    const summary = { interestTopics: cleanedTopics, industries: cleanedIndustries };
-    onComplete(summary, { userEdited });
-  }, [interestTopics, industries, onComplete, userEdited]);
+    if (cleanedTopics.length === 0) return;
+    onComplete({ interestTopics: cleanedTopics }, { userEdited });
+  }, [interestTopics, onComplete, userEdited]);
 
   const handleRestartChat = useCallback(() => {
     bootstrapStartedRef.current = false;
@@ -459,15 +405,14 @@ const TopicsIndustriesCoaching = ({
       onSummaryFooterStateChange({ canConfirm: false, isEditing: false, hasSummary: false });
       return undefined;
     }
-    const hasSummary = interestTopics.some((item) => String(item || '').trim())
-      && industries.some((item) => String(item || '').trim());
+    const hasSummary = interestTopics.some((item) => String(item || '').trim());
     onSummaryFooterStateChange({
       canConfirm: true,
       isEditing: summaryEditing,
       hasSummary,
     });
     return undefined;
-  }, [phase, interestTopics, industries, summaryEditing, onSummaryFooterStateChange]);
+  }, [phase, interestTopics, summaryEditing, onSummaryFooterStateChange]);
 
   useEffect(() => () => {
     onSummaryFooterStateChange?.({ canConfirm: false, isEditing: false, hasSummary: false });
@@ -483,10 +428,8 @@ const TopicsIndustriesCoaching = ({
     return (
       <TopicsIndustriesSummaryPanel
         interestTopics={interestTopics}
-        industries={industries}
-        onSummaryChange={({ interestTopics: nextTopics, industries: nextIndustries }) => {
+        onSummaryChange={({ interestTopics: nextTopics }) => {
           setInterestTopics(nextTopics);
-          setIndustries(nextIndustries);
         }}
         onUserEdited={() => setUserEdited(true)}
         onEditingChange={setSummaryEditing}
@@ -498,7 +441,7 @@ const TopicsIndustriesCoaching = ({
         onConfirm={handleConfirmSummary}
         lang={coachingLang}
         onRestartChat={handleRestartChat}
-        initialEditing={manualEntry && interestTopics.length === 0 && industries.length === 0}
+        initialEditing={manualEntry && interestTopics.length === 0}
       />
     );
   }

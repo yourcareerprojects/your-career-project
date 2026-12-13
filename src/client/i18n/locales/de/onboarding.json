@@ -1,10 +1,23 @@
 {
   "identityQuestions": {
+    "desiredWork": "Welche Arbeit möchtest du den Großteil deiner Tage machen?",
     "workEnjoyMost": "Welche Arbeitstätigkeiten führst du am liebsten aus?",
     "topicsIndustriesInterest": "Welche Themen interessieren dich am meisten?",
     "naturallyGoodAt": "Worin bist du von Natur aus gut oder fühlst dich besonders sicher?",
     "workEnvironmentFit": "Welche Art Arbeitsumfeld oder Arbeitsweise passt am besten zu dir?",
     "workingLifeAchievement": "Was möchtest du in deinem Berufsleben erreichen?"
+  },
+  "desiredWorkCoaching": {
+    "chat": {
+      "intro": "Ein kurzes Coaching hilft dir, die Arbeit zu beschreiben, die du den Großteil deiner Tage machen möchtest. Drei Fragen schauen auf die Tätigkeiten und ihr Ergebnis, worum die Arbeit geht, und wie ein guter Tag abläuft."
+    },
+    "summary": {
+      "confirmCta": "Diese Beschreibung verwenden"
+    },
+    "errors": {
+      "completeCoachingFirst": "Beende den Coaching-Chat oder trage die Beschreibung von Hand ein, bevor du weitergehst.",
+      "saveFailed": "Die Beschreibung konnte nicht gespeichert werden. Bitte versuche es erneut."
+    }
   },
   "login": {
     "title": "Anmelden",
@@ -119,15 +132,16 @@
       "resumeDescription": "Du hast gespeicherten Fortschritt ab Schritt {{step}} von {{total}}. Du kannst dort weitermachen, wo du aufgehört hast.",
       "resumeCta": "Profilbearbeitung fortsetzen",
       "discardSavedCta": "Gespeicherten Fortschritt verwerfen",
+      "discardFailed": "Der gespeicherte Fortschritt konnte nicht entfernt werden. Bitte versuche es erneut.",
       "discardConfirm": {
         "title": "Gespeicherten Fortschritt verwerfen?",
-        "description": "Dein gespeicherter Profil-Fortschritt wird dauerhaft von diesem Gerät gelöscht. Das kann nicht rückgängig gemacht werden.",
+        "description": "Dein gespeicherter Profil-Fortschritt wird dauerhaft gelöscht, einschließlich deines Berufspuzzles und der Arbeit, die du den Großteil deiner Tage machen möchtest. Das kann nicht rückgängig gemacht werden.",
         "keepSavedCta": "Gespeicherten Fortschritt behalten",
         "confirmCta": "Fortschritt verwerfen"
       },
       "startOverConfirm": {
         "title": "Neue Profilbearbeitung starten?",
-        "description": "Wenn du neu startest, wird dein gespeicherter Fortschritt ersetzt. Das kann nicht rückgängig gemacht werden.",
+        "description": "Wenn du neu startest, wird dein gespeicherter Fortschritt ersetzt, einschließlich deines Berufspuzzles und der Arbeit, die du den Großteil deiner Tage machen möchtest. Das kann nicht rückgängig gemacht werden.",
         "keepSavedCta": "Gespeicherten Fortschritt behalten",
         "startFreshCta": "Neu starten"
       },
@@ -138,7 +152,10 @@
         "continueCta": "Weiter",
         "continueWithoutCvCta": "Ohne Lebenslauf fortfahren",
         "extractionWait": "Wir lesen deinen Lebenslauf. Das kann einen Moment dauern.",
-        "uploadedFile": "Hochgeladener Lebenslauf: {{fileName}}"
+        "uploadedFile": "Hochgeladener Lebenslauf: {{fileName}}",
+        "preparingProfile": "Dein Profil wird für die nächsten Schritte vorbereitet…",
+        "profileReady": "Dein Profil ist bereit. Du kannst jetzt auf Weiter klicken.",
+        "profilePrepFailed": "Die Profilvorbereitung konnte nicht abgeschlossen werden. Du kannst trotzdem fortfahren."
       }
     },
     "cvUpload": {
@@ -288,6 +305,40 @@
       "completeCoachingFirst": "Bitte schließe zuerst den Coaching-Chat zu deinen Berufszielen ab."
     }
   },
+  "profilePathStep": {
+    "loading": "Dein Profilpfad wird aus dem Lebenslauf aufgebaut…",
+    "intro": "Diese Schritte sind dein Profilpfad, derselbe wie auf PuzzlePATH. Wo eine Schule, ein Studium oder eine Rolle aus deinem Lebenslauf im Katalog vorkommt, ist sie schon eingetragen. Bearbeite einen Schritt, entferne einen oder füge einen hinzu."
+  },
+  "strengthsSelection": {
+    "intro": "Wähle die Stärken, die beschreiben, wie du arbeitest. Suche nach Stärken oder wähle aus den Vorschlägen unten.",
+    "loading": "Stärken werden geladen…",
+    "searchPlaceholder": "Stärken suchen…",
+    "searchResultsTitle": "Suchergebnisse",
+    "recommendationsTitle": "Vorschläge für dich",
+    "recommendationsHint": "Die Vorschläge basieren auf deinem Lebenslauf, deinem Profilpfad und dem, was du schon angegeben hast.",
+    "selectedTitle": "Deine Auswahl",
+    "noSearchResults": "Keine passenden Stärken. Versuche einen anderen Suchbegriff.",
+    "noRecommendations": "Noch keine Vorschläge verfügbar. Nutze die Suche, um Stärken zu finden.",
+    "selectedCount": "{{count}} von {{max}} ausgewählt",
+    "errors": {
+      "selectAtLeastOne": "Bitte wähle mindestens eine Stärke aus.",
+      "loadFailed": "Stärken konnten nicht geladen werden. Bitte versuche es erneut."
+    }
+  },
+  "domainsSelection": {
+    "intro": "Wähle die Branchen, in denen du arbeiten möchtest. Suche nach einer Branche oder wähle aus den Vorschlägen unten.",
+    "searchPlaceholder": "Branchen suchen…",
+    "searchResultsTitle": "Suchergebnisse",
+    "recommendationsTitle": "Deine Vorschläge",
+    "recommendationsHint": "Alle Branchen, nach Kategorien geordnet.",
+    "selectedTitle": "Deine Auswahl",
+    "noSearchResults": "Keine passenden Branchen. Versuche einen anderen Suchbegriff.",
+    "noRecommendations": "Noch keine Vorschläge verfügbar. Nutze die Suche, um Branchen zu finden.",
+    "selectedCount": "{{count}} von {{max}} ausgewählt",
+    "errors": {
+      "selectAtLeastOne": "Bitte wähle mindestens eine Branche aus."
+    }
+  },
   "skillSelection": {
     "title": "Deine Fähigkeiten",
     "dialogTitle": "Fähigkeiten auswählen",
@@ -316,13 +367,13 @@
     "title": "Fähigkeiten, die du lernen möchtest",
     "dialogTitle": "Lernziele auswählen",
     "addButton": "Lernziel hinzufügen",
-    "intro": "Suche nach Fähigkeiten, die du entwickeln möchtest, oder wähle aus den Vorschlägen unten.",
+    "intro": "Diese Vorschläge sind nächste Fähigkeiten, die zu deinem Profil passen. Behalte, was du lernen möchtest, oder suche weitere.",
     "loading": "Fähigkeiten werden geladen…",
     "searchPlaceholder": "Fähigkeiten suchen…",
     "searchHint": "Gib mindestens 2 Zeichen ein, um alle Fähigkeiten zu durchsuchen, oder wähle aus den Vorschlägen unten.",
     "searchResultsTitle": "Suchergebnisse",
     "recommendationsTitle": "Vorschläge für dich",
-    "recommendationsHint": "Die Vorschläge basieren auf deinem Profil und deinen Coaching-Antworten.",
+    "recommendationsHint": "Die Vorschläge sind nächste Lernschritte, die zu deinem Profil passen.",
     "selectedTitle": "Deine Auswahl",
     "dialogSelectionHint": "Deine Auswahl",
     "noSearchResults": "Keine Fähigkeiten passen zu deiner Suche.",
@@ -550,7 +601,6 @@
     },
     "notProvided": "Nicht angegeben",
     "careerPath": {
-      "description": "Dieselben Schritte wie auf PuzzlePATH. Eine Änderung an einem der beiden Orte aktualisiert den anderen.",
       "openPuzzle": "PuzzlePATH öffnen"
     },
     "errors": {
@@ -636,7 +686,7 @@
       "identity": "Wer bist du?",
       "goodAt": "Was kannst du gut?",
       "experience": "Wie viel Erfahrung hast du?",
-      "careerPath": "Dein Profilpfad"
+      "careerPath": "Dein Berufspuzzle"
     },
       "displayMode": {
       "bullets": "Deine Antworten",

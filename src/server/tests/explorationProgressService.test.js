@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const CareerIdentityProfile = require('../models/CareerIdentityProfile');
 const IdentityExplorationSession = require('../models/IdentityExplorationSession');
 const { saveSnapshot } = require('../services/careerIdentity/snapshotService');
+const { EXPLORATION_MEANINGFUL_CHANGE_SCORE } = require('../../constants/explorationPresentationConfig');
 const {
   getIdentityExplorationProgress,
   resolveExplorationProgressPhase,
@@ -33,9 +34,9 @@ describe('explorationProgressService', () => {
       phase: 'accumulating',
       changeScore: 0,
       cappedChangeScore: 0,
-      threshold: 5,
+      threshold: EXPLORATION_MEANINGFUL_CHANGE_SCORE,
       progressPercent: 0,
-      remainingScore: 5,
+      remainingScore: EXPLORATION_MEANINGFUL_CHANGE_SCORE,
       isReady: false,
       reasons: [],
       baselineCapturedAt: null,
@@ -61,13 +62,15 @@ describe('explorationProgressService', () => {
     );
 
     expect(progress.hasBaseline).toBe(true);
-    expect(progress.phase).toBe('ready');
-    expect(progress.isReady).toBe(true);
-    expect(progress.threshold).toBe(5);
-    expect(progress.changeScore).toBeGreaterThanOrEqual(5);
-    expect(progress.cappedChangeScore).toBe(5);
-    expect(progress.progressPercent).toBe(100);
-    expect(progress.remainingScore).toBe(0);
+    expect(progress.phase).toBe('accumulating');
+    expect(progress.isReady).toBe(false);
+    expect(progress.threshold).toBe(EXPLORATION_MEANINGFUL_CHANGE_SCORE);
+    expect(progress.changeScore).toBeGreaterThan(0);
+    expect(progress.changeScore).toBeLessThan(EXPLORATION_MEANINGFUL_CHANGE_SCORE);
+    expect(progress.cappedChangeScore).toBe(progress.changeScore);
+    expect(progress.progressPercent).toBeGreaterThan(0);
+    expect(progress.progressPercent).toBeLessThan(100);
+    expect(progress.remainingScore).toBeGreaterThan(0);
     expect(progress.reasons.length).toBeGreaterThan(0);
     expect(progress.baselineCapturedAt).toBeTruthy();
   });
@@ -89,11 +92,35 @@ describe('explorationProgressService', () => {
       { language: 'en' }
     );
 
-    expect(progress.changeScore).toBeGreaterThan(5);
-    expect(progress.cappedChangeScore).toBe(5);
+    expect(progress.changeScore).toBeGreaterThan(EXPLORATION_MEANINGFUL_CHANGE_SCORE);
+    expect(progress.cappedChangeScore).toBe(EXPLORATION_MEANINGFUL_CHANGE_SCORE);
     expect(progress.progressPercent).toBe(100);
     expect(progress.remainingScore).toBe(0);
     expect(progress.phase).toBe('ready');
+  });
+
+  it('keeps the bar full while unread roles are waiting, even if the baseline already reset', async () => {
+    const pieces = [
+      piece('leadership', 0.7, 'leadership', 'confirmed'),
+      piece('teamwork', 0.45, 'social_orientation', 'emerging'),
+    ];
+    await saveSnapshot(userId, pieces);
+
+    const progress = await getIdentityExplorationProgress(
+      userId,
+      {
+        nodes: [
+          { id: 'leadership', category: 'leadership', confidence: 0.7, layer: 'confirmed' },
+          { id: 'teamwork', category: 'social_orientation', confidence: 0.45, layer: 'emerging' },
+        ],
+      },
+      { language: 'en', hasUnreadExploration: true }
+    );
+
+    expect(progress.phase).toBe('delivered');
+    expect(progress.changeScore).toBe(0);
+    expect(progress.progressPercent).toBe(100);
+    expect(progress.remainingScore).toBe(0);
   });
 
   it('uses delivered phase when unread exploration is available', () => {

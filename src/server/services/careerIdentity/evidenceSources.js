@@ -8,30 +8,34 @@ const {
   localized,
   textBlob,
   localizedTitles,
-  pickLocalizedString,
   narrativeItems,
   splitEvidenceChunks,
   extractCvEvidenceTexts,
   isJunkEvidenceText,
   normalizeEvidenceText,
-  isTextCoveredByExisting,
 } = require('./evidenceTextUtils');
 const {
   weightReflection,
-  weightWhoAreYou,
   weightStructuredProfile,
   weightCv,
   weightSimulation,
 } = require('./evidenceWeighting');
+const { normalizeDesiredWorkReflectionLines } = require('../../../constants/desiredWorkReflection');
+const { normalizeValuesReflectionLines } = require('../../../constants/valuesReflection');
+const { normalizeLearningReflectionLines } = require('../../../constants/learningReflection');
+const { normalizeFutureLifeReflectionLines } = require('../../../constants/futureLifeReflection');
+const { normalizeRoleModelReflectionLines } = require('../../../constants/roleModelReflection');
+const { normalizeSlowdownReflectionLines } = require('../../../constants/slowdownReflection');
 const {
   explainReflectionEvidence,
-  explainWhoAreYouEvidence,
   explainStructuredProfileEvidence,
   explainCvEvidence,
   explainSimulationEvidence,
+  explainCoolEvidence,
 } = require('./evidenceExplanations');
 const {
   getEvaluationFlow,
+  isExplorationRankingRole,
   listEvaluationFlowRoles,
 } = require('../../utils/evaluationFlowRoles');
 
@@ -45,15 +49,17 @@ function evidenceRecord(fields, matchStrength) {
 /**
  * @typedef {Object} TextEvidenceItem
  * @property {string} text - Plain text passed to semantic matching
- * @property {string} sourceType - reflection | profile | cv | career | simulation
+ * @property {string} sourceType - coaching | profile | cv | simulation | cool
  * @property {(traitId: string, strength: number) => object} toEvidence
  */
 
 /**
- * Labels match profile page titles (onboarding identityQuestions + profilePage.structuredInfo).
- * CV and saved-role labels are intentionally separate.
+ * Coaching answers that feed identity traits.
+ * All five identity answers are sources. The line coachings that follow them
+ * (desired work, values, learning, future life, role models, slowdown) are too.
+ * The generated "who are you" summary is not a source.
  */
-const REFLECTION_FIELDS = [
+const IDENTITY_ANSWER_COACHINGS = [
   {
     key: 'workEnjoyMost',
     en: 'What kind of work do you enjoy doing most?',
@@ -81,7 +87,63 @@ const REFLECTION_FIELDS = [
   },
 ];
 
-const PROFILE_SECTION_WHO_ARE_YOU = localized('Who are you?', 'Wer bist du?');
+const WORKING_LIFE_COACHING = IDENTITY_ANSWER_COACHINGS.find(
+  (coaching) => coaching.key === 'workingLifeAchievement'
+);
+
+const LINE_COACHINGS = [
+  {
+    key: 'desiredWork',
+    profileKey: 'desiredWorkReflection',
+    normalize: normalizeDesiredWorkReflectionLines,
+    en: 'What work do you want to spend your days doing?',
+    de: 'Welche Arbeit möchtest du den Großteil deiner Tage machen?',
+  },
+  {
+    key: 'values',
+    profileKey: 'valuesReflection',
+    normalize: normalizeValuesReflectionLines,
+    en: 'Your values',
+    de: 'Deine Werte',
+  },
+  {
+    key: 'learning',
+    profileKey: 'learningReflection',
+    normalize: normalizeLearningReflectionLines,
+    en: 'How you like to learn',
+    de: 'Wie du gerne lernst',
+  },
+  {
+    key: 'futureLife',
+    profileKey: 'futureLifeReflection',
+    normalize: normalizeFutureLifeReflectionLines,
+    en: 'Your everyday life in 10 years',
+    de: 'Dein Alltag in 10 Jahren',
+  },
+  {
+    key: 'roleModels',
+    profileKey: 'roleModelReflection',
+    normalize: normalizeRoleModelReflectionLines,
+    en: 'Your role models',
+    de: 'Deine Vorbilder',
+  },
+  {
+    key: 'slowdown',
+    profileKey: 'slowdownReflection',
+    normalize: normalizeSlowdownReflectionLines,
+    en: 'What slows you down',
+    de: 'Was dich bremst',
+  },
+];
+
+const COOL_ENTITY_TYPES = ['role', 'studyProgram', 'apprenticeship', 'schoolform'];
+
+const COOL_ENTITY_LABELS = {
+  role: { en: 'Role', de: 'Rolle' },
+  studyProgram: { en: 'Study program', de: 'Studiengang' },
+  apprenticeship: { en: 'Apprenticeship', de: 'Ausbildung' },
+  schoolform: { en: 'School form', de: 'Schulform' },
+};
 
 const STRUCTURED_PROFILE_SECTIONS = [
   {
@@ -111,120 +173,63 @@ const STRUCTURED_PROFILE_SECTIONS = [
   },
 ];
 
-function parseWhoAreYouNarrativeList(summaryText, lang) {
-  const raw = pickLocalizedString(summaryText, lang);
-  if (!raw) return null;
-  try {
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed) || parsed.length !== REFLECTION_FIELDS.length) return null;
-    return parsed.map((item) => String(item || '').trim());
-  } catch {
-    return null;
+function pushCoachingText(items, { key, label, text, timestamp }) {
+  for (const chunk of splitEvidenceChunks(text)) {
+    if (isJunkEvidenceText(chunk)) continue;
+    items.push({
+      text: normalizeEvidenceText(chunk),
+      sourceType: 'coaching',
+      toEvidence(traitId, strength) {
+        return evidenceRecord(
+          {
+            evidenceId: stableId('coaching', key, traitId, chunk.slice(0, 80)),
+            sourceType: 'coaching',
+            sourceId: `coaching:${key}`,
+            contentKey: chunk,
+            weight: weightReflection(strength),
+            timestamp,
+            explanation: explainReflectionEvidence(traitId, label, chunk),
+            label,
+          },
+          strength
+        );
+      },
+    });
   }
 }
+
 /**
+ * The five identity coachings plus the line coachings that follow them.
  * @param {object} user
  * @returns {TextEvidenceItem[]}
  */
-function collectReflectionEvidence(user) {
+function collectCoachingEvidence(user) {
   const items = [];
-  const answers = user?.profile?.userIdentityAnswers || {};
+  const profile = user?.profile || {};
   const timestamp = user.updatedAt || new Date();
-  const reflectionTexts = [];
+  const answers = profile.userIdentityAnswers || {};
 
-  for (const field of REFLECTION_FIELDS) {
-    const value = String(answers[field.key] || '').trim();
-    if (!value) continue;
-
-    for (const chunk of splitEvidenceChunks(value)) {
-      if (isJunkEvidenceText(chunk)) continue;
-      reflectionTexts.push(chunk);
-      items.push({
-        text: normalizeEvidenceText(chunk),
-        sourceType: 'reflection',
-        toEvidence(traitId, strength) {
-          return evidenceRecord(
-            {
-              evidenceId: stableId('reflection', field.key, traitId, chunk.slice(0, 80)),
-              sourceType: 'reflection',
-              sourceId: `identity:${field.key}`,
-              contentKey: chunk,
-              weight: weightReflection(strength),
-              timestamp,
-              explanation: explainReflectionEvidence(traitId, field, chunk),
-              label: localized(field.en, field.de),
-            },
-            strength
-          );
-        },
-      });
-    }
+  for (const coaching of IDENTITY_ANSWER_COACHINGS) {
+    const text = String(answers[coaching.key] || '').trim();
+    if (!text) continue;
+    pushCoachingText(items, {
+      key: coaching.key,
+      label: localized(coaching.en, coaching.de),
+      text,
+      timestamp,
+    });
   }
 
-  const who = user?.profile?.who_are_you;
-  // Prefer per-question AI summaries so labels match the profile identity questions.
-  const narrativeEn = parseWhoAreYouNarrativeList(who?.summary_text, 'en') || [];
-  const narrativeDe = parseWhoAreYouNarrativeList(who?.summary_text, 'de') || [];
-  const hasPerQuestionNarratives = narrativeEn.length > 0 || narrativeDe.length > 0;
-
-  if (hasPerQuestionNarratives) {
-    for (let index = 0; index < REFLECTION_FIELDS.length; index += 1) {
-      const field = REFLECTION_FIELDS[index];
-      const texts = [narrativeEn[index], narrativeDe[index]].filter(Boolean);
-      for (const value of texts) {
-        for (const chunk of splitEvidenceChunks(value)) {
-          if (isJunkEvidenceText(chunk)) continue;
-          if (isTextCoveredByExisting(chunk, reflectionTexts)) continue;
-          reflectionTexts.push(chunk);
-          items.push({
-            text: normalizeEvidenceText(chunk),
-            sourceType: 'reflection',
-            toEvidence(traitId, strength) {
-              return evidenceRecord(
-                {
-                  evidenceId: stableId('who_are_you', field.key, traitId, chunk.slice(0, 120)),
-                  sourceType: 'reflection',
-                  sourceId: `identity:who_are_you:${field.key}`,
-                  contentKey: chunk,
-                  weight: weightWhoAreYou(strength),
-                  timestamp,
-                  explanation: explainWhoAreYouEvidence(traitId, chunk),
-                  label: localized(field.en, field.de),
-                },
-                strength
-              );
-            },
-          });
-        }
-      }
-    }
-  } else {
-    const whoText = [textBlob(who?.summary_text), who?.identity_embedding_text]
-      .filter(Boolean)
-      .join(' ')
-      .trim();
-
-    for (const chunk of splitEvidenceChunks(whoText)) {
-      if (isJunkEvidenceText(chunk)) continue;
-      if (isTextCoveredByExisting(chunk, reflectionTexts)) continue;
-      items.push({
-        text: normalizeEvidenceText(chunk),
-        sourceType: 'reflection',
-        toEvidence(traitId, strength) {
-          return evidenceRecord(
-            {
-              evidenceId: stableId('who_are_you', traitId, chunk.slice(0, 120)),
-              sourceType: 'reflection',
-              sourceId: 'identity:who_are_you',
-              contentKey: chunk,
-              weight: weightWhoAreYou(strength),
-              timestamp,
-              explanation: explainWhoAreYouEvidence(traitId, chunk),
-              label: PROFILE_SECTION_WHO_ARE_YOU,
-            },
-            strength
-          );
-        },
+  for (const coaching of LINE_COACHINGS) {
+    const stored = profile[coaching.profileKey];
+    const lines = coaching.normalize(stored?.lines);
+    const coachingTime = stored?.updatedAt || timestamp;
+    for (const line of lines) {
+      pushCoachingText(items, {
+        key: coaching.key,
+        label: localized(coaching.en, coaching.de),
+        text: line,
+        timestamp: coachingTime,
       });
     }
   }
@@ -339,11 +344,41 @@ function normalizeRole(value) {
   };
 }
 
+function isCoolEvaluation(value) {
+  const key = String(value || '').trim().toLowerCase();
+  return key === 'keep' || key === 'cool';
+}
+
+function rememberId(set, value) {
+  const key = String(value || '').trim().toLowerCase();
+  if (key) set.add(key);
+}
+
+function coolSaveText(row) {
+  const en = String(row?.title?.en || '').trim();
+  const de = String(row?.title?.de || '').trim();
+  if (en && de && en.toLowerCase() !== de.toLowerCase()) return `${en} ${de}`;
+  return en || de;
+}
+
+/**
+ * A puzzle-job save counts as cool when it is keep/cool, or when it has no
+ * other rating (the list default is Cool).
+ * @param {object} row
+ * @returns {boolean}
+ */
+function isCoolSave(row) {
+  const value = row?.userEvaluation;
+  if (value == null || String(value).trim() === '') return true;
+  return isCoolEvaluation(value);
+}
+
 /**
  * @param {object} user
+ * @param {Set<string>|null} [roleIds] filled with cool simulation role ids
  * @returns {TextEvidenceItem[]}
  */
-function collectSimulationEvidence(user) {
+function collectSimulationEvidence(user, roleIds = null) {
   const items = [];
   const results = [];
   if (user?.lastSimulationResult) results.push(user.lastSimulationResult);
@@ -366,9 +401,15 @@ function collectSimulationEvidence(user) {
     if (modernRoles.length) {
       entries = modernRoles.map((role) => ({
         id: role.id || role.stepId || role.escoId || role.careerPathId,
+        escoId: role.escoId,
+        careerPathId: role.careerPathId,
         evaluation: role.userEvaluation,
         title: role.title,
         description: role.description,
+        source: role.source,
+        explorationSessionId: role.explorationSessionId,
+        stepId: role.stepId,
+        instanceId: role.instanceId,
       }));
     } else {
       const ratings =
@@ -420,10 +461,17 @@ function collectSimulationEvidence(user) {
       if (seen.has(dedupeKey)) continue;
       seen.add(dedupeKey);
 
-      if (!['keep', 'cool', 'dislike', 'uncool', 'skip'].includes(normalized.evaluation)) {
-        continue;
+      if (!isCoolEvaluation(normalized.evaluation)) continue;
+      // Cool marks on roles the user just ranked in Discover stay out of the
+      // identity diff, so that rating does not unlock the next proposals.
+      // Their ids are not reserved: adding the same role to Cool from search
+      // or the puzzle can still count.
+      if (isExplorationRankingRole(entry)) continue;
+      if (roleIds) {
+        rememberId(roleIds, normalized.id);
+        rememberId(roleIds, entry.escoId);
+        rememberId(roleIds, entry.careerPathId);
       }
-      if (!['keep', 'cool'].includes(normalized.evaluation)) continue;
 
       const text = `${titles.en} ${titles.de} ${description}`.trim();
       if (!text) continue;
@@ -461,24 +509,100 @@ function collectSimulationEvidence(user) {
 }
 
 /**
+ * Cool marks made outside a simulation ranking: PuzzleJOB / PuzzlePATH saves
+ * for roles, study programs, apprenticeships, and school forms.
+ * Roles already taken from a simulation ranking are skipped.
+ * @param {object} user
+ * @param {Set<string>} simulationRoleIds
+ * @returns {TextEvidenceItem[]}
+ */
+function collectPuzzleCoolEvidence(user, simulationRoleIds) {
+  const items = [];
+  const saves = Array.isArray(user?.puzzleJobSaves) ? user.puzzleJobSaves : [];
+  const seen = new Set();
+
+  for (const row of saves) {
+    const entityType = String(row?.entityType || '').trim();
+    const entityId = String(row?.entityId || '').trim();
+    if (!COOL_ENTITY_TYPES.includes(entityType) || !entityId) continue;
+    if (row.fromRanking === true) continue;
+    if (!isCoolSave(row)) continue;
+    if (entityType === 'role' && simulationRoleIds.has(entityId.toLowerCase())) continue;
+
+    const dedupeKey = `${entityType}:${entityId.toLowerCase()}`;
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+
+    const text = coolSaveText(row);
+    if (text.length < 2) continue;
+
+    const labels = COOL_ENTITY_LABELS[entityType];
+    const titleEn = String(row?.title?.en || '').trim() || text;
+    const titleDe = String(row?.title?.de || '').trim() || titleEn;
+    const timestamp = row.savedAt || user.updatedAt || new Date();
+
+    items.push({
+      text: normalizeEvidenceText(text),
+      sourceType: 'cool',
+      toEvidence(traitId, strength) {
+        return evidenceRecord(
+          {
+            evidenceId: stableId('cool', entityType, entityId, traitId),
+            sourceType: 'cool',
+            sourceId: `cool:${entityType}:${entityId}`,
+            contentKey: text,
+            weight: weightSimulation(strength),
+            timestamp,
+            explanation: explainCoolEvidence(traitId, titleDe || titleEn, text, entityType),
+            label: localized(
+              `${labels.en}: ${titleEn}`,
+              `${labels.de}: ${titleDe}`
+            ),
+          },
+          strength
+        );
+      },
+    });
+  }
+
+  return items;
+}
+
+/**
+ * Cool roles from simulations, plus cool roles, study programs, apprenticeships,
+ * and school forms saved anywhere else.
+ * @param {object} user
+ * @returns {TextEvidenceItem[]}
+ */
+function collectCoolMarkedEvidence(user) {
+  const simulationRoleIds = new Set();
+  const simulationItems = collectSimulationEvidence(user, simulationRoleIds);
+  return [...simulationItems, ...collectPuzzleCoolEvidence(user, simulationRoleIds)];
+}
+
+/**
  * @param {object} user
  * @returns {TextEvidenceItem[]}
  */
 function collectAllTextEvidence(user) {
   return [
-    ...collectReflectionEvidence(user),
+    ...collectCoachingEvidence(user),
     ...collectStructuredProfileEvidence(user),
     ...collectCvEvidence(user),
-    ...collectSimulationEvidence(user),
+    ...collectCoolMarkedEvidence(user),
   ];
 }
 
 module.exports = {
-  collectReflectionEvidence,
+  collectCoachingEvidence,
   collectStructuredProfileEvidence,
   collectCvEvidence,
   collectSimulationEvidence,
+  collectPuzzleCoolEvidence,
+  collectCoolMarkedEvidence,
   collectAllTextEvidence,
-  REFLECTION_FIELDS,
+  IDENTITY_ANSWER_COACHINGS,
+  WORKING_LIFE_COACHING,
+  LINE_COACHINGS,
   STRUCTURED_PROFILE_SECTIONS,
 };

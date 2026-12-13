@@ -152,6 +152,34 @@ function assertOverviewHasRoom(user, item) {
   throw err;
 }
 
+/**
+ * Ranking writes keep a Cool mark that was only created by ranking.
+ * An add from search, the puzzle, or the add dialog clears that flag.
+ * @param {object|null} existing
+ * @param {object} input
+ * @returns {boolean}
+ */
+function nextFromRanking(existing, input) {
+  if (input.fromRanking === false) return false;
+  if (input.fromRanking === true) {
+    if (existing && existing.fromRanking !== true) return false;
+    return true;
+  }
+  return existing?.fromRanking === true;
+}
+
+/**
+ * Role proposals start when Cool is added outside the ranking.
+ * @param {object|null} existing
+ * @param {object} input
+ * @returns {boolean}
+ */
+function saveStartsExploration(existing, input) {
+  if (input.fromRanking === true) return false;
+  if (input.fromRanking === false) return true;
+  return existing?.fromRanking !== true;
+}
+
 function sameIdentity(row, entityType, entityId) {
   if (!row || row.entityType !== entityType) return false;
   const left = String(row.entityId || '').trim();
@@ -482,6 +510,7 @@ async function listSaves(userId) {
  *   userEvaluation?: 'keep'|'skip'|'dislike',
  *   simulationId?: string,
  *   syncRanking?: boolean,
+ *   fromRanking?: boolean,
  * }} input
  */
 async function setSave(userId, input = {}) {
@@ -531,6 +560,7 @@ async function setSave(userId, input = {}) {
       savedAt: new Date(),
     };
     if (input.origin === 'manual' || existing?.origin === 'manual') row.origin = 'manual';
+    if (nextFromRanking(existing, input)) row.fromRanking = true;
     if (index >= 0) user.puzzleJobSaves.set(index, row);
     else user.puzzleJobSaves.push(row);
   } else if (index >= 0) {
@@ -558,6 +588,7 @@ async function setSave(userId, input = {}) {
       omitRankingEscoIds: !saved && entityType === 'role' ? [canonicalId] : [],
     }),
     rankingSync,
+    scheduleExploration: saveStartsExploration(existing, input),
   };
 }
 
@@ -567,5 +598,6 @@ module.exports = {
   listSaves,
   maxPuzzleJobOverviewCount,
   presentSaves,
+  saveStartsExploration,
   setSave,
 };

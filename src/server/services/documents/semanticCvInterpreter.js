@@ -90,7 +90,14 @@ function normalizeItem(item, withLevel = false) {
 }
 
 function normalizeResponsibilityItem(item) {
-  const description = safeString(item?.description || item?.name);
+  if (typeof item === 'string' || typeof item === 'number') {
+    const description = safeString(item);
+    if (!description) return null;
+    return { description, confidence: 0, evidence: [] };
+  }
+  const description = safeString(
+    item?.description || item?.name || item?.text || item?.bullet || item?.task || item?.responsibility
+  );
   if (!description) return null;
   return {
     description,
@@ -99,10 +106,20 @@ function normalizeResponsibilityItem(item) {
   };
 }
 
+function readResponsibilityItems(structuredProfile) {
+  const sp = structuredProfile && typeof structuredProfile === 'object' ? structuredProfile : {};
+  const candidates = [sp.responsibilities, sp.keyResponsibilities, sp.tasks];
+  for (const candidate of candidates) {
+    if (Array.isArray(candidate) && candidate.length > 0) return candidate;
+    if (typeof candidate === 'string' && candidate.trim()) return [candidate];
+  }
+  return [];
+}
+
 const { normalizeIndustryLabel } = require('../../../constants/industries');
 
 function normalizeDomainName(raw) {
-  return normalizeIndustryLabel(raw, { keepUnknown: true }) || '';
+  return normalizeIndustryLabel(raw, { keepUnknown: false }) || '';
 }
 
 function normalizeDomains(items) {
@@ -161,7 +178,7 @@ function normalizeInterpretationShape(parsed) {
     structuredProfile: {
       skillDomains: (Array.isArray(sp?.skillDomains) ? sp.skillDomains : []).map((x) => normalizeItem(x)).filter(Boolean),
       domains: normalizeDomains(sp?.domains),
-      responsibilities: (Array.isArray(sp?.responsibilities) ? sp.responsibilities : []).map((x) => normalizeResponsibilityItem(x)).filter(Boolean),
+      responsibilities: readResponsibilityItems(sp).map((x) => normalizeResponsibilityItem(x)).filter(Boolean),
       skills: (Array.isArray(sp?.skills) ? sp.skills : []).map((x) => normalizeItem(x, true)).filter(Boolean),
       learningGoals: (Array.isArray(sp?.learningGoals) ? sp.learningGoals : []).map((x) => normalizeItem(x)).filter(Boolean)
     },

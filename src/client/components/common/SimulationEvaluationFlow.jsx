@@ -144,6 +144,7 @@ export default function SimulationEvaluationFlow({
   nextStepsProfileRecommendation = null,
   outsideTheBoxProfileRecommendation = null,
   onPlanPath,
+  expandRankGroups = false,
 }) {
   const phaseView = getMobileEvaluationView(evaluationFlow);
   const showCombinedRanking = areBothSimulationRankingsComplete(evaluationFlow);
@@ -153,6 +154,7 @@ export default function SimulationEvaluationFlow({
       <>
         <SimulationCombinedRanking
         evaluationFlow={evaluationFlow}
+        expandRankGroups={expandRankGroups}
         onReorderCombinedRankedRoles={onReorderCombinedRankedRoles}
         onHideRankedRole={onHideRankedRole}
         guardedNavigate={guardedNavigate}

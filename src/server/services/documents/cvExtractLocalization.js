@@ -350,6 +350,8 @@ function overlayIdentityAnswersWithCvLocalization(mergedFlat, cvLocUserIdentity,
   const flat = mergedFlat && typeof mergedFlat === 'object' ? { ...mergedFlat } : {};
   const code = String(lang || 'en').toLowerCase().split('-')[0] || 'en';
   for (const k of USER_IDENTITY_KEYS) {
+    // CV localization translates an answer the user saved. It does not fill an empty coaching.
+    if (!String(flat[k] || '').trim()) continue;
     const pair = normalizePair(cvLocUserIdentity[k]);
     if (!String(pair.en || '').trim() && !String(pair.de || '').trim()) continue;
     const picked =

@@ -6,11 +6,18 @@ import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import ErrorIcon from '@mui/icons-material/Error';
 import WarningIcon from '@mui/icons-material/Warning';
 
-/** Section keys must match server `computeProfileCompletion` breakdown. */
+/** Item keys must match server `computeProfileCompletion`. Each item is 0 or 100. */
 export const PROFILE_COMPLETION_SECTIONS = [
-  { key: 'userIdentity', labelKey: 'profileCompletionTooltip.sections.userIdentity' },
-  { key: 'structuredUserInfo', labelKey: 'profileCompletionTooltip.sections.structuredUserInfo' },
-  { key: 'seniority', labelKey: 'profileCompletionTooltip.sections.seniority' },
+  { key: 'desiredWork', labelKey: 'identityQuestions.desiredWork' },
+  { key: 'skillDomains', labelKey: 'profilePage.structuredInfo.strengths.title' },
+  { key: 'domains', labelKey: 'profilePage.structuredInfo.industrySectors.title' },
+  { key: 'keyResponsibilities', labelKey: 'profilePage.structuredInfo.responsibilities.title' },
+  { key: 'skills', labelKey: 'profilePage.structuredInfo.skills.title' },
+  { key: 'skillsInDevelopment', labelKey: 'profilePage.structuredInfo.learningGoals.title' },
+  { key: 'currentStatus', labelKey: 'profilePage.seniority.currentEmploymentStatus' },
+  { key: 'yearsOfExperience', labelKey: 'profilePage.seniority.yearsOfWorkExperience' },
+  { key: 'highestDegree', labelKey: 'profilePage.seniority.highestEducationalDegree' },
+  { key: 'mostSeniorWorkExperience', labelKey: 'profilePage.seniority.mostSeniorWorkExperience' },
   { key: 'documents', labelKey: 'profileCompletionTooltip.sections.documents' },
 ];
 
@@ -75,7 +82,7 @@ export function ProfileCompletionTooltipContent({ completion }) {
         : t('profileCompletionTooltip.hints.low');
 
   return (
-    <Box sx={{ py: 0.25, minWidth: 268, maxWidth: 320, color: 'var(--color-on-primary)' }}>
+    <Box sx={{ py: 0.25, minWidth: 268, maxWidth: 360, color: 'var(--color-on-primary)' }}>
       <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1 }}>
         <AssessmentIcon color="primary" fontSize="small" />
         <Typography variant="subtitle2" fontWeight={700} sx={{ color: 'var(--color-on-primary)' }}>
@@ -103,7 +110,7 @@ export function ProfileCompletionTooltipContent({ completion }) {
         }}
       />
       <Divider sx={{ my: 1, borderColor: 'var(--color-on-primary-divider)' }} />
-      <Stack spacing={1.25}>
+      <Stack spacing={1.25} sx={{ maxHeight: 320, overflowY: 'auto', pr: 0.5 }}>
         {PROFILE_COMPLETION_SECTIONS.map(({ key, labelKey }) => (
           <SectionRow key={key} label={t(labelKey)} value={completion[key]} />
         ))}

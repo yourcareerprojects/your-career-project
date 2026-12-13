@@ -707,6 +707,69 @@ function inferIndustriesFromText(text, { maxItems = 6 } = {}) {
   return out;
 }
 
+function industryMatchPhrases(entry) {
+  const seen = new Set();
+  const phrases = [];
+  const rawPhrases = [
+    entry?.label?.en,
+    entry?.label?.de,
+    ...(Array.isArray(entry?.aliases) ? entry.aliases : []),
+  ];
+  for (const raw of rawPhrases) {
+    const phrase = String(raw || '').trim();
+    if (!phrase) continue;
+    const key = phrase.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    phrases.push(phrase);
+  }
+  return phrases;
+}
+
+/**
+ * Rank catalog industries for one user from CV text, profile-path titles, and answers.
+ * Explicit industry names outrank incidental keyword hits. Unrelated industries are omitted.
+ * @param {string[]} texts
+ * @param {{ limit?: number }} [options]
+ * @returns {string[]} Canonical English industry labels, highest score first
+ */
+function suggestIndustriesFromContext(texts = [], { limit = 12 } = {}) {
+  const parts = (Array.isArray(texts) ? texts : [])
+    .map((text) => String(text || '').trim())
+    .filter(Boolean);
+  if (parts.length === 0) return [];
+  const combinedLower = parts.join('\n').toLowerCase();
+  const partKeys = new Set(parts.map((text) => text.toLowerCase()));
+  const safeLimit = Math.max(1, Number(limit) || 12);
+  const scored = [];
+
+  for (const entry of INDUSTRY_TAXONOMY) {
+    const canonical = String(entry?.label?.en || '').trim();
+    if (!canonical) continue;
+    let score = 0;
+    for (const phrase of industryMatchPhrases(entry)) {
+      const phraseLower = phrase.toLowerCase();
+      if (partKeys.has(phraseLower)) {
+        score += 5;
+        continue;
+      }
+      if (phraseLower.length >= 4 && combinedLower.includes(phraseLower)) {
+        score += 2;
+      }
+    }
+    for (const pattern of entry.patterns || []) {
+      if (pattern.test(combinedLower)) score += 1.5;
+    }
+    if (score > 0) scored.push({ value: canonical, score });
+  }
+
+  scored.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    return a.value.localeCompare(b.value);
+  });
+  return scored.slice(0, safeLimit).map((row) => row.value);
+}
+
 module.exports = {
   INDUSTRY_TAXONOMY,
   INDUSTRY_CANONICAL_LABELS,
@@ -723,4 +786,5 @@ module.exports = {
   listIndustryOptions,
   formatIndustryTaxonomyForPrompt,
   inferIndustriesFromText,
+  suggestIndustriesFromContext,
 };

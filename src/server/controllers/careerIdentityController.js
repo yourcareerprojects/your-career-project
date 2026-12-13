@@ -441,6 +441,7 @@ async function streamCareerExplorationEvents(req, res) {
       status,
       jobCount,
       changeScore: payload.changeScore ?? null,
+      threshold: payload.threshold ?? null,
     });
   };
 

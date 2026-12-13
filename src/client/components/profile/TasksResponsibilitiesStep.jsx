@@ -15,8 +15,21 @@ import {
   PROFILE_REVIEW_STRUCTURED_MAX,
 } from '../../../constants/profileReviewFieldLimits';
 
+function responsibilityText(item) {
+  if (typeof item === 'string' || typeof item === 'number') return String(item);
+  if (item && typeof item === 'object') {
+    const direct = item.description || item.name || item.text || item.bullet || item.task;
+    if (direct) return String(direct);
+    if (item.en || item.de) return String(item.en || item.de || '');
+  }
+  return '';
+}
+
 function normalizeResponsibilities(items = []) {
-  return (Array.isArray(items) ? items : []).map((item) => String(item || ''));
+  const list = Array.isArray(items)
+    ? items
+    : (items && Array.isArray(items.raw_items) ? items.raw_items : []);
+  return list.map((item) => responsibilityText(item));
 }
 
 /**

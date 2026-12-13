@@ -136,7 +136,9 @@ function mergeHeuristicStructuredBaseline(semanticProfile, heuristicProfile, opt
       ...ssui,
       skillDomains: pickGoodAt(ssui.skillDomains, hsui.skillDomains),
       domains: pickGoodAt(ssui.domains, hsui.domains),
-      keyResponsibilities: pickGoodAt(ssui.keyResponsibilities, hsui.keyResponsibilities),
+      keyResponsibilities: (Array.isArray(ssui.keyResponsibilities) && ssui.keyResponsibilities.length > 0)
+        ? ssui.keyResponsibilities
+        : (Array.isArray(hsui.keyResponsibilities) ? hsui.keyResponsibilities : []),
       skills: pickSkills(),
       skillsInDevelopment: pickGoodAt(ssui.skillsInDevelopment, hsui.skillsInDevelopment),
       workExperience: preferArr(ssui.workExperience, hsui.workExperience),
