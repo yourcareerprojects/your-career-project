@@ -228,10 +228,10 @@ export default function ProfileCareerPathSection({
             <Box
               sx={{
                 width: '100%',
-                maxWidth: 440,
+                maxWidth: embedded ? '100%' : 440,
                 mx: 'auto',
                 mb: 1.5,
-                px: `${PROFILE_SIDE_GUTTER}px`,
+                px: embedded ? 1.5 : `${PROFILE_SIDE_GUTTER}px`,
                 boxSizing: 'border-box',
               }}
             >
@@ -252,6 +252,8 @@ export default function ProfileCareerPathSection({
           {visibleNodes.length > 0 ? (
             <PuzzleCanvas
               nodes={visibleNodes}
+              maxWidth={embedded ? '100%' : 440}
+              sideInset={embedded ? 12 : undefined}
               showTipSlot={false}
               onPieceEditClick={
                 canEdit

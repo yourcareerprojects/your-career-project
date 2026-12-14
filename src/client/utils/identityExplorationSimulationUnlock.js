@@ -20,3 +20,30 @@ export function isIdentityExplorationUnlockedBySimulation(lastSimData, options =
     return false;
   }
 }
+
+const SELF_ADDED_CATALOG_TYPES = ['studyProgram', 'apprenticeship', 'schoolform'];
+
+/**
+ * A PuzzleJOB item the person placed there themselves.
+ * Mirrors server `puzzleJobSaveUnlocksPostRankingAreas`.
+ * Ranking-only Cool marks do not count.
+ *
+ * @param {object | null | undefined} row
+ * @returns {boolean}
+ */
+export function puzzleJobSaveUnlocksPostRankingAreas(row) {
+  if (!row?.entityType || String(row.entityId || '').trim() === '') return false;
+  if (row.origin === 'manual') return true;
+  return SELF_ADDED_CATALOG_TYPES.includes(row.entityType);
+}
+
+/**
+ * True when PuzzleJOB already contains something the person added,
+ * which opens the same areas as a finished simulation ranking.
+ *
+ * @param {object[] | null | undefined} saves
+ * @returns {boolean}
+ */
+export function puzzleJobSavesUnlockPostRankingAreas(saves) {
+  return (saves || []).some(puzzleJobSaveUnlocksPostRankingAreas);
+}

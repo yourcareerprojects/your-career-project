@@ -1129,7 +1129,7 @@ const LEARNING_GOAL_STOPWORDS = new Set([
   'and', 'the', 'for', 'with', 'from', 'und', 'der', 'die', 'das', 'mit', 'von', 'fur', 'für',
 ]);
 
-function collectOwnedSkillIdentity(catalog = [], ownedLabels = []) {
+function collectOwnedSkillIdentity(catalog = [], ownedLabels = [], options = {}) {
   const owned = new Set();
   const add = (value) => {
     const text = String(value || '').trim().toLowerCase();
@@ -1142,7 +1142,10 @@ function collectOwnedSkillIdentity(catalog = [], ownedLabels = []) {
     add(label);
     add(label.replace(/\s+/g, '_'));
   }
-  const matched = resolveSelectedSkillCatalogEntries(catalog, labels);
+  const matched = resolveSelectedSkillCatalogEntries(catalog, labels, {
+    index: options.index,
+    fuzzy: false,
+  });
   for (const entry of matched) {
     add(entry.label);
     add(entry.key);
@@ -1229,7 +1232,9 @@ function shortlistLearningGoalSkills(catalog = [], options = {}) {
     .map((text) => String(text || '').trim())
     .filter(Boolean);
   const safeLimit = Math.max(1, Number(options.limit) || LEARNING_GOAL_SUGGESTION_LIMIT);
-  const { owned } = collectOwnedSkillIdentity(catalog, options.ownedLabels);
+  const { owned } = collectOwnedSkillIdentity(catalog, options.ownedLabels, {
+    index: options.index,
+  });
   const anchorSource = Array.isArray(options.anchorLabels)
     ? options.anchorLabels
     : (options.ownedLabels || []);
@@ -1495,16 +1500,57 @@ function searchSkillCatalog(catalog = [], query = '', { limit = SKILL_SEARCH_RES
   return mergeSkillCatalogResults(matches, [], limit);
 }
 
-function resolveSelectedSkillCatalogEntries(catalog = [], selectedLabels = []) {
+/**
+ * Map a label onto a catalog skill.
+ * Fuzzy matching scores only token-index candidates. A full catalog scan retokenizes
+ * every skill and stalls the picker long enough for mobile gateways to return 502.
+ */
+function matchSkillCatalogLabel(label, catalog = [], { index, tokenIndex, fuzzy = false } = {}) {
+  const trimmed = String(label || '').trim();
+  if (!trimmed) return null;
+  const { byLabel, byKey } = index || buildSkillCatalogIndex(catalog);
+  const lower = trimmed.toLowerCase();
+  const exact = byLabel.get(lower) || byKey.get(lower) || byKey.get(normalizeSkillKey(trimmed));
+  if (exact || !fuzzy) return exact || null;
+
+  const textTokens = tokenizeForDomainRelevance(lower);
+  if (textTokens.length === 0) return null;
+  const candidates = tokenIndex
+    ? collectCatalogCandidatesByTokens(catalog, tokenIndex, textTokens)
+    : catalog;
+  if (!tokenIndex || candidates === catalog || candidates.length > 250) return null;
+
+  const precomputed = {
+    textLower: lower,
+    textTokens,
+    textTokenSet: new Set(textTokens),
+  };
+  let best = null;
+  let bestScore = 0;
+  for (const item of candidates) {
+    const score = scoreSkillDomainAgainstText(item, trimmed, precomputed);
+    if (score > bestScore) {
+      bestScore = score;
+      best = item;
+    }
+  }
+  return bestScore >= SKILL_DOMAIN_FUZZY_MATCH_MIN_SCORE ? best : null;
+}
+
+function resolveSelectedSkillCatalogEntries(catalog = [], selectedLabels = [], options = {}) {
   const labels = (Array.isArray(selectedLabels) ? selectedLabels : [])
     .map((item) => String(item || '').trim())
     .filter(Boolean);
   if (labels.length === 0) return [];
-  const { byLabel } = buildSkillCatalogIndex(catalog);
+  const index = options.index || buildSkillCatalogIndex(catalog);
   const out = [];
   const seen = new Set();
   for (const label of labels) {
-    const match = byLabel.get(label.toLowerCase()) || findBestSkillDomainMatch(label, catalog);
+    const match = matchSkillCatalogLabel(label, catalog, {
+      index,
+      tokenIndex: options.tokenIndex,
+      fuzzy: options.fuzzy === true,
+    });
     if (!match) continue;
     const dedupeKey = String(match.key || normalizeSkillKey(match.label) || match.label || '')
       .trim()
@@ -1592,11 +1638,15 @@ async function getCachedRoleSkillSearchBundle(lang = FALLBACK_LANGUAGE) {
  * @param {{ labels?: string[] }} [options]
  */
 async function resolveRoleSkillsForSelection(lang = FALLBACK_LANGUAGE, options = {}) {
-  const { flatCatalog } = await getCachedRoleSkillSearchBundle(lang);
+  const { flatCatalog, tokenIndex, catalogIndex } = await getCachedRoleSkillSearchBundle(lang);
   const labels = (Array.isArray(options.labels) ? options.labels : [])
     .map((item) => String(item || '').trim())
     .filter(Boolean);
-  const matched = resolveSelectedSkillCatalogEntries(flatCatalog, labels);
+  const matched = resolveSelectedSkillCatalogEntries(flatCatalog, labels, {
+    index: catalogIndex,
+    tokenIndex,
+    fuzzy: true,
+  });
   return {
     skills: matched.map((item) => ({
       key: item.key,
@@ -1607,8 +1657,11 @@ async function resolveRoleSkillsForSelection(lang = FALLBACK_LANGUAGE, options =
 
 async function searchRoleSkillsForSelection(lang = FALLBACK_LANGUAGE, options = {}) {
   const bundle = await getCachedRoleSkillSearchBundle(lang);
-  const { flatCatalog, tokenIndex } = bundle;
-  const selectedEntries = resolveSelectedSkillCatalogEntries(flatCatalog, options.selectedLabels);
+  const { flatCatalog, tokenIndex, catalogIndex } = bundle;
+  const selectedEntries = resolveSelectedSkillCatalogEntries(flatCatalog, options.selectedLabels, {
+    index: catalogIndex,
+    fuzzy: false,
+  });
   const safeLimit = Math.min(
     60,
     Math.max(selectedEntries.length, Number(options.limit) || SKILL_SEARCH_RESULT_LIMIT),
@@ -1623,7 +1676,7 @@ async function searchRoleSkillsForSelection(lang = FALLBACK_LANGUAGE, options = 
   if (query.length >= SKILL_SEARCH_MIN_QUERY_LENGTH) {
     const matches = searchSkillCatalog(flatCatalog, query, { limit: safeLimit });
     const ownedIdentity = learningMode
-      ? collectOwnedSkillIdentity(flatCatalog, ownedLabels).owned
+      ? collectOwnedSkillIdentity(flatCatalog, ownedLabels, { index: catalogIndex }).owned
       : null;
     const visibleMatches = ownedIdentity
       ? matches.filter((item) => {
@@ -1644,6 +1697,7 @@ async function searchRoleSkillsForSelection(lang = FALLBACK_LANGUAGE, options = 
       contextTexts,
       ownedLabels,
       anchorLabels: options.anchorLabels,
+      index: catalogIndex,
       limit: Math.min(LEARNING_GOAL_SUGGESTION_LIMIT, safeLimit),
     });
     const merged = mergeSkillCatalogResults(selectedEntries, recommendations, safeLimit);

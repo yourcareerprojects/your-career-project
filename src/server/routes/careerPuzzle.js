@@ -21,6 +21,12 @@ function rejectValidationErrors(req, res, next) {
 router.get('/', requireVerifiedProfile, careerPuzzleController.getCareerPuzzle);
 
 router.post(
+  '/warm-profile-catalog',
+  requireVerifiedProfile,
+  careerPuzzleController.warmProfileCatalog
+);
+
+router.post(
   '/seed-profile-steps',
   requireVerifiedProfile,
   careerPuzzleController.seedProfileSteps

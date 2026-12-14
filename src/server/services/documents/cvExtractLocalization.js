@@ -297,10 +297,28 @@ function pickLocalizedFromPair(pair, lang) {
   );
 }
 
+function cvLocalizationPairMatchesLabel(pair, storedLabel) {
+  const label = String(storedLabel || '').trim();
+  if (!label || !pair || typeof pair !== 'object') return false;
+  const en = String(pair.en || '').trim();
+  const de = String(pair.de || '').trim();
+  return label === en || label === de;
+}
+
+/** CV rows are a translation dictionary. A chip only translates when it is still one of those strings. */
+function findCvLocalizationPair(rows, storedLabel, { skillRow = false } = {}) {
+  if (!Array.isArray(rows)) return null;
+  for (const row of rows) {
+    if (!row || typeof row !== 'object') continue;
+    const pair = skillRow ? row.name : row;
+    if (cvLocalizationPairMatchesLabel(pair, storedLabel)) return pair;
+  }
+  return null;
+}
+
 /**
- * Replaces `raw_items` chip strings using parallel `{ en, de }` rows in
- * `cvRoot.structuredUserInfo` when the stored flat list matches the UI locale
- * the profile was last saved in (e.g. German) and the user switches to English.
+ * Translates chip strings that still match the CV extraction.
+ * Lists the user replaced during onboarding stay as saved.
  */
 function overlayStructuredUserInfoListsWithCvLocalization(structuredUserInfo, cvRoot, lang) {
   if (!structuredUserInfo || typeof structuredUserInfo !== 'object') return structuredUserInfo;
@@ -316,10 +334,11 @@ function overlayStructuredUserInfoListsWithCvLocalization(structuredUserInfo, cv
     const pairs = cvLoc[dim];
     if (!Array.isArray(pairs) || pairs.length === 0) continue;
     const raw = Array.isArray(bucket.raw_items) ? bucket.raw_items : [];
-    const nextRaw = raw.map((item, idx) => {
-      const row = pairs[idx];
-      if (!row || typeof row !== 'object') return item;
-      const picked = pickLocalizedFromPair(row, lang);
+    const nextRaw = raw.map((item) => {
+      const stored = normalizeStructuredListItemLabel(item, lang);
+      const pair = findCvLocalizationPair(pairs, stored);
+      if (!pair) return item;
+      const picked = pickLocalizedFromPair(pair, lang);
       if (typeof item === 'string') return picked || item;
       return item;
     });
@@ -330,13 +349,12 @@ function overlayStructuredUserInfoListsWithCvLocalization(structuredUserInfo, cv
   const skillPairs = cvLoc.skills;
   if (skillsBucket && typeof skillsBucket === 'object' && Array.isArray(skillPairs) && skillPairs.length > 0) {
     const raw = Array.isArray(skillsBucket.raw_items) ? skillsBucket.raw_items : [];
-    const nextRaw = raw.map((item, idx) => {
-      const row = skillPairs[idx];
-      const namePair = row?.name;
-      const fallbackLabel = normalizeStructuredListItemLabel(item, lang);
-      if (!namePair || typeof namePair !== 'object') return fallbackLabel;
-      const picked = String(pickLocalizedFromPair(namePair, lang) || '').trim();
-      return picked || fallbackLabel;
+    const nextRaw = raw.map((item) => {
+      const stored = normalizeStructuredListItemLabel(item, lang);
+      const pair = findCvLocalizationPair(skillPairs, stored, { skillRow: true });
+      if (!pair) return stored;
+      const picked = String(pickLocalizedFromPair(pair, lang) || '').trim();
+      return picked || stored;
     });
     out.skills = { ...skillsBucket, raw_items: nextRaw };
   }

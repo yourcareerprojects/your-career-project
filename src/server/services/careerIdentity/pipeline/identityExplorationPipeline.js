@@ -39,7 +39,7 @@ const { getUnreadExplorationSession } = require('./explorationSessionService');
 const {
   canDeliverExplorationRoles,
   ensureExplorationAccumulationUnlocked,
-  hasCompletedFirstSimulationRankings,
+  hasPostRankingUnlockSignal,
 } = require('../explorationUnlockService');
 
 /**
@@ -207,8 +207,8 @@ async function runIdentityExplorationPipeline(options = {}) {
     let reseedWhileLocked = false;
 
     if (!bypassUnlockGate) {
-      const rankingsComplete = await hasCompletedFirstSimulationRankings(userId);
-      if (rankingsComplete) {
+      const unlockSignal = await hasPostRankingUnlockSignal(userId);
+      if (unlockSignal) {
         const { didUnlock } = await ensureExplorationAccumulationUnlocked(
           userId,
           options.currentIdentity || { nodes: [] }

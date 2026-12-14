@@ -41,6 +41,8 @@ function useMobileTimeline() {
  *   showTipSlot?: boolean,
  *   gapBeforeInstanceId?: string|null,
  *   gapSlot?: import('react').ReactNode,
+ *   maxWidth?: number|string,
+ *   sideInset?: number,
  * }} props
  */
 export default function PuzzleCanvas({
@@ -56,6 +58,8 @@ export default function PuzzleCanvas({
   showTipSlot = true,
   gapBeforeInstanceId = null,
   gapSlot = null,
+  maxWidth = 440,
+  sideInset = PROFILE_SIDE_GUTTER,
 }) {
   const stackRef = useRef(null);
   const [profileWidth, setProfileWidth] = useState(0);
@@ -79,10 +83,10 @@ export default function PuzzleCanvas({
     <Box
       sx={{
         width: '100%',
-        maxWidth: 440,
+        maxWidth,
         mx: 'auto',
         py: 1,
-        px: `${PROFILE_SIDE_GUTTER}px`,
+        px: `${sideInset}px`,
         boxSizing: 'border-box',
         overflow: 'visible',
       }}

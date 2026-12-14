@@ -1,5 +1,5 @@
 const puzzlePathService = require('../services/careerPuzzle/puzzlePathService');
-const { seedProfileStepsFromExtraction } = require('../services/careerPuzzle/puzzleSeedService');
+const { seedProfileStepsFromExtraction, warmProfilePathCatalog } = require('../services/careerPuzzle/puzzleSeedService');
 const puzzleJobSaveService = require('../services/careerPuzzle/puzzleJobSaveService');
 const {
   scheduleIdentityExplorationAfterActivity,
@@ -162,8 +162,18 @@ async function savePathAndReset(req, res) {
 }
 
 /**
+ * POST /api/career-puzzle/warm-profile-catalog
+ * Starts the in-memory catalog used by profile-path seeding. Returns immediately.
+ */
+function warmProfileCatalog(req, res) {
+  if (!getUserId(req)) return res.status(401).json({ message: 'Unauthorized' });
+  warmProfilePathCatalog();
+  return res.status(204).end();
+}
+
+/**
  * POST /api/career-puzzle/seed-profile-steps
- * body: { seniority?, education?, workExperience? }
+ * body: { seniority?, education?, workExperience?, skillDomains?, documentId? }
  * Fills the untouched profile path from catalog records matched to the CV.
  */
 async function seedProfileSteps(req, res) {
@@ -464,6 +474,7 @@ module.exports = {
   undoTip,
   savePathAndReset,
   seedProfileSteps,
+  warmProfileCatalog,
   ensureDraftPath,
   beginEditSession,
   commitEditSession,

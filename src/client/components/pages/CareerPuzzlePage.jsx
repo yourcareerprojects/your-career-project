@@ -14,8 +14,7 @@ import {
   useCareerPuzzleQuery,
   useEnsurePuzzleDraftMutation,
 } from '../../hooks/useCareerPuzzleQueries';
-import { useLastSimulationQuery } from '../../hooks/useProfileQueries';
-import { isIdentityExplorationUnlockedBySimulation } from '../../utils/identityExplorationSimulationUnlock';
+import { usePostRankingAreaUnlock } from '../../hooks/usePostRankingAreaUnlock';
 
 /** On a phone the green/red title lives in the yellow app bar, and this page copy is hidden. */
 const MOBILE_PAGE_HEADER_HIDDEN_SX = { display: { xs: 'none', sm: 'block' } };
@@ -29,10 +28,9 @@ export default function CareerPuzzlePage() {
   const needsEmailVerification = !user?.isVerified && !user?.emailVerified;
   const profileGate = useProfileCompletionGate();
   const puzzleEnabled = !needsEmailVerification && profileGate.isReady;
-  const lastSimQuery = useLastSimulationQuery({ enabled: puzzleEnabled });
-  // A path needs a simulation whose Next and Outside-the-Box rankings are both done.
-  const pathReady = lastSimQuery.isSuccess
-    && isIdentityExplorationUnlockedBySimulation(lastSimQuery.data);
+  // Rankings, or a role the person added on PuzzleJOB, open the path.
+  const postRankingUnlock = usePostRankingAreaUnlock({ enabled: puzzleEnabled });
+  const pathReady = postRankingUnlock.unlocked;
   const puzzleQuery = useCareerPuzzleQuery({
     enabled: puzzleEnabled && pathReady,
   });
@@ -91,31 +89,7 @@ export default function CareerPuzzlePage() {
     );
   }
 
-  if (lastSimQuery.isError) {
-    return (
-      <Container maxWidth="lg" disableGutters>
-        <PageHeader
-          title={t('careerPuzzle.pageTitle')}
-          description={t('careerPuzzle.pageSubtitle')}
-          titleSx={MOBILE_PAGE_HEADER_HIDDEN_SX}
-          descriptionSx={MOBILE_PAGE_HEADER_HIDDEN_SX}
-        />
-        <Alert
-          severity="error"
-          sx={{ mb: 2, maxWidth: 680, mx: 'auto' }}
-          action={
-            <Button color="inherit" size="small" onClick={() => lastSimQuery.refetch()}>
-              {t('savedLists.common.retry')}
-            </Button>
-          }
-        >
-          {lastSimQuery.error?.message || t('careerPuzzle.loadError')}
-        </Alert>
-      </Container>
-    );
-  }
-
-  if (!lastSimQuery.isSuccess) {
+  if (!postRankingUnlock.known) {
     return (
       <Container maxWidth="lg" disableGutters>
         <ProfileCompletionGateLoading />

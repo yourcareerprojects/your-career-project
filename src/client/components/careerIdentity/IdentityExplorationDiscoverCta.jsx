@@ -6,16 +6,15 @@ import {
 } from '../../hooks/useCareerIdentityQueries';
 import { useAuth } from '../../contexts/AuthContext';
 import { useWarmExplorationDiscoverRoles } from '../../hooks/useWarmExplorationDiscoverRoles';
-import { useLastSimulationQuery } from '../../hooks/useProfileQueries';
-import { isIdentityExplorationUnlockedBySimulation } from '../../utils/identityExplorationSimulationUnlock';
+import { usePostRankingAreaUnlock } from '../../hooks/usePostRankingAreaUnlock';
 import { resolveExplorationNotification } from '../../utils/resolveExplorationNotification';
 import IdentityExplorationDiscoverDialog from './IdentityExplorationDiscoverDialog';
 import IdentityExplorationProgressPopup from './IdentityExplorationProgressPopup';
 
 /**
  * Standalone exploration progress + discovery CTA for PuzzleJOB.
- * Hidden while simulation ranking is incomplete (the "complete simulation" gate
- * would only send the user to a page they are already on).
+ * Hidden until simulation rankings are done, or the person has added a role
+ * on PuzzleJOB. The "finish first" gate would only send them to this page.
  */
 export default function IdentityExplorationDiscoverCta({
   sx = null,
@@ -26,7 +25,7 @@ export default function IdentityExplorationDiscoverCta({
   const latestExplorationQuery = useLatestExplorationQuery();
   const markSeenMutation = useMarkExplorationSeenMutation();
   const { isAuthenticated } = useAuth();
-  const lastSimQuery = useLastSimulationQuery({ enabled: isAuthenticated });
+  const postRankingUnlock = usePostRankingAreaUnlock({ enabled: isAuthenticated });
   const [discoverOpen, setDiscoverOpen] = useState(false);
   const [activeSessionId, setActiveSessionId] = useState(null);
   const markSeenInFlightRef = useRef(new Set());
@@ -35,7 +34,7 @@ export default function IdentityExplorationDiscoverCta({
   const identity = identityQuery.data;
   const progress = identity?.explorationProgress || null;
   const notification = resolveExplorationNotification(identity, latestExplorationQuery.data);
-  const simulationUnlocked = isIdentityExplorationUnlockedBySimulation(lastSimQuery.data);
+  const simulationUnlocked = postRankingUnlock.unlocked;
   const hideGatedCard = hideWhenSimulationGated && !simulationUnlocked;
   useWarmExplorationDiscoverRoles(notification, latestExplorationQuery.data, {
     enabled: simulationUnlocked,

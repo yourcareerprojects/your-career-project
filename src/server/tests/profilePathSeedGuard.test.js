@@ -3,6 +3,7 @@ const {
   retainPuzzlePathsAfterOnboardingDiscard,
   catalogQueriesFromCvText,
   catalogLabelFit,
+  bestCatalogBucketHit,
   collectCvPathSignals,
   cvSectionLines,
   educationEntriesFromPlainText,
@@ -137,6 +138,26 @@ describe('profile path CV seed guard', () => {
     expect(educationEntityTypesForDegree('bachelors')).toEqual(['studyProgram', 'apprenticeship']);
     expect(educationEntityTypesForDegree('ausbildung')[0]).toBe('apprenticeship');
     expect(educationEntityTypesForDegree('abitur')[0]).toBe('schoolform');
+  });
+
+  it('finds a close catalog title in the in-memory buckets and keeps the degree', () => {
+    const buckets = new Map([
+      ['6:phys', [{
+        entityId: 'stud.physik.bachelor',
+        compact: 'physik',
+        labelLength: 6,
+        degreeLevel: 'bachelor',
+      }]],
+      ['7:phys', [{
+        entityId: 'stud.physik.master',
+        compact: 'physiks',
+        labelLength: 7,
+        degreeLevel: 'master',
+      }]],
+    ]);
+    const bachelor = bestCatalogBucketHit(buckets, 'physics', (entry) => entry.degreeLevel === 'bachelor');
+    expect(bachelor.entry.entityId).toBe('stud.physik.bachelor');
+    expect(bestCatalogBucketHit(buckets, 'finance')).toBeNull();
   });
 
   it('leaves a path alone once a catalog step or an unlocked node is present', () => {

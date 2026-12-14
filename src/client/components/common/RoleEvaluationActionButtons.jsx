@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Button, Tooltip, useMediaQuery, useTheme } from '@mui/material';
+import { Box, Button, useMediaQuery, useTheme } from '@mui/material';
 import RemoveCircleOutlineIcon from '@mui/icons-material/RemoveCircleOutline';
 import { useTranslation } from 'react-i18next';
 
@@ -13,8 +13,8 @@ export const ROLE_EVAL_ACTION_BUTTON_SX = {
   borderRadius: '12px !important',
   whiteSpace: 'nowrap !important',
   boxShadow: 'none !important',
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
+  // Hidden overflow clips the 1px outline on mobile, especially along the bottom.
+  overflow: 'visible',
   textAlign: 'center',
 };
 
@@ -59,12 +59,6 @@ export default function RoleEvaluationActionButtons({
     dislike: t('simulation.evaluationFlow.actions.dislike'),
   };
 
-  const tooltips = {
-    keep: t('simulation.evaluationFlow.tooltips.keepStrongFit'),
-    skip: t('simulation.evaluationFlow.tooltips.skipNotSure'),
-    dislike: t('simulation.evaluationFlow.tooltips.dislikePoorFit'),
-  };
-
   const selectedBg = {
     keep: 'rgba(76, 175, 80, 0.18)',
     skip: theme.palette.action.selected,
@@ -98,38 +92,44 @@ export default function RoleEvaluationActionButtons({
       : {};
 
     return (
-      <Tooltip key={evaluationKey} title={tooltips[evaluationKey]} arrow>
-        <span style={{ display: 'block', minWidth: 0, width: '100%' }}>
-          <Button
-            variant="outlined"
-            color="inherit"
-            size="small"
-            onClick={() => onEvaluate(role.id, evaluationKey)}
-            {...nudgeHandlers}
-            startIcon={
-              showSkipIcon ? (
-                <RemoveCircleOutlineIcon sx={{ fontSize: '1rem !important' }} />
-              ) : undefined
-            }
-            aria-label={tooltips[evaluationKey]}
-            aria-pressed={isSelected}
+      <span key={evaluationKey} style={{ display: 'block', minWidth: 0, width: '100%' }}>
+        <Button
+          variant="outlined"
+          color="inherit"
+          size="small"
+          onClick={() => onEvaluate(role.id, evaluationKey)}
+          {...nudgeHandlers}
+          startIcon={
+            showSkipIcon ? (
+              <RemoveCircleOutlineIcon sx={{ fontSize: '1rem !important' }} />
+            ) : undefined
+          }
+          aria-pressed={isSelected}
+          sx={{
+            ...ROLE_EVAL_ACTION_BUTTON_SX,
+            ...ROLE_EVAL_BUTTON_BORDER_SX,
+            ...skipIconSx,
+            color: textColor[evaluationKey],
+            bgcolor: isSelected ? selectedBg[evaluationKey] : 'transparent',
+            '&:hover': {
+              ...ROLE_EVAL_BUTTON_BORDER_SX['&:hover'],
+              bgcolor: isSelected ? selectedHoverBg[evaluationKey] : 'rgba(0, 0, 0, 0.04)',
+            },
+            ...nudgeSx(evaluationKey),
+          }}
+        >
+          <Box
+            component="span"
             sx={{
-              ...ROLE_EVAL_ACTION_BUTTON_SX,
-              ...ROLE_EVAL_BUTTON_BORDER_SX,
-              ...skipIconSx,
-              color: textColor[evaluationKey],
-              bgcolor: isSelected ? selectedBg[evaluationKey] : 'transparent',
-              '&:hover': {
-                ...ROLE_EVAL_BUTTON_BORDER_SX['&:hover'],
-                bgcolor: isSelected ? selectedHoverBg[evaluationKey] : 'rgba(0, 0, 0, 0.04)',
-              },
-              ...nudgeSx(evaluationKey),
+              minWidth: 0,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
             }}
           >
             {labels[evaluationKey]}
-          </Button>
-        </span>
-      </Tooltip>
+          </Box>
+        </Button>
+      </span>
     );
   };
 

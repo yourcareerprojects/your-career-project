@@ -1821,6 +1821,14 @@ const Simulation = () => {
   }, [simResults, resolveCanonicalEscoId]);
 
   // Add error boundary wrapper
+  const rankingsComplete = areBothSimulationRankingsComplete(simResults?.evaluationFlow);
+  const showManualRoleSearch =
+    (location.pathname === '/puzzle-job' || location.pathname === '/simulation')
+    && !needsEmailVerification
+    && !rankingsComplete
+    && !(loadingLast || simLoading)
+    && !simulationWizardActive;
+
   const renderWithErrorBoundary = () => {
     try {
       return (() => {
@@ -2102,12 +2110,43 @@ const Simulation = () => {
                 )}
                 </Box>
               )}
-              {location.pathname === '/puzzle-job' && !needsEmailVerification && !simResults && !(loadingLast || simLoading) ? (
+              {showManualRoleSearch ? (
                 <Box sx={{ order: 4, width: '100%' }}>
+                  <Alert
+                    severity="info"
+                    variant="outlined"
+                    sx={{
+                      mb: 3,
+                      maxWidth: 680,
+                      mx: 'auto',
+                      borderRadius: 3,
+                      px: 2,
+                      py: 1.5,
+                      borderWidth: 1.5,
+                    }}
+                  >
+                    <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.25 }}>
+                      {t('simulation.manualUnlock.title', { ns: 'dashboard' })}
+                    </Typography>
+                    <Typography variant="body2">
+                      {t('simulation.manualUnlock.description', { ns: 'dashboard' })}
+                    </Typography>
+                  </Alert>
+                  <AddToPuzzleJob
+                    evaluationFlow={simResults?.evaluationFlow || null}
+                    overviewVisible
+                    onRestoreRemovedRole={handleRestoreRankedRole}
+                  />
                   <SimulationCombinedRanking
-                    evaluationFlow={null}
+                    manualOnly
+                    evaluationFlow={simResults?.evaluationFlow || null}
                     guardedNavigate={guardedNavigate}
                     onPlanPath={handlePlanPath}
+                    isViewingSavedSimulation={isViewingSavedSimulation}
+                    savedSimulationId={selectedSimulation?.id}
+                    simulationIdForCards={
+                      selectedSimulation?.id || simResults?.simulationId || 'local'
+                    }
                   />
                 </Box>
               ) : null}
@@ -2410,9 +2449,9 @@ const Simulation = () => {
       sx={{
         maxWidth: 1200,
         mx: 'auto',
-        ...(location.pathname === '/puzzle-job'
+        ...((location.pathname === '/puzzle-job' || location.pathname === '/simulation')
           && !needsEmailVerification
-          && areBothSimulationRankingsComplete(simResults?.evaluationFlow)
+          && (rankingsComplete || showManualRoleSearch)
           ? { pt: { xs: `${MOBILE_IDEA_BAR_CLEARANCE_PX}px`, sm: 0 } }
           : {}),
       }}

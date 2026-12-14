@@ -7,6 +7,10 @@
       "hasResults": "Prüfe deine zuletzt generierten Berufsempfehlungen und erkunde jede Rolle im Detail.",
       "empty": "Starte eine Simulation, um personalisierte Berufsempfehlungen und nächste Schritte basierend auf deinem Profil zu erhalten."
     },
+    "manualUnlock": {
+      "title": "Wenn die Simulation nicht zu Ende läuft",
+      "description": "Suche selbst nach Berufen und füge sie zu PuzzleJOB hinzu. Ein hinzugefügter Beruf öffnet PuzzlePATH und die Coachings auf PuzzleYOU."
+    },
     "addToPuzzleJob": {
       "open": "Deine Idee",
       "close": "Suche schließen",
@@ -687,9 +691,9 @@
       "description": "Bestätige deine E-Mail-Adresse, um dein Berufsweg-Puzzle zu bauen."
     },
     "simulationGate": {
-      "title": "Zuerst eine Simulation",
-      "description": "Es gibt noch keinen Weg, an dem du arbeiten kannst. Starte dazu die Simulation auf PuzzleJOB.",
-      "cta": "Zur Simulation"
+      "title": "Zuerst PuzzleJOB",
+      "description": "Schließe die Bewertung der Simulation ab oder füge selbst einen Beruf auf PuzzleJOB hinzu. Beides öffnet PuzzlePATH.",
+      "cta": "Zu PuzzleJOB"
     },
     "emptySlot": "Dein nächster Schritt",
     "emptySlotAria": "Nächste Schritte öffnen",
@@ -1145,8 +1149,8 @@
       "delivered": "Neue Berufsvorschläge sind bereit. Bewerte sie, um fortzufahren — der Fortschritt wird danach zurückgesetzt.",
       "percentLabel": "{{percent}}%",
       "helpText": "Durch deine Aktivitäten in der App aktualisierst du dein Puzzle. Dadurch erhältst du neue Berufsvorschläge. Was möchtest du als nächstes tun?",
-      "completeSimulationFirst": "Schließe zuerst deine Berufssimulation ab. Danach kannst du durch deine Aktivitäten in der App neue Berufe entdecken.",
-      "ctaCompleteSimulation": "Zur Simulation",
+      "completeSimulationFirst": "Schließe die Bewertung deiner Simulation ab oder füge selbst einen Beruf auf PuzzleJOB hinzu. Danach können deine Aktivitäten neue Berufe freischalten, und die Coachings bleiben offen.",
+      "ctaCompleteSimulation": "Zu PuzzleJOB",
       "ctaPuzzlePath": "Meinen Weg puzzlen",
       "ctaRateIdentity": "Meine Identitäts-Puzzle bewerten",
       "ctaRateIdentityDisabled": "Alle Puzzle-Stücke haben bereits dein Feedback.",

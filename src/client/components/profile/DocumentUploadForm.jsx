@@ -101,7 +101,7 @@ import HomeGetStartedButton from '../home/HomeGetStartedButton';
 import DesiredWorkCoaching from '../aiCoachings/DesiredWorkCoaching';
 import ProfileCareerPathSection from './ProfileCareerPathSection';
 import { queryClient } from '../../queryClient';
-import { careerPuzzleQueryKey, useCareerPuzzleQuery } from '../../hooks/useCareerPuzzleQueries';
+import { getCareerPuzzleQueryKeyFull, useCareerPuzzleQuery } from '../../hooks/useCareerPuzzleQueries';
 import {
   appendCoachingContextTexts,
   buildSkillDomainRecommendationContext,
@@ -725,12 +725,17 @@ function restoreManualFillDraftUiState(draft, setters) {
   const {
     skillsUserEditedRef,
     skillsToLearnUserEditedRef,
+    skillDomainsUserEditedRef,
+    domainsUserEditedRef,
     cvSkillsSelectionResolvedRef,
     cvSkillsToLearnResolvedRef,
   } = setters;
   const draftSkills = draft.reviewProfile?.structuredUserInfo?.skills || [];
   const draftStep = draft.reviewStep;
-  if (
+  if (skillsUserEditedRef && draft.skillsUserEdited) {
+    skillsUserEditedRef.current = true;
+    if (cvSkillsSelectionResolvedRef) cvSkillsSelectionResolvedRef.current = true;
+  } else if (
     skillsUserEditedRef
     && typeof draftStep === 'number'
     && draftStep > MANUAL_FILL_REVIEW_STEPS.SKILLS_SELECTION
@@ -739,13 +744,16 @@ function restoreManualFillDraftUiState(draft, setters) {
     skillsUserEditedRef.current = true;
     if (cvSkillsSelectionResolvedRef) cvSkillsSelectionResolvedRef.current = true;
   }
+  if (skillDomainsUserEditedRef && draft.skillDomainsUserEdited) {
+    skillDomainsUserEditedRef.current = true;
+  }
+  if (domainsUserEditedRef && draft.domainsUserEdited) {
+    domainsUserEditedRef.current = true;
+  }
   const draftSkillsInDevelopment = draft.reviewProfile?.structuredUserInfo?.skillsInDevelopment || [];
-  if (
-    skillsToLearnUserEditedRef
-    && reviewProfileHasSkillsInDevelopment({
-      structuredUserInfo: { skillsInDevelopment: draftSkillsInDevelopment },
-    })
-  ) {
+  if (skillsToLearnUserEditedRef && (draft.skillsToLearnUserEdited || reviewProfileHasSkillsInDevelopment({
+    structuredUserInfo: { skillsInDevelopment: draftSkillsInDevelopment },
+  }))) {
     skillsToLearnUserEditedRef.current = true;
     if (cvSkillsToLearnResolvedRef) cvSkillsToLearnResolvedRef.current = true;
   }
@@ -980,6 +988,8 @@ const DocumentUploadForm = ({
   const cvPreResolveSkillsPromiseRef = useRef(null);
   const skillsUserEditedRef = useRef(false);
   const skillsToLearnUserEditedRef = useRef(false);
+  const skillDomainsUserEditedRef = useRef(false);
+  const domainsUserEditedRef = useRef(false);
   const manualFillCvSnapshotApplyRef = useRef(null);
   const manualFillCvSnapshotRef = useRef(null);
   /** idle | running | ready | failed — last optional-CV step before Weiter. */
@@ -1085,6 +1095,10 @@ const DocumentUploadForm = ({
     naturallyGoodAtUserEdited,
     workEnvironmentFitUserEdited,
     workingLifeAchievementUserEdited,
+    skillDomainsUserEdited: skillDomainsUserEditedRef.current,
+    domainsUserEdited: domainsUserEditedRef.current,
+    skillsUserEdited: skillsUserEditedRef.current,
+    skillsToLearnUserEdited: skillsToLearnUserEditedRef.current,
     coachingDraft: manualFillCoachingDraft,
   }), [
     reviewProfile,
@@ -1184,6 +1198,8 @@ const DocumentUploadForm = ({
     cvSkillsToLearnResolvedRef.current = false;
     skillsUserEditedRef.current = false;
     skillsToLearnUserEditedRef.current = false;
+    skillDomainsUserEditedRef.current = false;
+    domainsUserEditedRef.current = false;
   }, []);
 
   useEffect(() => {
@@ -1322,6 +1338,8 @@ const DocumentUploadForm = ({
     buildCurrentManualFillDraft,
   ]);
 
+  const profileCatalogWarmedRef = useRef('');
+  const profilePathSeedStartedRef = useRef('');
   const profilePathSeedKey = useMemo(() => JSON.stringify({
     seniority: reviewProfile?.seniority || {},
     education: manualFillCvSnapshot?.education || [],
@@ -1334,6 +1352,13 @@ const DocumentUploadForm = ({
     if (!manualFillMode || reviewStep !== MANUAL_FILL_REVIEW_STEPS.PROFILE_PATH) {
       return undefined;
     }
+    if (
+      settledProfilePathSeedKey === profilePathSeedKey
+      || profilePathSeedStartedRef.current === profilePathSeedKey
+    ) {
+      return undefined;
+    }
+    profilePathSeedStartedRef.current = profilePathSeedKey;
     let cancelled = false;
     const token = localStorage.getItem('token');
     const payload = JSON.parse(profilePathSeedKey);
@@ -1348,19 +1373,48 @@ const DocumentUploadForm = ({
       },
       body: JSON.stringify(payload),
     })
+      .then(async (response) => {
+        if (!response.ok) return null;
+        return response.json().catch(() => null);
+      })
+      .then((data) => {
+        if (cancelled || !data?.puzzle) return;
+        queryClient.setQueryData(getCareerPuzzleQueryKeyFull(), data.puzzle);
+      })
       .catch(() => null)
       .finally(() => {
-        if (cancelled) return;
-        const refresh = payload.documentId
-          ? queryClient.invalidateQueries(careerPuzzleQueryKey)
-          : Promise.resolve();
-        Promise.resolve(refresh).finally(() => {
-          if (!cancelled) setSettledProfilePathSeedKey(profilePathSeedKey);
-        });
+        if (!cancelled) setSettledProfilePathSeedKey(profilePathSeedKey);
       });
     return () => {
       cancelled = true;
+      if (profilePathSeedStartedRef.current === profilePathSeedKey) {
+        profilePathSeedStartedRef.current = '';
+      }
     };
+    // settledProfilePathSeedKey is read when this step opens again. Listing it
+    // would cancel the request as soon as it succeeds.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [manualFillMode, reviewStep, profilePathSeedKey]);
+
+  useEffect(() => {
+    if (!manualFillMode) return undefined;
+    const onEarlyStep = reviewStep === MANUAL_FILL_REVIEW_STEPS.OPTIONAL_CV
+      || reviewStep === MANUAL_FILL_REVIEW_STEPS.SENIORITY;
+    if (!onEarlyStep) return undefined;
+    let documentId = '';
+    try {
+      documentId = JSON.parse(profilePathSeedKey).documentId || '';
+    } catch {
+      documentId = '';
+    }
+    if (!documentId || profileCatalogWarmedRef.current === documentId) return undefined;
+    profileCatalogWarmedRef.current = documentId;
+    const token = localStorage.getItem('token');
+    fetch('/api/career-puzzle/warm-profile-catalog', {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    }).catch(() => null);
+    return undefined;
   }, [manualFillMode, reviewStep, profilePathSeedKey]);
 
   /** Merge CV structured suggestions when strengths, industries, or tasks open. */
@@ -1383,6 +1437,9 @@ const DocumentUploadForm = ({
     const merged = mergeStructuredFromCvSnapshot(reviewProfile, manualFillCvSnapshot, {
       topicsIndustriesUserEdited,
       naturallyGoodAtUserEdited,
+      skillDomainsUserEdited: skillDomainsUserEditedRef.current,
+      domainsUserEdited: domainsUserEditedRef.current,
+      skillsUserEdited: skillsUserEditedRef.current,
       uiLanguage: uiLangCode,
     });
     setReviewProfile(merged);
@@ -1454,6 +1511,10 @@ const DocumentUploadForm = ({
     }
 
     const applyMatchedSkills = (matched) => {
+      if (skillsUserEditedRef.current) {
+        cvSkillsSelectionResolvedRef.current = true;
+        return;
+      }
       if (!matched || matched.length === 0) return;
       cvSkillsSelectionResolvedRef.current = true;
       const nextSkills = capGoodAtList(matched.map((name) => ({ name })), 'skills');
@@ -1519,7 +1580,10 @@ const DocumentUploadForm = ({
       selectedLabels: [],
     })
       .then((data) => {
-        if (cancelled) return;
+        if (cancelled || skillsToLearnUserEditedRef.current) {
+          if (!cancelled) cvSkillsToLearnResolvedRef.current = true;
+          return;
+        }
         cvSkillsToLearnResolvedRef.current = true;
         const ranked = [
           ...(Array.isArray(data?.requiredSkills) ? data.requiredSkills : []),
@@ -1863,6 +1927,7 @@ const DocumentUploadForm = ({
   }, [clearReviewFieldError]);
 
   const handleSkillDomainsChange = useCallback((skillDomains) => {
+    skillDomainsUserEditedRef.current = true;
     const capped = capGoodAtList(
       (Array.isArray(skillDomains) ? skillDomains : [])
         .map((item) => String(item || '').trim())
@@ -1891,6 +1956,7 @@ const DocumentUploadForm = ({
   );
 
   const handleIndustryDomainsChange = useCallback((domains) => {
+    domainsUserEditedRef.current = true;
     const capped = capGoodAtList(
       normalizeIndustryDomains(domains, { keepUnknown: false }),
       'domains'
@@ -2161,6 +2227,8 @@ const DocumentUploadForm = ({
         setExtractedProfileData,
         skillsUserEditedRef,
         skillsToLearnUserEditedRef,
+        skillDomainsUserEditedRef,
+        domainsUserEditedRef,
         cvSkillsSelectionResolvedRef,
         cvSkillsToLearnResolvedRef,
       });
@@ -4554,19 +4622,6 @@ const DocumentUploadForm = ({
           {(extractedProfileData || manualFillMode) ? (
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
               {reviewStep === MANUAL_FILL_REVIEW_STEPS.DESIRED_WORK_COACHING && manualFillMode && (
-                <>
-                  {!desiredWorkSummaryFooter.canConfirm && (
-                    <>
-                      <Typography
-                        variant="body2"
-                        color="text.secondary"
-                        sx={{ mb: { xs: 0.5, sm: 1 }, fontSize: { xs: '0.8125rem', sm: '0.875rem' } }}
-                      >
-                        {t('desiredWorkCoaching.chat.intro')}
-                      </Typography>
-                      <Divider sx={{ mb: { xs: 1, sm: 2 }, display: { xs: 'none', sm: 'block' } }} />
-                    </>
-                  )}
                   <Box sx={{ mb: 2.5 }}>
                     <DesiredWorkCoaching
                       seniority={reviewProfile.seniority || {}}
@@ -4598,15 +4653,9 @@ const DocumentUploadForm = ({
                       }}
                     />
                   </Box>
-                </>
               )}
               {inManualProfilePath && (
                 <Box sx={{ mb: 2.5 }}>
-                  {profilePathFromCv && !profilePathSeedPending ? (
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                      {t('profilePathStep.intro')}
-                    </Typography>
-                  ) : null}
                   <ProfileCareerPathSection
                     embedded
                     canEdit

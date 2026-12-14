@@ -42,7 +42,7 @@ import IdentityExplorationGlobalListener from '../careerIdentity/IdentityExplora
 const drawerWidth = 240;
 
 /** These pages already paint a green/red title in the body; on a phone it lives in the yellow bar. */
-const MOBILE_APP_BAR_GRADIENT_PATHS = new Set(['/puzzle-job', '/puzzle-path']);
+const MOBILE_APP_BAR_GRADIENT_PATHS = new Set(['/puzzle-job', '/puzzle-path', '/puzzle-you', '/profile']);
 
 const Layout = ({ children }) => {
   const { t } = useTranslation(['common', 'dashboard']);

@@ -7,6 +7,10 @@
       "hasResults": "Review your latest generated career recommendations and explore each role in detail.",
       "empty": "Start a simulation to receive personalized career recommendations and next steps based on your profile and goals."
     },
+    "manualUnlock": {
+      "title": "If the simulation doesn't finish",
+      "description": "Search for roles yourself and add them to PuzzleJOB. One added role opens PuzzlePATH and the PuzzleYOU coachings."
+    },
     "addToPuzzleJob": {
       "open": "Your idea",
       "close": "Close search",
@@ -687,9 +691,9 @@
       "description": "Confirm your email address to build your job path puzzle."
     },
     "simulationGate": {
-      "title": "Start with a simulation",
-      "description": "There is no path to work on until you complete a career simulation. Start the simulation on PuzzleJOB.",
-      "cta": "Go to simulation"
+      "title": "Open this from PuzzleJOB",
+      "description": "Finish ranking the simulation, or add a role yourself on PuzzleJOB. Either one opens PuzzlePATH.",
+      "cta": "Go to PuzzleJOB"
     },
     "emptySlot": "Your next step",
     "emptySlotAria": "Open next step choices",
@@ -1145,8 +1149,8 @@
       "delivered": "New role suggestions are ready. Rank them to continue — progress resets after you finish.",
       "percentLabel": "{{percent}}%",
       "helpText": "Your activities in the app update your puzzle. That unlocks new career suggestions. What would you like to do next?",
-      "completeSimulationFirst": "Complete your career simulation first. After that, your activities in the app can unlock new careers to discover.",
-      "ctaCompleteSimulation": "Go to simulation",
+      "completeSimulationFirst": "Finish ranking your simulation, or add a role yourself on PuzzleJOB. After that, your activity can unlock new careers, and coachings stay open.",
+      "ctaCompleteSimulation": "Go to PuzzleJOB",
       "ctaPuzzlePath": "Puzzle my path",
       "ctaRateIdentity": "Rate my identity puzzle",
       "ctaRateIdentityDisabled": "All puzzle pieces already have your feedback.",

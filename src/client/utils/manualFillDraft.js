@@ -77,6 +77,10 @@ function buildManualFillDraftPayload(state) {
     naturallyGoodAtUserEdited: Boolean(state.naturallyGoodAtUserEdited),
     workEnvironmentFitUserEdited: Boolean(state.workEnvironmentFitUserEdited),
     workingLifeAchievementUserEdited: Boolean(state.workingLifeAchievementUserEdited),
+    skillDomainsUserEdited: Boolean(state.skillDomainsUserEdited),
+    domainsUserEdited: Boolean(state.domainsUserEdited),
+    skillsUserEdited: Boolean(state.skillsUserEdited),
+    skillsToLearnUserEdited: Boolean(state.skillsToLearnUserEdited),
     coachingDraft: state.coachingDraft && typeof state.coachingDraft === 'object'
       ? state.coachingDraft
       : {},

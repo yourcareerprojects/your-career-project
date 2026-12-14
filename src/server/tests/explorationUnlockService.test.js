@@ -5,6 +5,7 @@ const IdentityExplorationSession = require('../models/IdentityExplorationSession
 const { saveSnapshot } = require('../services/careerIdentity/snapshotService');
 const {
   userHasCompletedFirstSimulationRankings,
+  userHasSelfAddedPuzzleJobItem,
   ensureExplorationAccumulationUnlocked,
   canDeliverExplorationRoles,
 } = require('../services/careerIdentity/explorationUnlockService');
@@ -191,5 +192,37 @@ describe('explorationUnlockService', () => {
     expect(second.didUnlock).toBe(false);
     expect(second.unlocked).toBe(true);
     expect(second.healedOnboarding).toBe(false);
+  });
+
+  it('unlocks from a self-added PuzzleJOB role when the simulation never finishes', async () => {
+    await User.create({
+      _id: userId,
+      email: `manual-${userId}@example.com`,
+      password: 'hashedpassword',
+      puzzleJobSaves: [{
+        entityType: 'role',
+        entityId: 'esco-baker',
+        origin: 'manual',
+        userEvaluation: 'keep',
+        title: { en: 'Baker', de: 'Bäcker' },
+      }],
+    });
+    await CareerIdentityProfile.create({ userId, traits: [] });
+
+    expect(userHasSelfAddedPuzzleJobItem({
+      puzzleJobSaves: [{ entityType: 'role', entityId: 'esco-baker', origin: 'manual' }],
+    })).toBe(true);
+    expect(userHasSelfAddedPuzzleJobItem({
+      puzzleJobSaves: [{ entityType: 'role', entityId: 'esco-baker', fromRanking: true }],
+    })).toBe(false);
+
+    const result = await ensureExplorationAccumulationUnlocked(userId, {
+      nodes: [
+        { id: 'leadership', category: 'leadership', confidence: 0.4, layer: 'emerging' },
+      ],
+    });
+    expect(result.unlocked).toBe(true);
+    expect(result.didUnlock).toBe(true);
+    expect(await canDeliverExplorationRoles(userId)).toBe(true);
   });
 });

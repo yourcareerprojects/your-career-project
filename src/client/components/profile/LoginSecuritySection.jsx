@@ -203,17 +203,28 @@ const LoginSecuritySection = ({ loginSecurity, loading, error, onRefresh, layout
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
         {t('loginSecurity.description')}
       </Typography>
-      <Box sx={{ display: 'flex', gap: 1, mb: 2 }}>
-        <Button variant="outlined" startIcon={<EmailOutlinedIcon />} onClick={() => setEmailDialogOpen(true)}>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mb: 2 }}>
+        <Button
+          variant="outlined"
+          startIcon={<EmailOutlinedIcon />}
+          onClick={() => setEmailDialogOpen(true)}
+          sx={{ width: { xs: '100%', sm: 'auto' }, whiteSpace: 'nowrap' }}
+        >
           {t('loginSecurity.actions.changeEmail')}
         </Button>
-        <Button variant="contained" startIcon={<LockOutlinedIcon />} onClick={() => setPasswordDialogOpen(true)}>
+        <Button
+          variant="contained"
+          startIcon={<LockOutlinedIcon />}
+          onClick={() => setPasswordDialogOpen(true)}
+          sx={{ width: { xs: '100%', sm: 'auto' }, whiteSpace: 'nowrap' }}
+        >
           {t('loginSecurity.actions.changePassword')}
         </Button>
         <Button
           color="error"
           variant="outlined"
           onClick={openDeleteDialog}
+          sx={{ width: { xs: '100%', sm: 'auto' }, whiteSpace: 'nowrap' }}
         >
           {t('loginSecurity.deleteAccount.actions.openDialog')}
         </Button>

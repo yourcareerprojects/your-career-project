@@ -71,6 +71,22 @@ describe('role skill search + recommendations', () => {
     ]);
   });
 
+  it('matches catalog keys without scanning every skill for unknown labels', () => {
+    const flat = [
+      ...flattenRoleSkillCatalog(CATALOG),
+      ...Array.from({ length: 400 }, (_, index) => ({
+        key: `unrelated_${index}`,
+        label: `Unrelated Topic ${index}`,
+        skillType: 'optional',
+      })),
+    ];
+    const matched = resolveSelectedSkillCatalogEntries(flat, [
+      'data_analysis',
+      'A long note that is not a catalog skill and must not trigger a full scan',
+    ]);
+    expect(matched.map((item) => item.label)).toEqual(['Data Analysis']);
+  });
+
   it('buildRoleSkillSearchBundle precomputes scoring metadata for catalog items', () => {
     const bundle = buildRoleSkillSearchBundle(CATALOG);
     expect(bundle.flatCatalog).toHaveLength(5);

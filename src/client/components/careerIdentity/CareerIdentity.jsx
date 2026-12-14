@@ -11,8 +11,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import { useNavigationGuardContext } from '../../contexts/NavigationGuardContext';
-import { useLastSimulationQuery } from '../../hooks/useProfileQueries';
-import { isIdentityExplorationUnlockedBySimulation } from '../../utils/identityExplorationSimulationUnlock';
+import { usePostRankingAreaUnlock } from '../../hooks/usePostRankingAreaUnlock';
 import {
   useCareerIdentityQuery,
   useLatestExplorationQuery,
@@ -61,10 +60,9 @@ export default function CareerIdentity() {
   const { t } = useTranslation('dashboard');
   const { user, isAuthenticated } = useAuth();
   const { guardedNavigate } = useNavigationGuardContext();
-  const lastSimQuery = useLastSimulationQuery({ enabled: isAuthenticated });
-  const simulationUnlocked = isIdentityExplorationUnlockedBySimulation(lastSimQuery.data);
-  const rankingsKnown = !isAuthenticated || lastSimQuery.isFetched || lastSimQuery.isError;
-  const showSimulationCta = rankingsKnown && !simulationUnlocked;
+  const postRankingUnlock = usePostRankingAreaUnlock({ enabled: isAuthenticated });
+  const simulationUnlocked = postRankingUnlock.unlocked;
+  const showSimulationCta = postRankingUnlock.known && !simulationUnlocked;
   const [searchParams, setSearchParams] = useSearchParams();
   const identityQuery = useCareerIdentityQuery();
   const latestExplorationQuery = useLatestExplorationQuery();
@@ -308,7 +306,7 @@ export default function CareerIdentity() {
         </Alert>
       ) : null}
 
-      <ProfilePageActionBar actions={puzzlePageActions} />
+      <ProfilePageActionBar actions={puzzlePageActions} pinnedOnMobile />
 
       <AiCoachingsSection
         requestedCoachingId={requestedCoachingId}

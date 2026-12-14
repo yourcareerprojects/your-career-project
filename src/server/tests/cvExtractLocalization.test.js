@@ -200,6 +200,28 @@ describe('cvExtractLocalization', () => {
     expect(de.skillDomains.raw_items).toEqual(['Führung', 'Analyse']);
   });
 
+  test('overlayStructuredUserInfoListsWithCvLocalization keeps chips the user replaced', () => {
+    const cvRoot = {
+      structuredUserInfo: {
+        skillDomains: [{ en: 'Leadership', de: 'Führung' }],
+        domains: [{ en: 'Software', de: 'Software' }],
+        skillsInDevelopment: [{ en: 'Python', de: 'Python' }],
+        skills: [{ name: { en: 'SQL', de: 'SQL' } }],
+      },
+    };
+    const structured = {
+      skillDomains: { raw_items: ['Communication'] },
+      domains: { raw_items: ['Healthcare', 'Software'] },
+      skillsInDevelopment: { raw_items: ['Public speaking'] },
+      skills: { raw_items: ['Project management'] },
+    };
+    const out = overlayStructuredUserInfoListsWithCvLocalization(structured, cvRoot, 'en');
+    expect(out.skillDomains.raw_items).toEqual(['Communication']);
+    expect(out.domains.raw_items).toEqual(['Healthcare', 'Software']);
+    expect(out.skillsInDevelopment.raw_items).toEqual(['Public speaking']);
+    expect(out.skills.raw_items).toEqual(['Project management']);
+  });
+
   test('overlayStructuredUserInfoListsWithCvLocalization skills emits string raw_items (not { name } objects)', () => {
     const cvRoot = {
       structuredUserInfo: {

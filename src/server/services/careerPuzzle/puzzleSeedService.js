@@ -3,6 +3,7 @@ const CareerPath = require('../../models/CareerPath');
 const PuzzlePiece = require('../../models/PuzzlePiece');
 const SchoolForm = require('../../models/SchoolForm');
 const StudyProgram = require('../../models/StudyProgram');
+const Apprenticeship = require('../../models/Apprenticeship');
 const User = require('../../models/User');
 const {
   attainableQualifications,
@@ -28,7 +29,6 @@ const {
 } = require('../documents/cvExtractedTextCacheService');
 const {
   catalogSnapshotForEndpoint,
-  searchCatalogItems,
 } = require('./catalogItemService');
 const { mergeSimulationPoolFilter } = require('../simulation/simulationCareerPathPoolFilter');
 const {
@@ -672,33 +672,119 @@ function catalogLabelFit(label, query) {
   return catalogLabelFitCompact(compactCatalogLabel(label), compactCatalogLabel(query));
 }
 
-function bestCatalogFit(labels, query) {
+const ACTIVE_CATALOG_FILTER = { status: { $ne: 'deprecated' } };
+const MAX_SEED_EDUCATION_ROWS = 8;
+const MAX_SEED_JOB_ROWS = 8;
+const MAX_SEED_SKILL_DOMAIN_ROWS = 6;
+
+function pushCatalogLabel(buckets, entry) {
+  const compact = entry?.compact;
+  if (!compact || compact.length < 4) return;
+  const key = `${compact.length}:${compact.slice(0, 4)}`;
+  const bucket = buckets.get(key);
+  if (bucket) bucket.push(entry);
+  else buckets.set(key, [entry]);
+}
+
+/**
+ * Closest catalog label in length-and-prefix buckets.
+ * A lower fit is better. `accept` drops entries that cannot be used.
+ * @param {Map<string, object[]>} buckets
+ * @param {string} compactQuery
+ * @param {(entry: object) => boolean} [accept]
+ * @returns {{ entry: object, fit: number }|null}
+ */
+function bestCatalogBucketHit(buckets, compactQuery, accept) {
+  if (!buckets || compactQuery.length < 4) return null;
+  const prefix = compactQuery.slice(0, 4);
   let best = null;
-  for (const label of labels) {
-    const fit = catalogLabelFit(label, query);
-    if (fit == null) continue;
-    if (best == null || fit < best) best = fit;
+  for (let length = compactQuery.length - 2; length <= compactQuery.length + 2; length += 1) {
+    const bucket = buckets.get(`${length}:${prefix}`);
+    if (!bucket) continue;
+    for (const entry of bucket) {
+      if (accept && !accept(entry)) continue;
+      const fit = catalogLabelFitCompact(entry.compact, compactQuery);
+      if (fit == null) continue;
+      if (
+        !best
+        || fit < best.fit
+        || (fit === best.fit && entry.labelLength < best.labelLength)
+      ) {
+        best = { entry, fit };
+      }
+    }
   }
   return best;
 }
 
-function chooseCloseCatalogHit(matches, query) {
-  let best = null;
-  for (const item of Array.isArray(matches) ? matches : []) {
-    if (!item?.entityId) continue;
-    const labels = [item.title, ...(Array.isArray(item.titles) ? item.titles : [])];
-    const fit = bestCatalogFit(labels, query);
-    if (fit == null) continue;
-    const titleLength = String(item.title || '').length;
-    if (
-      !best
-      || fit < best.fit
-      || (fit === best.fit && titleLength < best.titleLength)
-    ) {
-      best = { item, fit, titleLength };
+function bucketsForCatalogDocs(entityType, docs) {
+  const buckets = new Map();
+  for (const doc of Array.isArray(docs) ? docs : []) {
+    if (!doc?.key) continue;
+    const labels = [doc.title?.en, doc.title?.de];
+    const seenCompact = new Set();
+    for (const label of labels) {
+      if (typeof label !== 'string' || !label.trim()) continue;
+      const compact = compactCatalogLabel(label);
+      if (!compact || seenCompact.has(compact)) continue;
+      seenCompact.add(compact);
+      pushCatalogLabel(buckets, {
+        entityId: doc.key,
+        compact,
+        labelLength: label.length,
+        degreeLevel: entityType === 'studyProgram' ? doc.degreeLevel || null : null,
+      });
     }
   }
-  return best?.item || null;
+  return buckets;
+}
+
+let educationCatalogIndexPromise = null;
+
+function loadEducationCatalogIndex() {
+  if (!educationCatalogIndexPromise) {
+    educationCatalogIndexPromise = Promise.all([
+      SchoolForm.find(ACTIVE_CATALOG_FILTER).select('key title').lean(),
+      Apprenticeship.find(ACTIVE_CATALOG_FILTER).select('key title').lean(),
+      StudyProgram.find(ACTIVE_CATALOG_FILTER).select('key title degreeLevel').lean(),
+    ]).then(([schoolforms, apprenticeships, studyPrograms]) => ({
+      schoolform: bucketsForCatalogDocs('schoolform', schoolforms),
+      apprenticeship: bucketsForCatalogDocs('apprenticeship', apprenticeships),
+      studyProgram: bucketsForCatalogDocs('studyProgram', studyPrograms),
+    })).catch((err) => {
+      educationCatalogIndexPromise = null;
+      throw err;
+    });
+  }
+  return educationCatalogIndexPromise;
+}
+
+let profileCustomPiecePromise = null;
+
+function loadProfileCustomPiece() {
+  if (!profileCustomPiecePromise) {
+    profileCustomPiecePromise = PuzzlePiece.findOne({ key: 'profile.custom', status: 'active' })
+      .lean()
+      .catch((err) => {
+        profileCustomPiecePromise = null;
+        throw err;
+      });
+  }
+  return profileCustomPiecePromise;
+}
+
+/**
+ * Load the profile-path catalogs once per process.
+ * Safe to call before the onboarding step so the first seed does not wait on them.
+ */
+function warmProfilePathCatalog() {
+  const pending = Promise.all([
+    loadEducationCatalogIndex(),
+    loadRoleLabelIndex(),
+    loadProfileCustomPiece(),
+  ]);
+  pending.catch(() => {});
+  return pending;
 }
 
 const CV_PATH_SLUGS = new Set([
@@ -1032,7 +1118,7 @@ async function loadCvDocumentForSeed(userId, documentId) {
 }
 
 async function catalogProfileNode(endpoint) {
-  const custom = await PuzzlePiece.findOne({ key: 'profile.custom', status: 'active' }).lean();
+  const custom = await loadProfileCustomPiece();
   if (!custom) {
     throw new Error('Missing puzzle piece profile.custom');
   }
@@ -1084,36 +1170,40 @@ async function catalogNodeForHit(hit) {
  * @param {'en'|'de'} language
  * @param {Set<string>} seen
  */
-async function matchEducationCatalogNode(row, entityTypes, language, seen) {
+/**
+ * Catalog record for one CV education row, using the in-memory title index.
+ * Field, then degree, then school name. Study programs keep the row's degree level.
+ * @param {object} index
+ * @param {{ institution?: string, degree?: string, field?: string, degreeLevel?: string|null }} row
+ * @param {Array<'studyProgram'|'apprenticeship'|'schoolform'>} entityTypes
+ * @param {Set<string>} seen
+ * @returns {{ entityType: string, entityId: string }|null}
+ */
+function findEducationCatalogHit(index, row, entityTypes, seen) {
   const sources = [
     { text: row?.field, types: entityTypes },
     { text: row?.degree, types: entityTypes },
     { text: row?.institution, types: entityTypes.filter((type) => type === 'schoolform') },
   ];
+  const level = row?.degreeLevel || null;
   for (const source of sources) {
     for (const query of catalogQueriesFromCvText(source.text)) {
+      const compactQuery = compactCatalogLabel(query);
       for (const entityType of source.types) {
-        const matches = await searchCatalogItems({
-          entityType,
-          query,
-          lang: language,
-          limit: 8,
-          withTitles: true,
+        const found = bestCatalogBucketHit(index?.[entityType], compactQuery, (entry) => {
+          if (!entry.entityId || seen.has(`${entityType}:${entry.entityId}`)) return false;
+          if (
+            level
+            && entityType === 'studyProgram'
+            && entry.degreeLevel
+            && entry.degreeLevel !== level
+          ) return false;
+          return true;
         });
-        const level = row?.degreeLevel || null;
-        const eligible = matches.filter((item) => (
-          !level
-          || entityType !== 'studyProgram'
-          || !item.degreeLevel
-          || item.degreeLevel === level
-        ));
-        const hit = chooseCloseCatalogHit(eligible, query);
-        const key = hit ? `${hit.entityType}:${hit.entityId}` : '';
-        if (!hit || seen.has(key)) continue;
-        const node = await catalogNodeForHit(hit);
-        if (!node) continue;
-        seen.add(key);
-        return node;
+        if (!found) continue;
+        const entityId = found.entry.entityId;
+        seen.add(`${entityType}:${entityId}`);
+        return { entityType, entityId };
       }
     }
   }
@@ -1149,11 +1239,11 @@ function loadRoleLabelIndex() {
             const compact = compactCatalogLabel(label);
             if (compact.length < 6 || seenCompact.has(compact)) continue;
             seenCompact.add(compact);
-            const key = `${compact.length}:${compact.slice(0, 4)}`;
-            const bucket = buckets.get(key);
-            const entry = { entityId: doc.escoId, compact, labelLength: label.length };
-            if (bucket) bucket.push(entry);
-            else buckets.set(key, [entry]);
+            pushCatalogLabel(buckets, {
+              entityId: doc.escoId,
+              compact,
+              labelLength: label.length,
+            });
           }
         }
         return buckets;
@@ -1172,31 +1262,26 @@ async function matchRoleCatalogNode(title, _language, seen, { exactOnly = false 
   for (const query of catalogQueriesFromCvText(title)) {
     const compactQuery = compactCatalogLabel(query);
     if (CV_GENERIC_ROLE.test(query) || compactQuery.length < 8) continue;
-    const prefix = compactQuery.slice(0, 4);
-    for (let length = compactQuery.length - 2; length <= compactQuery.length + 2; length += 1) {
-      const bucket = buckets.get(`${length}:${prefix}`);
-      if (!bucket) continue;
-      for (const role of bucket) {
-        if (!role.entityId || seen.has(`role:${role.entityId}`)) continue;
-        const fit = catalogLabelFitCompact(role.compact, compactQuery);
-        if (fit == null) continue;
-        if (exactOnly && fit !== 0) continue;
-        if (
-          !best
-          || fit < best.fit
-          || (fit === best.fit && role.labelLength < best.labelLength)
-        ) {
-          best = { entityId: role.entityId, fit, labelLength: role.labelLength };
-        }
-      }
+    const found = bestCatalogBucketHit(buckets, compactQuery, (entry) => (
+      Boolean(entry.entityId) && !seen.has(`role:${entry.entityId}`)
+    ));
+    if (!found || (exactOnly && found.fit !== 0)) continue;
+    if (
+      !best
+      || found.fit < best.fit
+      || (found.fit === best.fit && found.entry.labelLength < best.labelLength)
+    ) {
+      best = {
+        entityId: found.entry.entityId,
+        fit: found.fit,
+        labelLength: found.entry.labelLength,
+      };
     }
-    if (best?.fit === 0) break;
+    if (best.fit === 0) break;
   }
   if (!best) return null;
-  const node = await catalogNodeForHit({ entityType: 'role', entityId: best.entityId });
-  if (!node) return null;
   seen.add(`role:${best.entityId}`);
-  return node;
+  return { entityType: 'role', entityId: best.entityId };
 }
 
 /**
@@ -1211,29 +1296,44 @@ async function matchRoleCatalogNode(title, _language, seen, { exactOnly = false 
  */
 async function buildExtractedProfileNodes(input = {}, language = 'de') {
   const seniority = input.seniority || {};
+  const educationRows = (Array.isArray(input.education) ? input.education : []).slice(0, MAX_SEED_EDUCATION_ROWS);
+  const jobs = (Array.isArray(input.workExperience) ? input.workExperience : []).slice(0, MAX_SEED_JOB_ROWS);
+  const skillDomains = (Array.isArray(input.skillDomains) ? input.skillDomains : []).slice(0, MAX_SEED_SKILL_DOMAIN_ROWS);
+  if (!educationRows.length && !jobs.length && !skillDomains.length) {
+    if (input.preferCatalogOnly) return [];
+    return buildSeedNodes(seniority, language);
+  }
   const entityTypes = educationEntityTypesForDegree(seniority.highestDegree);
+  const [educationIndex] = await Promise.all([
+    loadEducationCatalogIndex(),
+    loadRoleLabelIndex(),
+    loadProfileCustomPiece(),
+  ]);
   const seen = new Set();
-  const nodes = [];
+  const hits = [];
 
-  for (const row of Array.isArray(input.education) ? input.education : []) {
-    if (nodes.length >= MAX_LOCKED_PROFILE_STEPS) break;
-    const node = await matchEducationCatalogNode(row, entityTypes, language, seen);
-    if (node) nodes.push(node);
+  for (const row of educationRows) {
+    if (hits.length >= MAX_LOCKED_PROFILE_STEPS) break;
+    const hit = findEducationCatalogHit(educationIndex, row, entityTypes, seen);
+    if (hit) hits.push(hit);
   }
 
-  for (const job of Array.isArray(input.workExperience) ? input.workExperience : []) {
-    if (nodes.length >= MAX_LOCKED_PROFILE_STEPS) break;
-    const node = await matchRoleCatalogNode(job?.title, language, seen);
-    if (node) nodes.push(node);
+  for (const job of jobs) {
+    if (hits.length >= MAX_LOCKED_PROFILE_STEPS) break;
+    const hit = await matchRoleCatalogNode(job?.title, language, seen);
+    if (hit) hits.push(hit);
   }
 
-  if (!nodes.some((node) => node.entityType === 'role')) {
-    for (const name of Array.isArray(input.skillDomains) ? input.skillDomains : []) {
-      if (nodes.length >= MAX_LOCKED_PROFILE_STEPS) break;
-      const node = await matchRoleCatalogNode(name, language, seen, { exactOnly: true });
-      if (node) nodes.push(node);
+  if (!hits.some((hit) => hit.entityType === 'role')) {
+    for (const name of skillDomains) {
+      if (hits.length >= MAX_LOCKED_PROFILE_STEPS) break;
+      const hit = await matchRoleCatalogNode(name, language, seen, { exactOnly: true });
+      if (hit) hits.push(hit);
     }
   }
+
+  const built = await Promise.all(hits.map((hit) => catalogNodeForHit(hit)));
+  const nodes = built.filter(Boolean);
 
   if (!nodes.length && !input.preferCatalogOnly) {
     return buildSeedNodes(seniority, language);
@@ -1256,11 +1356,22 @@ async function seedProfileStepsFromExtraction(userId, input = {}, options = {}) 
 
   const doc = await loadCvDocumentForSeed(userId, input.documentId);
   let signals = collectCvPathSignals(input, doc);
-  const cvText = await cvPlainTextForSeed(userId, doc);
+  // Structured education and jobs are enough. Reading the CV file again is the slow path.
+  const needsPlainText = Boolean(doc)
+    && (signals.education.length === 0 || signals.workExperience.length === 0);
+  const mightMatch = signals.education.length > 0
+    || signals.workExperience.length > 0
+    || (Array.isArray(signals.skillDomains) && signals.skillDomains.length > 0)
+    || needsPlainText;
+  const [cvText] = await Promise.all([
+    needsPlainText ? cvPlainTextForSeed(userId, doc) : Promise.resolve(''),
+    mightMatch ? warmProfilePathCatalog() : Promise.resolve(),
+  ]);
   if (cvText) signals = mergeCvTextIntoSignals(signals, cvText);
+  const hasCvSignals = signals.education.length > 0 || signals.workExperience.length > 0;
   const nodes = await buildExtractedProfileNodes({
     ...signals,
-    preferCatalogOnly: String(cvText || '').trim().length > 80,
+    preferCatalogOnly: hasCvSignals || String(cvText || '').trim().length > 80,
   }, language);
   const fresh = await CareerPuzzle.findOne({ userId: puzzle.userId });
   const freshPath = draftProfilePath(fresh);
@@ -1285,6 +1396,8 @@ module.exports = {
   mergeCvTextIntoSignals,
   educationEntityTypesForDegree,
   seedProfileStepsFromExtraction,
+  warmProfilePathCatalog,
+  bestCatalogBucketHit,
   isUntouchedNarrativeSeed,
   retainPuzzlePathsAfterOnboardingDiscard,
   clearOnboardingProfilePath,

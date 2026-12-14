@@ -355,8 +355,16 @@ function separateAssemblies(assemblies, width, height, iterations = 120) {
     if (!moved && iter > 12) break;
   }
 
+  // A hard clamp piles clusters on the same edge when the canvas is tight.
+  // Only pull a cluster inside when that does not recreate an overlap.
   for (const assembly of assemblies) {
+    const prevX = assembly.x;
+    const prevY = assembly.y;
     clampAssembly(assembly, width, height);
+    if (assembliesOverlap(assemblies)) {
+      assembly.x = prevX;
+      assembly.y = prevY;
+    }
   }
 }
 
@@ -365,22 +373,44 @@ function separateAssemblies(assemblies, width, height, iterations = 120) {
  * screen focus (slightly above geometric center), without changing
  * relative spacing (preserves non-overlap).
  */
+function constellationBounds(assemblies) {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const assembly of assemblies) {
+    minX = Math.min(minX, assembly.x - assembly.radius);
+    maxX = Math.max(maxX, assembly.x + assembly.radius);
+    minY = Math.min(minY, assembly.y - assembly.radius);
+    maxY = Math.max(maxY, assembly.y + assembly.radius);
+  }
+  return { minX, minY, maxX, maxY };
+}
+
 function recenterGroup(assemblies, width, height) {
   if (!assemblies.length) return;
+  const before = constellationBounds(assemblies);
+  const pad = 1;
+  // A constellation larger than the canvas cannot be shifted without a clamp
+  // that stacks clusters. Leave the separated positions in place.
+  if (before.maxX - before.minX > width - pad * 2 || before.maxY - before.minY > height - pad * 2) {
+    return;
+  }
+
   const cx = width / 2;
   const cy = height * VERTICAL_CENTER_RATIO;
-  const gx =
-    assemblies.reduce((sum, a) => sum + a.x, 0) / assemblies.length;
-  const gy =
-    assemblies.reduce((sum, a) => sum + a.y, 0) / assemblies.length;
-  const dx = cx - gx;
-  const dy = cy - gy;
+  const gx = assemblies.reduce((sum, a) => sum + a.x, 0) / assemblies.length;
+  const gy = assemblies.reduce((sum, a) => sum + a.y, 0) / assemblies.length;
+  let dx = cx - gx;
+  let dy = cy - gy;
+  if (before.minX + dx < pad) dx = pad - before.minX;
+  if (before.maxX + dx > width - pad) dx = width - pad - before.maxX;
+  if (before.minY + dy < pad) dy = pad - before.minY;
+  if (before.maxY + dy > height - pad) dy = height - pad - before.maxY;
+
   for (const assembly of assemblies) {
     assembly.x += dx;
     assembly.y += dy;
-  }
-  for (const assembly of assemblies) {
-    clampAssembly(assembly, width, height);
   }
 }
 
@@ -533,11 +563,14 @@ export function layoutIdentityBubbles(nodes, width, height, connections = []) {
   let assemblies = buildAll(bodySize);
   placeAssemblies(assemblies, width, height);
 
-  // Last resort: shrink pieces slightly if assemblies still collide.
-  if (assembliesOverlap(assemblies) && bodySize > 64) {
-    bodySize = Math.max(64, bodySize * 0.88);
+  // Shrink until clusters fit. One pass is not enough on a short phone canvas,
+  // where the edge clamp stacks pieces that still do not fit.
+  let shrinks = 0;
+  while (assembliesOverlap(assemblies) && bodySize > 48 && shrinks < 8) {
+    bodySize = Math.max(48, bodySize * 0.86);
     assemblies = buildAll(bodySize);
     placeAssemblies(assemblies, width, height);
+    shrinks += 1;
   }
 
   writeAssemblyPositions(positions, assemblies, width, height);

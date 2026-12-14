@@ -1,8 +1,16 @@
 import { getProfileApiLangQuery } from './profileApiLangQuery';
 
 const SEARCH_CACHE_TTL_MS = 2 * 60 * 1000;
+const SEARCH_ATTEMPT_TIMEOUT_MS = 20000;
 const searchResultCache = new Map();
 const inflightSearches = new Map();
+
+function isRetryableSkillSearchError(err) {
+  if (!err) return false;
+  if (err.name === 'TimeoutError' || err.name === 'AbortError') return true;
+  if (!err.status) return true;
+  return err.status === 502 || err.status === 503 || err.status === 504;
+}
 
 function normalizeLabelList(labels) {
   return (Array.isArray(labels) ? labels : [])
@@ -81,34 +89,47 @@ export async function postRoleSkillSearch({
   if (inflight) return inflight;
 
   const requestPromise = (async () => {
-    const res = await fetch(`/api/profile/role-skills/search?${langQuery}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: JSON.stringify({
-        query: query || '',
-        contextTexts: Array.isArray(contextTexts) ? contextTexts : [],
-        selectedLabels: Array.isArray(selectedLabels) ? selectedLabels : [],
-        excludeLabels: Array.isArray(excludeLabels) ? excludeLabels : [],
-        anchorLabels: Array.isArray(anchorLabels) ? anchorLabels : [],
-        purpose: purpose === 'learning' ? 'learning' : 'skills',
-      }),
+    const payload = JSON.stringify({
+      query: query || '',
+      contextTexts: Array.isArray(contextTexts) ? contextTexts : [],
+      selectedLabels: Array.isArray(selectedLabels) ? selectedLabels : [],
+      excludeLabels: Array.isArray(excludeLabels) ? excludeLabels : [],
+      anchorLabels: Array.isArray(anchorLabels) ? anchorLabels : [],
+      purpose: purpose === 'learning' ? 'learning' : 'skills',
     });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      const err = new Error(data.error || data.details || 'Failed to load skills');
-      err.status = res.status;
-      throw err;
+    let lastError;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const res = await fetch(`/api/profile/role-skills/search?${langQuery}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: payload,
+          signal: typeof AbortSignal?.timeout === 'function'
+            ? AbortSignal.timeout(SEARCH_ATTEMPT_TIMEOUT_MS)
+            : undefined,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const err = new Error(data.error || data.details || 'Failed to load skills');
+          err.status = res.status;
+          throw err;
+        }
+        const result = {
+          mode: data.mode === 'search' ? 'search' : 'recommendations',
+          requiredSkills: Array.isArray(data.requiredSkills) ? data.requiredSkills : [],
+          optionalSkills: Array.isArray(data.optionalSkills) ? data.optionalSkills : [],
+        };
+        if (cache) writeSearchCache(cacheKey, result);
+        return result;
+      } catch (err) {
+        lastError = err;
+        if (attempt === 1 || !isRetryableSkillSearchError(err)) throw err;
+      }
     }
-    const result = {
-      mode: data.mode === 'search' ? 'search' : 'recommendations',
-      requiredSkills: Array.isArray(data.requiredSkills) ? data.requiredSkills : [],
-      optionalSkills: Array.isArray(data.optionalSkills) ? data.optionalSkills : [],
-    };
-    if (cache) writeSearchCache(cacheKey, result);
-    return result;
+    throw lastError;
   })().finally(() => {
     inflightSearches.delete(cacheKey);
   });

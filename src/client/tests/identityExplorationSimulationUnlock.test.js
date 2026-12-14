@@ -6,6 +6,7 @@ const {
 } = require('../utils/simulationRoleRanking');
 const {
   isIdentityExplorationUnlockedBySimulation,
+  puzzleJobSavesUnlockPostRankingAreas,
 } = require('../utils/identityExplorationSimulationUnlock');
 
 function rateAll(flow, category) {
@@ -107,5 +108,25 @@ describe('isIdentityExplorationUnlockedBySimulation', () => {
         { loadSessionSnapshot: () => ({ results: { evaluationFlow: flow } }) }
       )
     ).toBe(true);
+  });
+});
+
+describe('puzzleJobSavesUnlockPostRankingAreas', () => {
+  it('stays locked for ranking-only cool marks', () => {
+    expect(puzzleJobSavesUnlockPostRankingAreas([
+      { entityType: 'role', entityId: 'esco-1', fromRanking: true, userEvaluation: 'keep' },
+    ])).toBe(false);
+  });
+
+  it('unlocks when the person added a role on PuzzleJOB', () => {
+    expect(puzzleJobSavesUnlockPostRankingAreas([
+      { entityType: 'role', entityId: 'esco-1', origin: 'manual', userEvaluation: 'keep' },
+    ])).toBe(true);
+  });
+
+  it('unlocks for a catalog item saved onto PuzzleJOB', () => {
+    expect(puzzleJobSavesUnlockPostRankingAreas([
+      { entityType: 'studyProgram', entityId: 'prog-1', userEvaluation: 'keep' },
+    ])).toBe(true);
   });
 });

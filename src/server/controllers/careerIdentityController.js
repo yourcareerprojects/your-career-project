@@ -18,7 +18,7 @@ const {
 } = require('../services/careerIdentity/explorationProgressService');
 const {
   ensureExplorationAccumulationUnlocked,
-  hasCompletedFirstSimulationRankings,
+  hasPostRankingUnlockSignal,
   isExplorationAccumulationUnlocked,
 } = require('../services/careerIdentity/explorationUnlockService');
 const {
@@ -56,7 +56,7 @@ async function respondWithIdentity(res, userId, identity, options = {}) {
   let healedOnboarding = false;
 
   if (!(await isExplorationAccumulationUnlocked(userId))) {
-    if (await hasCompletedFirstSimulationRankings(userId)) {
+    if (await hasPostRankingUnlockSignal(userId)) {
       try {
         identityForResponse = await identityEngine.forceRefreshIdentity(userId, {
           language: options.language === 'en' ? 'en' : 'de',
@@ -82,6 +82,7 @@ async function respondWithIdentity(res, userId, identity, options = {}) {
     ...options,
     hasUnreadExploration: Boolean(enriched.explorationNotification?.hasUnreadExploration),
   });
+  explorationProgress.accumulationUnlocked = await isExplorationAccumulationUnlocked(userId);
 
   if (
     !didUnlock

@@ -128,6 +128,19 @@ describe('manualFillCvSnapshot', () => {
     expect(merged.structuredUserInfo.skillsInDevelopment).toBeUndefined();
   });
 
+  it('does not restore CV domains or strengths after the user edited them', () => {
+    const snapshot = buildManualFillCvSnapshot(extractedProfile);
+    const merged = mergeStructuredFromCvSnapshot(
+      { structuredUserInfo: { domains: [], skillDomains: [], skills: [] } },
+      snapshot,
+      { domainsUserEdited: true, skillDomainsUserEdited: true, skillsUserEdited: true }
+    );
+    expect(merged.structuredUserInfo.domains).toEqual([]);
+    expect(merged.structuredUserInfo.skillDomains).toEqual([]);
+    expect(merged.structuredUserInfo.skills).toEqual([]);
+    expect(merged.structuredUserInfo.keyResponsibilities).toEqual(['Lead projects']);
+  });
+
   it('keeps current CV skills available for the skills step', () => {
     const snapshot = buildManualFillCvSnapshot({
       structuredUserInfo: {

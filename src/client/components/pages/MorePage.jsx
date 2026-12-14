@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Box, Container, Grid } from '@mui/material';
 import {
@@ -6,11 +6,13 @@ import {
   AccountTreeOutlined as PathsIcon,
   History as HistoryIcon,
   Settings as SettingsIcon,
+  Lock as LockIcon,
 } from '@mui/icons-material';
 import { useNavigationGuardContext } from '../../contexts/NavigationGuardContext';
 import { useAppNavigation } from '../../hooks/useAppNavigation';
 import HomeHero from '../home/HomeHero';
 import HubDestinationCard from '../common/HubDestinationCard';
+import LoginSecurityDialog from '../profile/LoginSecurityDialog';
 
 const HUB_ICON_SX = { fontSize: 40, color: 'var(--color-primary)' };
 
@@ -19,9 +21,10 @@ const HUB_ICON_SX = { fontSize: 40, color: 'var(--color-primary)' };
  * Linked from the mobile bottom nav; not shown in the desktop sidebar.
  */
 const MorePage = () => {
-  const { t } = useTranslation(['common', 'dashboard']);
+  const { t } = useTranslation(['common', 'dashboard', 'onboarding']);
   const { guardedNavigate } = useNavigationGuardContext();
   const { canAccessSavedPages } = useAppNavigation();
+  const [loginSecurityOpen, setLoginSecurityOpen] = useState(false);
 
   const options = useMemo(() => {
     const tiles = [
@@ -52,6 +55,14 @@ const MorePage = () => {
     }
 
     tiles.push({
+      key: 'loginSecurity',
+      title: t('loginSecurity.title', { ns: 'onboarding' }),
+      description: t('loginSecurity.description', { ns: 'onboarding' }),
+      icon: <LockIcon sx={HUB_ICON_SX} />,
+      onClick: () => setLoginSecurityOpen(true),
+    });
+
+    tiles.push({
       key: 'settings',
       title: t('settings.pageTitle', { ns: 'common' }),
       description: t('settings.hubDescription', { ns: 'common' }),
@@ -78,12 +89,19 @@ const MorePage = () => {
                 title={option.title}
                 description={option.description}
                 icon={option.icon}
-                onClick={() => guardedNavigate(option.path)}
+                onClick={() => {
+                  if (option.onClick) option.onClick();
+                  else guardedNavigate(option.path);
+                }}
               />
             </Grid>
           ))}
         </Grid>
       </Box>
+      <LoginSecurityDialog
+        open={loginSecurityOpen}
+        onClose={() => setLoginSecurityOpen(false)}
+      />
     </Container>
   );
 };

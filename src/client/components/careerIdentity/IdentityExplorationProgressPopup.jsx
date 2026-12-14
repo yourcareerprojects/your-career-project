@@ -11,9 +11,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import { useNavigationGuardContext } from '../../contexts/NavigationGuardContext';
-import { useAppNavigation } from '../../hooks/useAppNavigation';
-import { useLastSimulationQuery } from '../../hooks/useProfileQueries';
-import { isIdentityExplorationUnlockedBySimulation } from '../../utils/identityExplorationSimulationUnlock';
+import { usePostRankingAreaUnlock } from '../../hooks/usePostRankingAreaUnlock';
 import { resolveExplorationProgressPhase } from '../../utils/resolveExplorationNotification';
 
 function resolveBodyCopy(phase, t, { activityPending = false } = {}) {
@@ -34,11 +32,10 @@ function resolveBodyCopy(phase, t, { activityPending = false } = {}) {
 
 /**
  * Progress card for identity → role-suggestion accumulation.
- * Discovery and profile next-actions unlock only after the first simulation
- * has both Next and Outside-the-Box rankings complete; otherwise the card
- * sends the user to the simulation flow (Career Identity page).
- * On PuzzleJOB, pass hideWhenSimulationGated so the "complete simulation" prompt
- * is not shown while ranking is still in progress.
+ * Discovery and profile next-actions unlock after both simulation rankings
+ * are complete, or after the person adds a role on PuzzleJOB. Otherwise the
+ * card sends them to PuzzleJOB. On PuzzleJOB, pass hideWhenSimulationGated so
+ * that prompt is not shown while ranking is still in progress.
  * While ready/preparing at threshold, shows an explicit preparing state (not a Discover button).
  * While one or more roles are waiting, the card is a single state: bar at 100%,
  * Discover only, no activity buttons and no help text.
@@ -56,14 +53,10 @@ export default function IdentityExplorationProgressPopup({
   const { t } = useTranslation('dashboard');
   const { isAuthenticated } = useAuth();
   const { guardedNavigate } = useNavigationGuardContext();
-  const { careerSimulationPath } = useAppNavigation();
-  const lastSimQuery = useLastSimulationQuery({ enabled: isAuthenticated });
+  const postRankingUnlock = usePostRankingAreaUnlock({ enabled: isAuthenticated });
 
-  const simulationUnlocked = isIdentityExplorationUnlockedBySimulation(lastSimQuery.data);
-  const rankingsKnown = simulationUnlocked
-    || !isAuthenticated
-    || lastSimQuery.isFetched
-    || lastSimQuery.isError;
+  const simulationUnlocked = postRankingUnlock.unlocked;
+  const rankingsKnown = simulationUnlocked || !isAuthenticated || postRankingUnlock.known;
   const showSimulationGate = rankingsKnown && !simulationUnlocked;
 
   const handleRateIdentity = () => {
@@ -76,7 +69,7 @@ export default function IdentityExplorationProgressPopup({
   };
 
   const handleGoToSimulation = () => {
-    guardedNavigate(careerSimulationPath || '/simulation');
+    guardedNavigate('/puzzle-job');
   };
 
   if (!progress?.hasBaseline) return null;

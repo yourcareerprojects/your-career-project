@@ -243,6 +243,11 @@ export function RoleEvaluationCard({
   inlineDetails = false,
   showRoleWhileFitLoads = false,
   stickyTop = LAYOUT_APP_BAR_HEIGHT_PX,
+  /**
+   * Extra opaque band above the stuck title. Use when copy sits above the card:
+   * without it, a strip of that copy stays visible in the seam while scrolling.
+   */
+  stickyTopCoverPx = 0,
   simulationIdForCards = null,
   onSwipeExitStart,
   swipeHandoffToParent = false,
@@ -747,7 +752,10 @@ export function RoleEvaluationCard({
                 ref={swipeCueAnchorRef}
                 sx={{
                   position: 'sticky',
-                  top: `${stickyTop}px`,
+                  // Negative top pulls this band into the seam above the title.
+                  // The padding keeps the title itself on the stick line.
+                  top: `${stickyTop - stickyTopCoverPx}px`,
+                  pt: stickyTopCoverPx ? `${stickyTopCoverPx}px` : 0,
                   zIndex: 2,
                   bgcolor: 'background.paper',
                   pb: 1.5,
@@ -786,7 +794,9 @@ export function RoleEvaluationCard({
                   zIndex: 2,
                   mt: 3,
                   pt: 2,
-                  pb: 0,
+                  // Room under the outlines. Flush with the scroll edge, the
+                  // bottom stroke is clipped on mobile.
+                  pb: 1.5,
                   bgcolor: 'background.paper',
                   borderTop: '1px solid',
                   borderColor: 'divider',

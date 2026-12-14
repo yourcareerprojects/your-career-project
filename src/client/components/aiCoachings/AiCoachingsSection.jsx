@@ -11,8 +11,6 @@ import {
   Typography,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
-import { useTheme } from '@mui/material/styles';
-import useMediaQuery from '@mui/material/useMediaQuery';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import ReplayIcon from '@mui/icons-material/Replay';
 import { useTranslation } from 'react-i18next';
@@ -62,19 +60,48 @@ const openCoachingTileSx = {
   },
 };
 
+/** Same gap as the role-ranking cards. Icon, title, and start stay on one row. */
 const filledOpenCoachingGridSx = {
   display: 'flex',
   flexDirection: 'column',
   alignItems: 'stretch',
-  gap: '16px',
+  gap: '12px',
   width: '100%',
 };
 
-const filledOpenCoachingTileSx = {
-  display: 'flex',
+const pickerCardSx = {
   width: '100%',
   minWidth: 0,
+  boxSizing: 'border-box',
+  display: 'grid',
+  gridTemplateColumns: 'minmax(0, 1fr) auto',
+  gridTemplateAreas: '"title actions"',
+  columnGap: 1.5,
+  alignItems: 'center',
+  py: '12px',
+  px: '16px',
+  borderStyle: 'solid',
+  borderWidth: '1px 1px 1px 4px',
+  borderColor: 'var(--color-border-default)',
+  borderLeftColor: 'var(--card-accent)',
+  borderRadius: '12px',
+  backgroundColor: 'var(--color-surface)',
+  boxShadow: (theme) => (
+    theme.palette.mode === 'dark'
+      ? '0 1px 2px rgba(0, 0, 0, 0.35)'
+      : '0 1px 2px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.05)'
+  ),
+};
+
+const pickerStartButtonSx = {
+  flex: '0 0 auto',
+  minWidth: 'max-content',
   maxWidth: '100%',
+  px: '10px',
+  py: '6px',
+  fontSize: '0.8125rem',
+  lineHeight: 1.2,
+  whiteSpace: 'nowrap',
 };
 
 const areaTitleSx = {
@@ -149,16 +176,81 @@ function CoachingCardGrid({
   fill = false,
 }) {
   if (compact) {
+    if (fill) {
+      return (
+        <Box sx={filledOpenCoachingGridSx}>
+          {coachings.map((coaching) => {
+            const { presentation, title } = coachingCardModel(coaching, profileData, t);
+            const Icon = presentation.Icon;
+
+            return (
+              <Box
+                key={coaching.id}
+                component="article"
+                sx={{ '--card-accent': presentation.accent, ...pickerCardSx }}
+              >
+                <Box
+                  sx={{
+                    gridArea: 'title',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 1,
+                    minWidth: 0,
+                  }}
+                >
+                  {Icon ? (
+                    <Icon
+                      aria-hidden
+                      sx={{ fontSize: 20, flexShrink: 0, color: 'var(--card-accent)' }}
+                    />
+                  ) : null}
+                  <Typography
+                    component="h3"
+                    variant="body1"
+                    noWrap
+                    sx={{
+                      m: 0,
+                      minWidth: 0,
+                      fontWeight: 600,
+                      lineHeight: 1.4,
+                      color: 'var(--profile-text)',
+                    }}
+                  >
+                    {title}
+                  </Typography>
+                </Box>
+                <Box
+                  sx={{
+                    gridArea: 'actions',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'flex-end',
+                    flexShrink: 0,
+                  }}
+                >
+                  <Button
+                    size="small"
+                    variant="contained"
+                    onClick={() => onStart(coaching.id)}
+                    sx={pickerStartButtonSx}
+                  >
+                    {t('careerIdentity.aiCoachings.start')}
+                  </Button>
+                </Box>
+              </Box>
+            );
+          })}
+        </Box>
+      );
+    }
+
     return (
-      <Box sx={fill ? filledOpenCoachingGridSx : openCoachingGridSx}>
+      <Box sx={openCoachingGridSx}>
         {coachings.map((coaching) => {
           const { presentation, title } = coachingCardModel(coaching, profileData, t);
 
           return (
-            <Box
-              key={coaching.id}
-              sx={fill ? filledOpenCoachingTileSx : openCoachingTileSx}
-            >
+            <Box key={coaching.id} sx={openCoachingTileSx}>
               <ProfileCard
                 compact
                 title={title}
@@ -253,23 +345,23 @@ function OpenCoachingsDialog({
   onStart,
   t,
 }) {
-  const theme = useTheme();
-  const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
-
   return (
     <Dialog
       open={open}
       onClose={onClose}
-      fullScreen={fullScreen}
       fullWidth
       maxWidth="md"
       scroll="paper"
       aria-labelledby="new-coaching-dialog-title"
-      PaperProps={{
-        sx: {
-          width: fullScreen ? '100%' : 'min(720px, calc(100vw - 48px))',
-          maxWidth: fullScreen ? '100%' : 'calc(100vw - 48px)',
-          maxHeight: fullScreen ? undefined : '90vh',
+      sx={{
+        '& .MuiDialog-paper': {
+          display: 'flex',
+          flexDirection: 'column',
+          width: { xs: 'calc(100% - 16px)', sm: 'min(720px, calc(100% - 32px))' },
+          maxWidth: { xs: 'calc(100% - 16px)', sm: 720 },
+          maxHeight: { xs: '92dvh', sm: 'calc(100% - 64px)' },
+          m: { xs: 1, sm: 2 },
+          overflow: 'hidden',
         },
       }}
     >
@@ -280,25 +372,33 @@ function OpenCoachingsDialog({
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 1,
-          pr: 1,
+          flexShrink: 0,
+          px: 2,
+          pt: 2,
+          pb: 1,
         }}
       >
-        <Typography component="span" variant="h6" fontWeight={700}>
+        <Typography component="span" variant="h6" sx={{ fontWeight: 600, lineHeight: 1.3 }}>
           {t('careerIdentity.aiCoachings.newCoaching')}
         </Typography>
         <IconButton
           onClick={onClose}
           aria-label={t('careerIdentity.aiCoachings.close')}
           size="small"
+          sx={{ mr: -0.5 }}
         >
           <CloseIcon />
         </IconButton>
       </DialogTitle>
       <DialogContent
-        dividers
         sx={{
+          flex: '1 1 auto',
+          minHeight: 0,
+          overflowY: 'auto',
           width: '100%',
           boxSizing: 'border-box',
+          // Title + content sets padding-top to 0. Restore the same 12px rhythm as the cards.
+          '&&': { padding: '4px 16px 16px' },
         }}
       >
         {profileLoading ? (

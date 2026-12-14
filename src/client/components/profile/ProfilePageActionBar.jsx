@@ -3,14 +3,25 @@ import { Link as RouterLink } from 'react-router-dom';
 import { Box, Button, Portal, useMediaQuery, useTheme } from '@mui/material';
 import { useCtaNudgeAnimation } from '../../hooks/useCtaNudgeAnimation';
 
-/** Matches Layout AppBar offset (`mt: '64px'`). */
+/** Phone toolbar height. MUI uses 56px below sm; Layout offsets the page by 64px. */
+const MOBILE_APP_BAR_HEIGHT_PX = 56;
+
+/** Matches Layout AppBar offset (`mt: '64px'`) for the scroll-in bar on other pages. */
 const APP_BAR_HEIGHT_PX = 64;
 
 /**
- * Profile CTA row with a compact fixed bar on mobile once the user scrolls past the originals.
+ * Extra top padding so profile content starts below the phone action bar.
+ * Layout main already pads 16px and begins at 64px; the bar occupies 56–104px.
+ */
+export const PROFILE_MOBILE_ACTION_BAR_CLEARANCE = { xs: '32px', sm: 0 };
+
+/**
+ * Profile CTA row.
+ * Phone with `pinnedOnMobile`: compact bar fixed under the yellow app bar, as on PuzzleJOB.
+ * Phone otherwise: compact bar once the user scrolls past the originals.
  * Prefer `to` / `href` via React Router so in-app CTAs do not rely on full document reloads.
  */
-const ProfilePageActionBar = ({ actions, sx }) => {
+const ProfilePageActionBar = ({ actions, sx, pinnedOnMobile = false }) => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const sentinelRef = useRef(null);
@@ -19,7 +30,7 @@ const ProfilePageActionBar = ({ actions, sx }) => {
   const { nudgeInteractionHandlers, nudgeSx } = useCtaNudgeAnimation({ enabled: hasNudgeAction });
 
   useEffect(() => {
-    if (!isMobile) {
+    if (!isMobile || pinnedOnMobile) {
       setShowCompactBar((prev) => (prev ? false : prev));
       return undefined;
     }
@@ -41,7 +52,7 @@ const ProfilePageActionBar = ({ actions, sx }) => {
 
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [isMobile]);
+  }, [isMobile, pinnedOnMobile]);
 
   const renderButton = (action, compact) => {
     const linkTo = action.to || action.href;
@@ -95,7 +106,7 @@ const ProfilePageActionBar = ({ actions, sx }) => {
       <Box
         ref={sentinelRef}
         sx={{
-          display: 'flex',
+          display: pinnedOnMobile ? { xs: 'none', sm: 'flex' } : 'flex',
           flexDirection: { xs: 'column', sm: 'row' },
           justifyContent: 'center',
           alignItems: { xs: 'stretch', sm: 'center' },
@@ -110,33 +121,37 @@ const ProfilePageActionBar = ({ actions, sx }) => {
         {actions.map((action) => renderButton(action, false))}
       </Box>
 
-      {isMobile && (
+      {(pinnedOnMobile || isMobile) && (
         <Portal>
           <Box
             role="region"
             aria-label={actions.map((a) => a.label).join(', ')}
-            aria-hidden={!showCompactBar}
+            aria-hidden={pinnedOnMobile ? undefined : !showCompactBar}
             sx={{
               position: 'fixed',
-              top: APP_BAR_HEIGHT_PX,
+              top: pinnedOnMobile ? MOBILE_APP_BAR_HEIGHT_PX : APP_BAR_HEIGHT_PX,
               left: 0,
               right: 0,
-              zIndex: theme.zIndex.appBar - 1,
-              display: 'flex',
+              zIndex: theme.zIndex.appBar - (pinnedOnMobile ? 2 : 1),
+              display: pinnedOnMobile ? { xs: 'flex', sm: 'none' } : 'flex',
               gap: 1,
               px: 1.5,
               py: 0.75,
               bgcolor: 'background.paper',
               borderBottom: 1,
               borderColor: 'divider',
-              boxShadow: showCompactBar ? theme.shadows[2] : 'none',
-              transform: showCompactBar ? 'translateY(0)' : 'translateY(-110%)',
-              opacity: showCompactBar ? 1 : 0,
-              pointerEvents: showCompactBar ? 'auto' : 'none',
-              transition: theme.transitions.create(['transform', 'opacity', 'box-shadow'], {
-                duration: theme.transitions.duration.short,
-                easing: theme.transitions.easing.easeInOut,
-              }),
+              ...(pinnedOnMobile
+                ? { boxShadow: theme.shadows[2] }
+                : {
+                    boxShadow: showCompactBar ? theme.shadows[2] : 'none',
+                    transform: showCompactBar ? 'translateY(0)' : 'translateY(-110%)',
+                    opacity: showCompactBar ? 1 : 0,
+                    pointerEvents: showCompactBar ? 'auto' : 'none',
+                    transition: theme.transitions.create(['transform', 'opacity', 'box-shadow'], {
+                      duration: theme.transitions.duration.short,
+                      easing: theme.transitions.easing.easeInOut,
+                    }),
+                  }),
             }}
           >
             {compactActions.map((action) => renderButton(action, true))}

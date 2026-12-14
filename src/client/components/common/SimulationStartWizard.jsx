@@ -28,6 +28,9 @@ import {
 import { fireProfileCreatedConfetti } from '../../utils/profileCreatedConfetti';
 import { useEvalActionNudge, EVAL_RATING_NUDGE_BUTTON_KEYS } from '../../hooks/useEvalActionNudge';
 
+/** Matches the wizard content `gap: 2` between the intro and the role card. */
+const WIZARD_INTRO_GAP_PX = 16;
+
 function WizardRoleEvaluationSection({
   intro,
   role,
@@ -46,13 +49,23 @@ function WizardRoleEvaluationSection({
       <Typography variant="body2" color="text.secondary">
         {intro}
       </Typography>
-      <Box ref={swipeStageRef} sx={{ position: 'relative', overflow: 'visible' }}>
+      <Box
+        ref={swipeStageRef}
+        sx={{
+          position: 'relative',
+          overflow: 'visible',
+          // Cancel the dialog gap so the sticky cover occupies that space
+          // instead of adding a second band above the role title.
+          mt: `-${WIZARD_INTRO_GAP_PX}px`,
+        }}
+      >
         <RoleEvaluationCard
           key={role.id}
           role={role}
           categoryKey={categoryKey}
           inlineDetails
           stickyTop={0}
+          stickyTopCoverPx={WIZARD_INTRO_GAP_PX}
           simulationIdForCards={simulationIdForCards}
           isViewingSavedSimulation={isViewingSavedSimulation}
           savedSimulationId={savedSimulationId}

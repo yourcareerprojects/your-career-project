@@ -3,8 +3,7 @@ import { Box, Button, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import { useNavigationGuardContext } from '../../contexts/NavigationGuardContext';
-import { useLastSimulationQuery } from '../../hooks/useProfileQueries';
-import { isIdentityExplorationUnlockedBySimulation } from '../../utils/identityExplorationSimulationUnlock';
+import { usePostRankingAreaUnlock } from '../../hooks/usePostRankingAreaUnlock';
 import IdentityNode from './IdentityNode';
 import { layoutIdentityBubbles } from './identityLayout';
 
@@ -24,12 +23,12 @@ export default function IdentityGraph({
   const { isAuthenticated } = useAuth();
   const { guardedNavigate } = useNavigationGuardContext();
   const graphIsEmpty = nodes.length === 0;
-  const lastSimQuery = useLastSimulationQuery({
+  const postRankingUnlock = usePostRankingAreaUnlock({
     enabled: isAuthenticated && graphIsEmpty,
   });
-  const simulationUnlocked = isIdentityExplorationUnlockedBySimulation(lastSimQuery.data);
-  const rankingsKnown = !isAuthenticated || lastSimQuery.isFetched || lastSimQuery.isError;
-  const showSimulationCta = graphIsEmpty && rankingsKnown && !simulationUnlocked;
+  const showSimulationCta = graphIsEmpty
+    && postRankingUnlock.known
+    && !postRankingUnlock.unlocked;
   const containerRef = useRef(null);
   const [size, setSize] = useState(FALLBACK_GRAPH_SIZE);
 
@@ -104,8 +103,9 @@ export default function IdentityGraph({
       sx={{
         position: 'relative',
         width: '100%',
-        height: { xs: 420, md: 500 },
-        minHeight: { xs: 420, md: 500 },
+        flex: { xs: '1 1 auto', sm: '0 0 auto' },
+        height: { xs: '100%', sm: 420, md: 500 },
+        minHeight: { xs: 420, sm: 420, md: 500 },
       }}
     >
       {orderedNodes.map((node) => {

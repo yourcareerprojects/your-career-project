@@ -67,6 +67,7 @@ export default function SimulationCombinedRanking({
   simulationIdForCards,
   onPlanPath,
   expandRankGroups = false,
+  manualOnly = false,
 }) {
   const { t } = useTranslation('dashboard');
   const lang = baseUILanguage();
@@ -75,8 +76,12 @@ export default function SimulationCombinedRanking({
   const savesQuery = usePuzzleJobSavesQuery();
   const saveMutation = useSetPuzzleJobSaveMutation();
   const combinedRows = useMemo(
-    () => applyManualRoleGroups(buildCombinedRankedRows(evaluationFlow), savesQuery.data),
-    [evaluationFlow, savesQuery.data]
+    () => (
+      manualOnly
+        ? []
+        : applyManualRoleGroups(buildCombinedRankedRows(evaluationFlow), savesQuery.data)
+    ),
+    [manualOnly, evaluationFlow, savesQuery.data]
   );
   const catalogCoolRows = useMemo(
     () => [
@@ -123,7 +128,7 @@ export default function SimulationCombinedRanking({
     [storageKey]
   );
 
-  const rankingsComplete = areBothSimulationRankingsComplete(evaluationFlow);
+  const rankingsComplete = !manualOnly && areBothSimulationRankingsComplete(evaluationFlow);
   if (!combinedRows.length && !catalogCoolRows.length && !rankingsComplete) return null;
 
   const moveCatalogItem = (row, userEvaluation) => {

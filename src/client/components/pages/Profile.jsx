@@ -27,7 +27,7 @@ import {
   ProfileCompletionTooltipContent,
   getCompletionChipColor,
 } from '../profile/ProfileCompletion';
-import LoginSecuritySection from '../profile/LoginSecuritySection';
+import LoginSecurityDialog from '../profile/LoginSecurityDialog';
 import ProfileCareerPathSection from '../profile/ProfileCareerPathSection';
 import PersonIcon from '@mui/icons-material/Person';
 import PsychologyIcon from '@mui/icons-material/Psychology';
@@ -46,7 +46,9 @@ import SeniorityForm from '../profile/SeniorityForm';
 import DesiredWorkProfileSection from '../profile/DesiredWorkProfileSection';
 import ProfilePictureEditor from '../profile/ProfilePictureEditor';
 import ProfileDocumentList from '../profile/ProfileDocumentList';
-import ProfilePageActionBar from '../profile/ProfilePageActionBar';
+import ProfilePageActionBar, {
+  PROFILE_MOBILE_ACTION_BAR_CLEARANCE,
+} from '../profile/ProfilePageActionBar';
 import ProfileSnapTarget from '../profile/ProfileSnapTarget';
 import PageHeader from '../common/PageHeader';
 import {
@@ -190,7 +192,10 @@ const Profile = ({
   }
   const [profile, setProfile] = useState(initialPageStateRef.current.profile);
   const [completion, setCompletion] = useState(initialPageStateRef.current.completion);
-  /** Incomplete profiles must use /profile/fill — no per-field edits on this page. */
+  /**
+   * Incomplete profiles must use /profile/fill for the structured fields.
+   * Desired work and the career puzzle stay editable via canEditProfile.
+   */
   const canEditProfileFields =
     canEditProfile
     && Number(completion?.overall || 0) >= MIN_PROFILE_COMPLETION_REQUIRED;
@@ -209,11 +214,6 @@ const Profile = ({
   const [profilePictureDialogOpen, setProfilePictureDialogOpen] = useState(false);
   const [profilePictureKey, setProfilePictureKey] = useState(0);
   const [loginSecurityDialogOpen, setLoginSecurityDialogOpen] = useState(false);
-  const [loginSecurity, setLoginSecurity] = useState({
-    data: null,
-    loading: true,
-    error: null
-  });
   const [editStructuredCategory, setEditStructuredCategory] = useState(null);
   const [structuredCategoryDraft, setStructuredCategoryDraft] = useState([]);
   const [structuredInfoLoading, setStructuredInfoLoading] = useState(false);
@@ -348,12 +348,6 @@ const Profile = ({
       { replace: true, state: Object.keys(rest).length ? rest : undefined }
     );
   }, [location.key, location.pathname, location.search, location.hash, navigate]);
-
-  useEffect(() => {
-    if (loginSecurity?.data?.email && loginSecurity.data.email !== user?.email) {
-      updateUser({ email: loginSecurity.data.email });
-    }
-  }, [loginSecurity?.data?.email, user?.email, updateUser]);
 
   const queueProfileSectionFocus = useCallback((sectionKey) => {
     setSectionScrollTarget(sectionKey);
@@ -530,33 +524,7 @@ const Profile = ({
     const langChanged = prev != null && prev !== currentLang;
     prevProfileUiLangRef.current = currentLang;
     fetchProfile({ force: langChanged });
-    if (showLoginSecuritySection) {
-      fetchLoginSecurity();
-    }
-  }, [showLoginSecuritySection, currentLang, i18n.language, fetchProfile]);
-
-  const fetchLoginSecurity = async () => {
-    try {
-      setLoginSecurity(prev => ({ ...prev, loading: true, error: null }));
-      const res = await axios.get('/api/auth/login-security');
-      setLoginSecurity({
-        data: res.data,
-        loading: false,
-        error: null
-      });
-    } catch (err) {
-      setLoginSecurity({
-        data: null,
-        loading: false,
-        error: err.response?.data?.error || t('profilePage.loginSecurity.loadFailed')
-      });
-    }
-  };
-
-  const openLoginSecurityDialog = () => {
-    setLoginSecurityDialogOpen(true);
-    fetchLoginSecurity();
-  };
+  }, [currentLang, i18n.language, fetchProfile]);
 
   /**
    * This page manages `completion` locally instead of subscribing with `useProfileCompletionQuery()`.
@@ -1962,7 +1930,7 @@ const Profile = ({
   };
 
   return (
-    <Box sx={{ maxWidth: 1200, mx: 'auto' }}>
+    <Box sx={{ maxWidth: 1200, mx: 'auto', pt: PROFILE_MOBILE_ACTION_BAR_CLEARANCE }}>
       {/* Prompt to complete profile if below threshold */}
       {!canEditProfile ? (
         <ProfileSnapTarget snap>
@@ -1970,7 +1938,7 @@ const Profile = ({
             title={t('profilePagePrompts.verifyEmail.title')}
             description={t('profilePagePrompts.verifyEmail.description')}
           />
-          <ProfilePageActionBar actions={profilePageActions} />
+          <ProfilePageActionBar actions={profilePageActions} pinnedOnMobile />
         </ProfileSnapTarget>
       ) : completion && completion.overall < MIN_PROFILE_COMPLETION_REQUIRED ? (
         <ProfileSnapTarget snap>
@@ -1978,33 +1946,37 @@ const Profile = ({
             title={t('profilePagePrompts.incomplete.title')}
             description={t('profilePagePrompts.incomplete.description')}
           />
-          <ProfilePageActionBar actions={profilePageActions} />
+          <ProfilePageActionBar actions={profilePageActions} pinnedOnMobile />
         </ProfileSnapTarget>
       ) : (
         <ProfileSnapTarget snap>
-          <PageHeader title={t('navigation.profile', { ns: 'common' })} />
-          <ProfilePageActionBar actions={profilePageActions} />
+          <PageHeader
+            title={t('navigation.profile', { ns: 'common' })}
+            titleSx={{ display: { xs: 'none', sm: 'block' } }}
+          />
+          <ProfilePageActionBar actions={profilePageActions} pinnedOnMobile />
         </ProfileSnapTarget>
       )}
 
-      <Paper sx={{ p: { xs: 2, sm: 4 }, mb: 4 }} elevation={3}>
-        <Grid container spacing={3} alignItems="center">
-          <Grid item xs={12} sm={3} md={2}>
+      <Paper sx={{ p: { xs: 1.5, sm: 4 }, mb: 4 }} elevation={3}>
+        <Grid container spacing={{ xs: 1.5, sm: 3 }} alignItems="center" wrap="nowrap">
+          <Grid item xs="auto" sm={3} md={2} sx={{ flexShrink: 0 }}>
             <Box
               sx={{
+                position: 'relative',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
-                mx: 'auto',
+                mx: { xs: 0, sm: 'auto' },
               }}
             >
               <Avatar
                 src={personal.profilePicture ? `/uploads/${personal.profilePicture}?v=${profilePictureKey}` : null}
                 alt={profileDisplayName || t('profilePage.photo.alt')}
                 sx={{
-                  width: 96,
-                  height: 96,
-                  fontSize: 40,
+                  width: { xs: 52, sm: 96 },
+                  height: { xs: 52, sm: 96 },
+                  fontSize: { xs: 22, sm: 40 },
                   bgcolor: 'primary.main',
                   border: '2px solid',
                   borderColor: 'divider',
@@ -2016,7 +1988,7 @@ const Profile = ({
                   },
                 }}
               >
-                {(!personal.profilePicture && profileDisplayName) ? profileDisplayName[0].toUpperCase() : (!personal.profilePicture && <PersonIcon fontSize="large" />)}
+                {(!personal.profilePicture && profileDisplayName) ? profileDisplayName[0].toUpperCase() : (!personal.profilePicture && <PersonIcon sx={{ fontSize: { xs: 28, sm: 40 } }} />)}
               </Avatar>
               <Tooltip
                 title={
@@ -2034,7 +2006,18 @@ const Profile = ({
                       ? t('profilePage.photo.edit')
                       : t('profilePage.photo.add')
                   }
-                  sx={{ mt: 0.5 }}
+                  sx={{
+                    mt: { xs: 0, sm: 0.5 },
+                    position: { xs: 'absolute', sm: 'static' },
+                    right: { xs: -4, sm: 'auto' },
+                    bottom: { xs: -4, sm: 'auto' },
+                    bgcolor: { xs: 'background.paper', sm: 'transparent' },
+                    border: { xs: '1px solid', sm: 'none' },
+                    borderColor: 'divider',
+                    width: { xs: 24, sm: 34 },
+                    height: { xs: 24, sm: 34 },
+                    '& .MuiSvgIcon-root': { fontSize: { xs: 14, sm: 20 } },
+                  }}
                 >
                   {personal.profilePicture ? <EditIcon /> : <AddIcon />}
                 </IconButton>
@@ -2042,19 +2025,31 @@ const Profile = ({
               </Tooltip>
             </Box>
           </Grid>
-          <Grid item xs={12} sm={9} md={10}>
+          <Grid item xs sx={{ minWidth: 0 }} sm={9} md={10}>
             <Box
               sx={{
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                gap: 2,
-                flexWrap: 'wrap',
+                gap: { xs: 1, sm: 2 },
+                flexWrap: { xs: 'nowrap', sm: 'wrap' },
                 width: '100%',
               }}
             >
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', minWidth: 0 }}>
-                <Typography variant="h4" component="h2" sx={{ fontWeight: 700 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 0.25, sm: 1 }, minWidth: 0, flex: '1 1 auto' }}>
+                <Typography
+                  variant="h4"
+                  component="h2"
+                  sx={{
+                    fontWeight: 700,
+                    minWidth: 0,
+                    fontSize: { xs: '1.25rem', sm: '2.125rem' },
+                    lineHeight: 1.2,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: { xs: 'nowrap', sm: 'normal' },
+                  }}
+                >
                   {profileDisplayName || t('profilePage.nameEditor.placeholderName')}
                 </Typography>
                 <Tooltip title={t('profilePage.nameEditor.editCta')}>
@@ -2063,20 +2058,26 @@ const Profile = ({
                     size="small"
                     onClick={handleStartEditProfileName}
                     aria-label={t('profilePage.nameEditor.editCta')}
+                    sx={{
+                      flexShrink: 0,
+                      p: { xs: 0.5, sm: 1 },
+                      '& .MuiSvgIcon-root': { fontSize: { xs: 18, sm: 20 } },
+                    }}
                   >
                     <EditIcon />
                   </IconButton>
                   ) : null}
                 </Tooltip>
               </Box>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0, flexWrap: { xs: 'nowrap', sm: 'wrap' } }}>
                 {profileCompletionHeader}
                 {showLoginSecuritySection && (
                   <Button
                     variant="outlined"
                     size="small"
                     startIcon={<LockIcon />}
-                    onClick={openLoginSecurityDialog}
+                    onClick={() => setLoginSecurityDialogOpen(true)}
+                    sx={{ display: { xs: 'none', sm: 'inline-flex' } }}
                   >
                     {t('profilePage.loginSecurity.title')}
                   </Button>
@@ -2087,8 +2088,7 @@ const Profile = ({
         </Grid>
       </Paper>
 
-      {/* Desired work — only after the full profile setup is saved */}
-      {canEditProfileFields ? (
+      {/* Desired work stays editable when onboarding did not finish. */}
       <Paper ref={userIdentitySectionRef} sx={{ p: { xs: 2, sm: 3 }, mb: 4, ...profileSectionScrollMarginSx }} elevation={1}>
         <ProfileSnapTarget snap>
           <Typography variant="h6" sx={{ fontWeight: 600, mb: 2 }}>
@@ -2098,10 +2098,9 @@ const Profile = ({
         </ProfileSnapTarget>
         <DesiredWorkProfileSection
           profileData={p}
-          canEdit={canEditProfileFields}
+          canEdit={canEditProfile}
         />
       </Paper>
-      ) : null}
 
       {/* What are you good at? */}
       <Paper ref={structuredInfoSectionRef} sx={{ p: { xs: 2, sm: 3 }, mb: 4, ...profileSectionScrollMarginSx }} elevation={1}>
@@ -2245,9 +2244,7 @@ const Profile = ({
         )}
       </Paper>
 
-      {canEditProfileFields ? (
-        <ProfileCareerPathSection canEdit={canEditProfileFields} />
-      ) : null}
+      <ProfileCareerPathSection canEdit={canEditProfile} />
 
       {/* Career Simulation Inputs */}
       {showCareerSimulationInputs && profile?.profile?.careerSimulationInputs && (
@@ -2622,30 +2619,10 @@ const Profile = ({
       )}
 
       {showLoginSecuritySection && (
-        <Dialog
+        <LoginSecurityDialog
           open={loginSecurityDialogOpen}
           onClose={() => setLoginSecurityDialogOpen(false)}
-          maxWidth="sm"
-          fullWidth
-          scroll="paper"
-        >
-          <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <LockIcon color="primary" />
-            {t('profilePage.loginSecurity.title')}
-          </DialogTitle>
-          <DialogContent dividers>
-            <LoginSecuritySection
-              layout="dialog"
-              loginSecurity={loginSecurity.data}
-              loading={loginSecurity.loading}
-              error={loginSecurity.error}
-              onRefresh={fetchLoginSecurity}
-            />
-          </DialogContent>
-          <DialogActions>
-            <Button onClick={() => setLoginSecurityDialogOpen(false)}>{t('profilePage.actions.close')}</Button>
-          </DialogActions>
-        </Dialog>
+        />
       )}
 
       <Dialog
