@@ -93,6 +93,7 @@ export default function CareerIdentity() {
     if (!selectedTraitId || !identity?.nodes) return null;
     return identity.nodes.find((n) => n.id === selectedTraitId) || null;
   }, [identity, selectedTraitId]);
+  const canRateIdentity = (identity?.nodes || []).some((node) => node.userVote == null);
 
   const puzzlePageActions = useMemo(() => [
     {
@@ -160,7 +161,10 @@ export default function CareerIdentity() {
     const newCoaching = searchParams.get('newCoaching') === '1';
     const coachingParam = String(searchParams.get('coaching') || '').trim();
     if (!rateTraits && !newCoaching && !coachingParam) return;
-    if (rateTraits) setTraitEvalOpen(true);
+    if (rateTraits) {
+      setPuzzleOpen(true);
+      setTraitEvalOpen(true);
+    }
     if (newCoaching) setNewCoachingOpen(true);
     if (coachingParam) setRequestedCoachingId(coachingParam);
     const next = new URLSearchParams(searchParams);
@@ -171,6 +175,8 @@ export default function CareerIdentity() {
   }, [searchParams, setSearchParams]);
 
   const handleRateIdentity = useCallback(() => {
+    // Puzzle stays open under the rating sheet, and remains after rating closes.
+    setPuzzleOpen(true);
     setTraitEvalOpen(true);
   }, []);
 
@@ -320,7 +326,7 @@ export default function CareerIdentity() {
         explorationNotification={explorationNotification}
         onDiscover={handleDiscover}
         onRateIdentity={handleRateIdentity}
-        canRateIdentity={(identity?.nodes || []).some((node) => node.userVote == null)}
+        canRateIdentity={canRateIdentity}
       />
 
       <IdentityPuzzleDialog
@@ -334,6 +340,8 @@ export default function CareerIdentity() {
         selectedTraitId={selectedTraitId}
         changedTraitIds={changedTraitIds}
         onSelectTrait={(node) => setSelectedTraitId(node.id)}
+        onRateIdentity={handleRateIdentity}
+        canRateIdentity={canRateIdentity}
       />
 
       <IdentitySidebar

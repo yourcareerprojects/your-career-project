@@ -1285,12 +1285,13 @@ async function matchRoleCatalogNode(title, _language, seen, { exactOnly = false 
 }
 
 /**
- * Locked profile steps from CV education and jobs, each pointing at a catalog record.
- * Generic seniority pieces are used only when there is no CV text to match.
+ * Locked profile steps from education and jobs, each pointing at a catalog record.
+ * When nothing matches, the path stays empty. Seniority slugs do not become tiles.
  * @param {{
  *   seniority?: object,
  *   education?: Array<{ institution?: string, degree?: string, field?: string }>,
  *   workExperience?: Array<{ title?: string }>,
+ *   skillDomains?: string[],
  * }} input
  * @param {'en'|'de'} language
  */
@@ -1300,8 +1301,7 @@ async function buildExtractedProfileNodes(input = {}, language = 'de') {
   const jobs = (Array.isArray(input.workExperience) ? input.workExperience : []).slice(0, MAX_SEED_JOB_ROWS);
   const skillDomains = (Array.isArray(input.skillDomains) ? input.skillDomains : []).slice(0, MAX_SEED_SKILL_DOMAIN_ROWS);
   if (!educationRows.length && !jobs.length && !skillDomains.length) {
-    if (input.preferCatalogOnly) return [];
-    return buildSeedNodes(seniority, language);
+    return [];
   }
   const entityTypes = educationEntityTypesForDegree(seniority.highestDegree);
   const [educationIndex] = await Promise.all([
@@ -1335,15 +1335,14 @@ async function buildExtractedProfileNodes(input = {}, language = 'de') {
   const built = await Promise.all(hits.map((hit) => catalogNodeForHit(hit)));
   const nodes = built.filter(Boolean);
 
-  if (!nodes.length && !input.preferCatalogOnly) {
-    return buildSeedNodes(seniority, language);
-  }
+  if (!nodes.length) return [];
   return linkSpine(nodes.slice(0, MAX_LOCKED_PROFILE_STEPS));
 }
 
 /**
- * Replace the automatic education/experience seed with CV-matched profile steps.
- * Leaves a path alone once the user has edited it, or once it already holds catalog steps.
+ * Replace the automatic education/experience seed with catalog profile steps.
+ * An untouched path with nothing to match is cleared. A path the user has edited,
+ * or one that already holds catalog steps, is left alone.
  * @param {string|import('mongoose').Types.ObjectId} userId
  * @param {{ seniority?: object, education?: object[], workExperience?: object[] }} input
  * @param {{ language?: 'en'|'de' }} [options]
@@ -1368,11 +1367,7 @@ async function seedProfileStepsFromExtraction(userId, input = {}, options = {}) 
     mightMatch ? warmProfilePathCatalog() : Promise.resolve(),
   ]);
   if (cvText) signals = mergeCvTextIntoSignals(signals, cvText);
-  const hasCvSignals = signals.education.length > 0 || signals.workExperience.length > 0;
-  const nodes = await buildExtractedProfileNodes({
-    ...signals,
-    preferCatalogOnly: hasCvSignals || String(cvText || '').trim().length > 80,
-  }, language);
+  const nodes = await buildExtractedProfileNodes(signals, language);
   const fresh = await CareerPuzzle.findOne({ userId: puzzle.userId });
   const freshPath = draftProfilePath(fresh);
   if (!fresh || !freshPath || !isUntouchedNarrativeSeed(freshPath)) return fresh || puzzle;

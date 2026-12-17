@@ -9,6 +9,7 @@ const {
   educationEntriesFromPlainText,
   educationEntityTypesForDegree,
   jobTitlesFromPlainText,
+  buildExtractedProfileNodes,
 } = require('../services/careerPuzzle/puzzleSeedService');
 
 describe('profile path CV seed guard', () => {
@@ -158,6 +159,16 @@ describe('profile path CV seed guard', () => {
     const bachelor = bestCatalogBucketHit(buckets, 'physics', (entry) => entry.degreeLevel === 'bachelor');
     expect(bachelor.entry.entityId).toBe('stud.physik.bachelor');
     expect(bestCatalogBucketHit(buckets, 'finance')).toBeNull();
+  });
+
+  it('leaves the path empty when seniority is the only signal', async () => {
+    const nodes = await buildExtractedProfileNodes({
+      seniority: { highestDegree: 'masters', mostSeniorWorkExperience: 'mid_level' },
+      education: [],
+      workExperience: [],
+      skillDomains: [],
+    });
+    expect(nodes).toEqual([]);
   });
 
   it('leaves a path alone once a catalog step or an unlocked node is present', () => {

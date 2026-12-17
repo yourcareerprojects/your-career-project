@@ -55,10 +55,12 @@ export default function SimulationWizardDialog({
         {title}
       </DialogTitle>
       <DialogContent
+        data-role-vote-scrollport=""
         sx={{
           flex: '1 1 auto',
           minHeight: 0,
           overflowY: 'auto',
+          overflowAnchor: 'none',
           WebkitOverflowScrolling: 'touch',
           overscrollBehavior: 'contain',
           // No padding on the scrollport edges. Leftover padding stays on

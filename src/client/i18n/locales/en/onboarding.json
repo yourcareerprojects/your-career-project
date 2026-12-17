@@ -384,7 +384,7 @@
   },
   "tasksResponsibilitiesStep": {
     "title": "Tasks & responsibilities",
-    "intro": "List the main tasks and responsibilities from your work.",
+    "intro": "Name tasks and responsibilities you have taken on or would like to take on. They can come from your job, or from an internship, a student job, or an earlier role.",
     "placeholder": "e.g. Led weekly team stand-ups",
     "itemLabel": "Responsibility {{index}}",
     "addCta": "Add another bullet",

@@ -143,6 +143,7 @@ const Simulation = () => {
   const [expandOverviewGroups, setExpandOverviewGroups] = useState(false);
   const [loadingLast, setLoadingLast] = useState(true);
   const [simError, setSimError] = useState('');
+  const [simulationRunFailed, setSimulationRunFailed] = useState(false);
   // Career goal autocomplete (server-side search, supports ESCO altLabels)
   const [simulationDate, setSimulationDate] = useState(null);
 
@@ -1206,9 +1207,11 @@ const Simulation = () => {
         }
       } else {
         setSimError(data.message || t('simulation.messages.loadFailed', { ns: 'dashboard' }));
+        setSimulationRunFailed(false);
       }
     } catch (err) {
       setSimError(t('simulation.messages.loadFailed', { ns: 'dashboard' }));
+      setSimulationRunFailed(false);
     } finally {
       setLoadingLast(false);
     }
@@ -1222,6 +1225,7 @@ const Simulation = () => {
   const handleSimulate = async () => {
     if (needsEmailVerification) {
       setSimError(t('simulation.messages.emailVerificationRequired', { ns: 'dashboard' }));
+      setSimulationRunFailed(false);
       setSimulationWizardIntent(false);
       return;
     }
@@ -1233,6 +1237,7 @@ const Simulation = () => {
           min: MIN_PROFILE_COMPLETION_REQUIRED,
         })
       );
+      setSimulationRunFailed(false);
       setSimulationWizardIntent(false);
       return;
     }
@@ -1242,6 +1247,7 @@ const Simulation = () => {
     setSimulationProgress(0);
     setSimResults(null);
     setSimError('');
+    setSimulationRunFailed(false);
     setHasUnsavedChanges(false);
     setSimulationState('clean');
     setIsViewingSavedSimulation(false); // New simulation is not from saved simulations
@@ -1265,6 +1271,7 @@ const Simulation = () => {
           startData?.error ||
           t('simulation.messages.failedTryAgain', { ns: 'dashboard' });
         setSimError(startErrorMsg);
+        setSimulationRunFailed(true);
         setSimulationWizardIntent(false);
         return;
       }
@@ -1342,6 +1349,7 @@ const Simulation = () => {
         setSimError(
           outcome.message || t('simulation.messages.failedTryAgain', { ns: 'dashboard' })
         );
+        setSimulationRunFailed(true);
         setSimulationWizardIntent(false);
         return;
       }
@@ -1350,6 +1358,7 @@ const Simulation = () => {
         setSimError(
           outcome.error || t('simulation.messages.failedTryAgain', { ns: 'dashboard' })
         );
+        setSimulationRunFailed(true);
         setSimulationWizardIntent(false);
         return;
       }
@@ -1393,6 +1402,7 @@ const Simulation = () => {
 
         if (!data) {
           setSimError(t('simulation.messages.failedTryAgain', { ns: 'dashboard' }));
+          setSimulationRunFailed(true);
           setSimulationWizardIntent(false);
           return;
         }
@@ -1437,10 +1447,12 @@ const Simulation = () => {
               })
             : t('simulation.messages.failedTryAgain', { ns: 'dashboard' }));
         setSimError(errorMsg);
+        setSimulationRunFailed(true);
         setSimulationWizardIntent(false);
       }
     } catch (err) {
       setSimError(t('simulation.messages.failedCheckConnection', { ns: 'dashboard' }));
+      setSimulationRunFailed(true);
       setSimulationWizardIntent(false);
     } finally {
       setSimulationJobState('idle');
@@ -2112,26 +2124,6 @@ const Simulation = () => {
               )}
               {showManualRoleSearch ? (
                 <Box sx={{ order: 4, width: '100%' }}>
-                  <Alert
-                    severity="info"
-                    variant="outlined"
-                    sx={{
-                      mb: 3,
-                      maxWidth: 680,
-                      mx: 'auto',
-                      borderRadius: 3,
-                      px: 2,
-                      py: 1.5,
-                      borderWidth: 1.5,
-                    }}
-                  >
-                    <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.25 }}>
-                      {t('simulation.manualUnlock.title', { ns: 'dashboard' })}
-                    </Typography>
-                    <Typography variant="body2">
-                      {t('simulation.manualUnlock.description', { ns: 'dashboard' })}
-                    </Typography>
-                  </Alert>
                   <AddToPuzzleJob
                     evaluationFlow={simResults?.evaluationFlow || null}
                     overviewVisible
@@ -2219,6 +2211,30 @@ const Simulation = () => {
               {simError && (
                 <Box sx={{ textAlign: 'center', mt: 4, order: 1 }}>
                   <Typography color="error" variant="h6">{simError}</Typography>
+                  {simulationRunFailed ? (
+                    <Alert
+                      severity="info"
+                      variant="outlined"
+                      sx={{
+                        mt: 2,
+                        mb: 1,
+                        maxWidth: 680,
+                        mx: 'auto',
+                        borderRadius: 3,
+                        px: 2,
+                        py: 1.5,
+                        borderWidth: 1.5,
+                        textAlign: 'left',
+                      }}
+                    >
+                      <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.25 }}>
+                        {t('simulation.manualUnlock.title', { ns: 'dashboard' })}
+                      </Typography>
+                      <Typography variant="body2">
+                        {t('simulation.manualUnlock.description', { ns: 'dashboard' })}
+                      </Typography>
+                    </Alert>
+                  ) : null}
                 </Box>
               )}
 
@@ -2469,7 +2485,10 @@ const Simulation = () => {
           evaluationFlow={simResults?.evaluationFlow}
           preparingRoleFit={!simLoading && holdWizardForRoleFit}
           simError={simError}
-          onDismissError={() => setSimError('')}
+          onDismissError={() => {
+            setSimError('');
+            setSimulationRunFailed(false);
+          }}
           onEvaluateNext={handleWizardEvaluateNext}
           onEvaluateOotb={handleWizardEvaluateOotb}
           onSkipOotb={handleWizardSkipOotb}

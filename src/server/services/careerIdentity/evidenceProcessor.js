@@ -75,6 +75,7 @@ function computeSourceFingerprint(user) {
       slowdown: profile.slowdownReflection?.lines || [],
     },
     structured: profile.structuredUserInfo || {},
+    seniority: profile.seniority || {},
     docs: (profile.documents || []).map((d) => ({
       id: d._id || d.path,
       status: d.extractionStatus,

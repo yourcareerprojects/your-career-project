@@ -8,6 +8,54 @@ if (typeof window !== 'undefined' && 'scrollRestoration' in window.history) {
   window.history.scrollRestoration = 'manual';
 }
 
+const ROLE_VOTE_SCROLLPORT_SELECTOR = '[data-role-vote-scrollport]';
+
+function resetElementScroll(element) {
+  if (!element) return;
+  element.scrollTop = 0;
+  element.scrollLeft = 0;
+}
+
+/**
+ * Role voting scrolls either the page or a dialog sheet. After Cool / Don't know / Uncool,
+ * put that viewport back at the top so the next role starts at its title.
+ * @param {Element | null | undefined} fromEl element inside the voting view (the role card)
+ */
+export function scrollRoleVoteViewToTop(fromEl) {
+  const port = fromEl?.closest?.(ROLE_VOTE_SCROLLPORT_SELECTOR) || null;
+  if (port) {
+    resetElementScroll(port);
+    const paper = port.closest?.('.MuiDialog-paper');
+    if (paper && paper !== port) resetElementScroll(paper);
+    return;
+  }
+  scrollDocumentToTop();
+}
+
+/**
+ * Repeat the reset after paint. Replacing the voted role changes the page height, and
+ * browsers then re-anchor the scroll position on the rating buttons.
+ * @param {Element | null | undefined} fromEl
+ */
+export function scheduleScrollRoleVoteViewToTop(fromEl) {
+  const port = fromEl?.closest?.(ROLE_VOTE_SCROLLPORT_SELECTOR) || null;
+  const run = () => {
+    if (port) {
+      if (!port.isConnected) return;
+      scrollRoleVoteViewToTop(port);
+      return;
+    }
+    scrollDocumentToTop();
+  };
+
+  run();
+  requestAnimationFrame(() => {
+    run();
+    requestAnimationFrame(run);
+  });
+  window.setTimeout(run, 0);
+}
+
 /** Put the document back at the top, including browsers that scroll `body` or `main`. */
 export function scrollDocumentToTop() {
   const scrollingElement = document.scrollingElement || document.documentElement;

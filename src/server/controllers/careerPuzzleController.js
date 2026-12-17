@@ -174,7 +174,7 @@ function warmProfileCatalog(req, res) {
 /**
  * POST /api/career-puzzle/seed-profile-steps
  * body: { seniority?, education?, workExperience?, skillDomains?, documentId? }
- * Fills the untouched profile path from catalog records matched to the CV.
+ * Fills the untouched profile path from catalog records. Leaves it empty when nothing matches.
  */
 async function seedProfileSteps(req, res) {
   try {

@@ -67,6 +67,7 @@ import {
   SWIPE_EXIT_MS,
   useRoleEvaluationSwipe,
 } from '../../hooks/useRoleEvaluationSwipe';
+import { scheduleScrollRoleVoteViewToTop } from '../../utils/scrollDocumentToTop';
 
 /** Matches `Layout` main `mt` so the card sticky header sits below the fixed app bar. */
 const LAYOUT_APP_BAR_HEIGHT_PX = 64;
@@ -302,13 +303,18 @@ export function RoleEvaluationCard({
   );
   const prefersReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const cardRef = useRef(null);
+  const commitEvaluation = useCallback((roleId, evaluationKey) => {
+    if (typeof onEvaluate !== 'function') return;
+    scheduleScrollRoleVoteViewToTop(cardRef.current);
+    onEvaluate(roleId, evaluationKey);
+  }, [onEvaluate]);
   const swipeCueAnchorRef = useRef(null);
   const measureRef = useRef(null);
   const [swipeCueTopPx, setSwipeCueTopPx] = useState(SWIPE_CUE_FALLBACK_TOP_PX);
 
   const evaluationButtonProps = {
     role,
-    onEvaluate,
+    onEvaluate: typeof onEvaluate === 'function' ? commitEvaluation : onEvaluate,
     showEvalNudge,
     getButtonNudgeSx,
     nudgeInteractionHandlers: nudgeHandlers,
@@ -323,8 +329,8 @@ export function RoleEvaluationCard({
         cardHeight: measureRef.current?.offsetHeight,
       });
     },
-    onSwipeLeft: () => onEvaluate(role.id, 'dislike'),
-    onSwipeRight: () => onEvaluate(role.id, 'keep'),
+    onSwipeLeft: () => commitEvaluation(role.id, 'dislike'),
+    onSwipeRight: () => commitEvaluation(role.id, 'keep'),
     onInteractionStart: nudgeHandlers.onMouseEnter,
     onInteractionEnd: nudgeHandlers.onMouseLeave,
   });
@@ -1934,7 +1940,7 @@ export default function SimulationCategoryEvaluation({
   }
 
   return (
-    <Box sx={{ mb: 4 }}>
+    <Box sx={{ mb: 4, overflowAnchor: 'none' }}>
       <Box sx={{ pb: useEvalStickyLayout ? 1 : 0 }}>
         <Box
           sx={{

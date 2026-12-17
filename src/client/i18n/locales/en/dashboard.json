@@ -1080,7 +1080,7 @@
     },
     "profileGate": {
       "title": "Profile completion required",
-      "description": "Your profile is {{current}}% complete. Reach at least {{min}}% to unlock your career identity puzzle."
+      "description": "Your profile is {{current}}% complete. Reach at least {{min}}% — the same minimum as the rest of the app — to unlock your career identity puzzle. A CV is optional."
     },
     "emailVerificationGate": {
       "title": "Email verification required",
@@ -1088,7 +1088,7 @@
     },
     "loadError": "Could not load your Career Identity.",
     "closeDetail": "Close details",
-    "emptyGraph": "Your puzzle pieces appear here once you fill in your profile and explore careers. Let's go!",
+    "emptyGraph": "Your puzzle pieces appear here from your profile answers and the careers you explore. The same profile minimum as the rest of the app is enough, and a CV is optional.",
     "confidence": {
       "strong": "Becoming clearer",
       "emerging": "Taking shape",

@@ -38,14 +38,17 @@ function isNarrativeSeedNode(node) {
  * The locked profile path, shared with PuzzlePATH.
  * `embedded` drops the page chrome so the same editor can sit in onboarding.
  * `emphasizeAdd` makes adding a step the primary action when onboarding has no CV.
- * `seedPending` hides the current steps until CV seeding has replaced the automatic placeholders.
- * @param {{ canEdit?: boolean, embedded?: boolean, emphasizeAdd?: boolean, seedPending?: boolean, onReadyChange?: (state: { ready: boolean, lockedStepCount: number }) => void }} props
+ * `seedPending` hides the current steps until seeding has finished.
+ * Automatic education/experience placeholders are never shown. An empty path
+ * stays empty until the user adds a catalog step.
+ * @param {{ canEdit?: boolean, embedded?: boolean, emphasizeAdd?: boolean, seedPending?: boolean, seedFromCv?: boolean, onReadyChange?: (state: { ready: boolean, lockedStepCount: number }) => void }} props
  */
 export default function ProfileCareerPathSection({
   canEdit = false,
   embedded = false,
   emphasizeAdd = false,
   seedPending = false,
+  seedFromCv = false,
   onReadyChange = null,
 }) {
   const { t } = useTranslation(['onboarding', 'dashboard']);
@@ -66,14 +69,9 @@ export default function ProfileCareerPathSection({
   const pathId = workingPath?.pathId || null;
   const nodes = workingPath?.nodes || [];
   const lockedNodes = useMemo(() => nodes.filter((node) => node.locked), [nodes]);
-  const hasCatalogStep = lockedNodes.some((node) => node.entityType && node.entityId);
   const visibleNodes = useMemo(
-    () => (
-      embedded && !hasCatalogStep
-        ? lockedNodes
-        : lockedNodes.filter((node) => !isNarrativeSeedNode(node))
-    ),
-    [embedded, hasCatalogStep, lockedNodes]
+    () => lockedNodes.filter((node) => !isNarrativeSeedNode(node)),
+    [lockedNodes]
   );
 
   useEffect(() => {
@@ -198,11 +196,11 @@ export default function ProfileCareerPathSection({
   useEffect(() => {
     if (typeof onReadyChange !== 'function') return undefined;
     onReadyChange({
-      ready: !loading && (puzzleQuery.isError || lockedStepCount >= 1),
-      lockedStepCount,
+      ready: !loading && !puzzleQuery.isError && visibleNodes.length >= 1,
+      lockedStepCount: visibleNodes.length,
     });
     return undefined;
-  }, [onReadyChange, loading, puzzleQuery.isError, lockedStepCount]);
+  }, [onReadyChange, loading, puzzleQuery.isError, visibleNodes.length]);
 
   const body = (
     <>
@@ -216,7 +214,7 @@ export default function ProfileCareerPathSection({
       {loading ? (
         <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', py: 4, gap: 1.5 }}>
           <CircularProgress size={28} />
-          {seedPending ? (
+          {seedPending && seedFromCv ? (
             <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center' }}>
               {t('profilePathStep.loading')}
             </Typography>
@@ -237,7 +235,7 @@ export default function ProfileCareerPathSection({
             >
               <Button
                 fullWidth
-                variant={emphasizeAdd ? 'contained' : 'outlined'}
+                variant={(emphasizeAdd || visibleNodes.length === 0) ? 'contained' : 'outlined'}
                 startIcon={<AddIcon />}
                 onClick={() => {
                   setEditingNode(null);

@@ -386,7 +386,7 @@
   },
   "tasksResponsibilitiesStep": {
     "title": "Aufgaben & Verantwortungen",
-    "intro": "Liste die wichtigsten Aufgaben und Verantwortungen aus deiner Arbeit auf.",
+    "intro": "Nenne Aufgaben und Verantwortungen, die du schon übernommen hast oder gerne übernehmen möchtest. Das kann aus deinem Beruf kommen, aber auch aus einem Praktikum, einem Studierendenjob oder einer früheren Tätigkeit.",
     "placeholder": "z. B. Wöchentliche Team-Stand-ups geleitet",
     "itemLabel": "Verantwortung {{index}}",
     "addCta": "Weiteren Punkt hinzufügen",

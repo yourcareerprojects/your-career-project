@@ -12,6 +12,7 @@ const {
   splitEvidenceChunks,
   extractCvEvidenceTexts,
   isJunkEvidenceText,
+  isCuratedProfileLabel,
   normalizeEvidenceText,
 } = require('./evidenceTextUtils');
 const {
@@ -38,6 +39,13 @@ const {
   isExplorationRankingRole,
   listEvaluationFlowRoles,
 } = require('../../utils/evaluationFlowRoles');
+const { currentEmploymentStatusLabel } = require('../../../constants/currentEmploymentStatus');
+const { highestDegreeLabel } = require('../../../constants/highestDegree');
+const { MOST_SENIOR_OPTIONS } = require('../../../constants/senioritySelectOptions');
+
+const MOST_SENIOR_LABEL_BY_VALUE = Object.fromEntries(
+  MOST_SENIOR_OPTIONS.map((option) => [option.value, option.label])
+);
 
 function evidenceRecord(fields, matchStrength) {
   return {
@@ -251,36 +259,103 @@ function collectStructuredProfileEvidence(user) {
 
   const sections = STRUCTURED_PROFILE_SECTIONS.map((section) => ({
     ...section,
-    items: narrativeItems(structured[section.key]),
+    items: narrativeItems(structured[section.key]).filter(isCuratedProfileLabel),
   }));
   for (const section of sections) {
+    const longLabels = [];
+    const shortLabels = [];
     for (const itemText of section.items) {
+      if (itemText.length >= 8) longLabels.push(itemText);
+      else shortLabels.push(itemText);
+    }
+
+    const texts = [];
+    for (const itemText of longLabels) {
       for (const chunk of splitEvidenceChunks(itemText)) {
-        if (isJunkEvidenceText(chunk)) continue;
-        items.push({
-          text: normalizeEvidenceText(chunk),
-          sourceType: 'profile',
-          toEvidence(traitId, strength) {
-            return evidenceRecord(
-              {
-                evidenceId: stableId('structured', section.key, traitId, chunk.slice(0, 80)),
-                sourceType: 'profile',
-                sourceId: `structured:${section.key}`,
-                contentKey: chunk,
-                weight: weightStructuredProfile(strength),
-                timestamp,
-                explanation: explainStructuredProfileEvidence(traitId, section, chunk),
-                label: localized(section.en, section.de),
-              },
-              strength
-            );
-          },
-        });
+        if (!isCuratedProfileLabel(chunk) || isJunkEvidenceText(chunk)) continue;
+        texts.push(chunk);
       }
+    }
+    if (shortLabels.length > 0) {
+      // Short chosen labels ("Python", "SQL") are real profile answers.
+      // Group them so matching sees the section, not a discarded fragment.
+      texts.push(`${section.en}: ${shortLabels.join(', ')}`);
+    }
+
+    for (const chunk of texts) {
+      items.push({
+        text: normalizeEvidenceText(chunk),
+        sourceType: 'profile',
+        toEvidence(traitId, strength) {
+          return evidenceRecord(
+            {
+              evidenceId: stableId('structured', section.key, traitId, chunk.slice(0, 80)),
+              sourceType: 'profile',
+              sourceId: `structured:${section.key}`,
+              contentKey: chunk,
+              weight: weightStructuredProfile(strength),
+              timestamp,
+              explanation: explainStructuredProfileEvidence(traitId, section, chunk),
+              label: localized(section.en, section.de),
+            },
+            strength
+          );
+        },
+      });
     }
   }
 
   return items;
+}
+
+/**
+ * Seniority answers count toward the shared profile minimum and feed the puzzle
+ * even when the person skipped the CV.
+ * @param {object} user
+ * @returns {TextEvidenceItem[]}
+ */
+function collectSeniorityEvidence(user) {
+  const seniority = user?.profile?.seniority || {};
+  const parts = [];
+  const status = currentEmploymentStatusLabel(seniority.currentStatus);
+  if (status) parts.push(`Current status: ${status}`);
+  if (seniority.yearsOfExperience !== undefined && seniority.yearsOfExperience !== null && seniority.yearsOfExperience !== '') {
+    parts.push(`${seniority.yearsOfExperience} years of work experience`);
+  }
+  const degree = highestDegreeLabel(seniority.highestDegree);
+  if (degree) parts.push(`Highest degree: ${degree}`);
+  const seniorKey = String(seniority.mostSeniorWorkExperience || '').trim();
+  const seniorLabel = MOST_SENIOR_LABEL_BY_VALUE[seniorKey] || seniorKey;
+  if (seniorLabel) parts.push(`Most senior work experience: ${seniorLabel}`);
+  if (parts.length === 0) return [];
+
+  const text = parts.join('. ');
+  const timestamp = user?.updatedAt || new Date();
+  const section = {
+    key: 'seniority',
+    en: 'Your experience',
+    de: 'Deine Erfahrung',
+  };
+
+  return [{
+    text: normalizeEvidenceText(text),
+    sourceType: 'profile',
+    toEvidence(traitId, strength) {
+      return evidenceRecord(
+        {
+          evidenceId: stableId('structured', 'seniority', traitId, text.slice(0, 80)),
+          sourceType: 'profile',
+          sourceId: 'structured:seniority',
+          contentKey: text,
+          weight: weightStructuredProfile(strength),
+          timestamp,
+          explanation: explainStructuredProfileEvidence(traitId, section, text),
+          label: localized(section.en, section.de),
+        },
+        strength
+      );
+    },
+  }];
 }
 
 /**
@@ -588,6 +663,7 @@ function collectAllTextEvidence(user) {
   return [
     ...collectCoachingEvidence(user),
     ...collectStructuredProfileEvidence(user),
+    ...collectSeniorityEvidence(user),
     ...collectCvEvidence(user),
     ...collectCoolMarkedEvidence(user),
   ];
@@ -596,6 +672,7 @@ function collectAllTextEvidence(user) {
 module.exports = {
   collectCoachingEvidence,
   collectStructuredProfileEvidence,
+  collectSeniorityEvidence,
   collectCvEvidence,
   collectSimulationEvidence,
   collectPuzzleCoolEvidence,

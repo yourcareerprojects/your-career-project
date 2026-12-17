@@ -1362,9 +1362,6 @@ const DocumentUploadForm = ({
     let cancelled = false;
     const token = localStorage.getItem('token');
     const payload = JSON.parse(profilePathSeedKey);
-    if (!payload.documentId) {
-      setSettledProfilePathSeedKey(profilePathSeedKey);
-    }
     fetch(`/api/career-puzzle/seed-profile-steps?${getProfileApiLangQuery()}`, {
       method: 'POST',
       headers: {
@@ -1754,7 +1751,6 @@ const DocumentUploadForm = ({
     pendingUploadedDocId || manualFillCvSnapshot?.pendingUploadedDocId
   );
   const profilePathSeedPending = inManualProfilePath
-    && profilePathFromCv
     && settledProfilePathSeedKey !== profilePathSeedKey;
   const inManualStrengths = manualFillMode && reviewStep === MANUAL_FILL_REVIEW_STEPS.STRENGTHS;
   const inManualDomains = manualFillMode && reviewStep === MANUAL_FILL_REVIEW_STEPS.DOMAINS;
@@ -4661,6 +4657,7 @@ const DocumentUploadForm = ({
                     canEdit
                     emphasizeAdd={!profilePathFromCv}
                     seedPending={profilePathSeedPending}
+                    seedFromCv={profilePathFromCv}
                     onReadyChange={({ ready }) => setProfilePathReady(ready)}
                   />
                 </Box>

@@ -3,7 +3,9 @@
  *
  * confidence >= confirmed → established identity piece
  * emerging <= confidence < confirmed → developing possibility
- * confidence < emerging → not shown as a puzzle piece
+ * activityEmerging <= confidence < emerging, with profile/coaching/ranking evidence
+ *   → developing possibility (a CV is not required)
+ * confidence below the floor that applies → not shown as a puzzle piece
  *
  * Display caps keep the puzzle readable:
  * - at most maxPerLayer confirmed and maxPerLayer emerging
@@ -13,7 +15,23 @@
 const IDENTITY_PUZZLE_THRESHOLDS = {
   confirmed: 0.6,
   emerging: 0.3,
+  /**
+   * Profile, coaching, and simulation answers can surface a piece on their own.
+   * A CV is optional. CV-only traits still use `emerging`, so one résumé fragment
+   * does not become a piece.
+   */
+  activityEmerging: 0.1,
 };
+
+/** Sources the person produced in the app. A CV upload is not one of these. */
+const ACTIVITY_EVIDENCE_SOURCE_TYPES = new Set([
+  'coaching',
+  'profile',
+  'simulation',
+  'cool',
+  'reflection',
+  'career',
+]);
 
 const IDENTITY_PUZZLE_LIMITS = {
   maxPerLayer: 15,
@@ -38,14 +56,31 @@ const IDENTITY_LAYER_STATUS_MESSAGES = Object.freeze({
 });
 
 /**
+ * True when evidence includes an answer from the profile, a coaching, or a ranking.
+ * @param {Array<{ sourceType?: string }>|null|undefined} evidence
+ * @returns {boolean}
+ */
+function evidenceListHasActivitySource(evidence) {
+  return (Array.isArray(evidence) ? evidence : []).some((item) =>
+    ACTIVITY_EVIDENCE_SOURCE_TYPES.has(String(item?.sourceType || ''))
+  );
+}
+
+/**
  * Classify a trait confidence into a puzzle layer, or null when excluded.
+ * Pass the trait's evidence so profile, coaching, and ranking answers use the
+ * lower activity floor. CV-only evidence keeps the higher emerging floor.
  * @param {number} confidence
+ * @param {Array<{ sourceType?: string }>|null|undefined} [evidence]
  * @returns {'confirmed'|'emerging'|null}
  */
-function classifyIdentityLayer(confidence) {
+function classifyIdentityLayer(confidence, evidence) {
   const value = Number(confidence) || 0;
+  const floor = evidenceListHasActivitySource(evidence)
+    ? IDENTITY_PUZZLE_THRESHOLDS.activityEmerging
+    : IDENTITY_PUZZLE_THRESHOLDS.emerging;
   if (value >= IDENTITY_PUZZLE_THRESHOLDS.confirmed) return IDENTITY_LAYERS.CONFIRMED;
-  if (value >= IDENTITY_PUZZLE_THRESHOLDS.emerging) return IDENTITY_LAYERS.EMERGING;
+  if (value >= floor) return IDENTITY_LAYERS.EMERGING;
   return null;
 }
 
@@ -103,6 +138,8 @@ module.exports = {
   IDENTITY_PUZZLE_LIMITS,
   IDENTITY_LAYERS,
   IDENTITY_LAYER_STATUS_MESSAGES,
+  ACTIVITY_EVIDENCE_SOURCE_TYPES,
+  evidenceListHasActivitySource,
   classifyIdentityLayer,
   getLayerStatusMessage,
   selectPuzzleTraits,

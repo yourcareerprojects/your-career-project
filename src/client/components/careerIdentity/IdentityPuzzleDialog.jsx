@@ -1,6 +1,8 @@
 import React from 'react';
 import {
+  Button,
   Dialog,
+  DialogActions,
   DialogContent,
   DialogTitle,
   IconButton,
@@ -21,6 +23,8 @@ export default function IdentityPuzzleDialog({
   selectedTraitId,
   changedTraitIds,
   onSelectTrait,
+  onRateIdentity,
+  canRateIdentity = false,
 }) {
   const { t } = useTranslation('dashboard');
 
@@ -93,6 +97,29 @@ export default function IdentityPuzzleDialog({
           />
         ) : null}
       </DialogContent>
+      <DialogActions
+        sx={{
+          flexShrink: 0,
+          px: 2,
+          py: 1.5,
+          borderTop: 1,
+          borderColor: 'divider',
+        }}
+      >
+        <Button
+          variant="contained"
+          fullWidth
+          disabled={!canRateIdentity}
+          onClick={() => onRateIdentity?.()}
+          title={
+            canRateIdentity
+              ? undefined
+              : t('careerIdentity.progress.ctaRateIdentityDisabled')
+          }
+        >
+          {t('careerIdentity.progress.ctaRateIdentity')}
+        </Button>
+      </DialogActions>
     </Dialog>
   );
 }

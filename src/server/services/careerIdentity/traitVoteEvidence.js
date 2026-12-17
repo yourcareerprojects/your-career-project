@@ -192,7 +192,7 @@ function wouldVoteRemoveTrait(evidence, traitId, userId, nextVote) {
   }
 
   const confidence = calculateTraitConfidence(nextEvidence);
-  return classifyIdentityLayer(confidence) == null;
+  return classifyIdentityLayer(confidence, nextEvidence) == null;
 }
 
 /**

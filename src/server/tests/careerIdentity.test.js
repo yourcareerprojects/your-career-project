@@ -233,6 +233,33 @@ describe('evidenceProcessor', () => {
     expect(profileLabel.de).toBe('Deine Lernziele');
     expect(profileLabel.en).toBe('Your learning goals');
 
+    const shortSkillItems = collectStructuredProfileEvidence({
+      profile: {
+        structuredUserInfo: {
+          skills: { raw_items: ['Python', 'SQL', { name: 'Teamarbeit' }, 'Projektmanagement'] },
+        },
+      },
+    });
+    const shortSkillTexts = shortSkillItems.map((item) => item.text);
+    expect(shortSkillTexts.some((text) => text.includes('Python') && text.includes('SQL'))).toBe(true);
+    expect(shortSkillTexts).toEqual(expect.arrayContaining(['Teamarbeit', 'Projektmanagement']));
+
+    const { collectSeniorityEvidence } = require('../services/careerIdentity/evidenceSources');
+    const seniorityItems = collectSeniorityEvidence({
+      profile: {
+        seniority: {
+          currentStatus: 'employed',
+          yearsOfExperience: 4,
+          highestDegree: 'bachelors',
+          mostSeniorWorkExperience: 'mid_level',
+        },
+      },
+    });
+    expect(seniorityItems).toHaveLength(1);
+    expect(seniorityItems[0].text).toMatch(/Bachelor/i);
+    expect(seniorityItems[0].text).toMatch(/4 years/);
+    expect(seniorityItems[0].text).toMatch(/Mid-level/);
+
     const coolItems = collectPuzzleCoolEvidence({
       puzzleJobSaves: [
         {
@@ -422,6 +449,35 @@ describe('identity puzzle layers', () => {
     expect(classifyIdentityLayer(0.1)).toBeNull();
   });
 
+  it('shows a clear profile or ranking answer without a CV', () => {
+    expect(classifyIdentityLayer(0.12, [{ sourceType: 'profile' }])).toBe('emerging');
+    expect(classifyIdentityLayer(0.12, [{ sourceType: 'simulation' }])).toBe('emerging');
+    expect(classifyIdentityLayer(0.12, [{ sourceType: 'cv' }])).toBeNull();
+    expect(classifyIdentityLayer(0.05, [{ sourceType: 'profile' }])).toBeNull();
+
+    const profileAnswer = [{
+      evidenceId: 'skills',
+      sourceType: 'profile',
+      sourceId: 'structured:skills',
+      weight: 0.58,
+      matchStrength: 0.8,
+      timestamp: new Date(),
+      explanation: { en: 'From your skills', de: 'Aus deinen Fähigkeiten' },
+      label: { en: 'Your skills', de: 'Deine Fähigkeiten' },
+    }];
+    const fromProfile = assembleTraits(new Map([['helping_others', profileAnswer]]));
+    expect(fromProfile).toHaveLength(1);
+    expect(fromProfile[0].layer).toBe('emerging');
+
+    const cvOnly = [{
+      ...profileAnswer[0],
+      evidenceId: 'cv',
+      sourceType: 'cv',
+      sourceId: 'document:1',
+    }];
+    expect(assembleTraits(new Map([['helping_others', cvOnly]]))).toHaveLength(0);
+  });
+
   it('moves a piece from emerging to confirmed as evidence grows', () => {
     const emergingEvidence = [
       {
@@ -543,7 +599,7 @@ describe('identity puzzle layers', () => {
         {
           traitId: 'creativity',
           category: 'thinking_style',
-          confidence: 0.1,
+          confidence: 0.05,
           layer: 'emerging',
           evidenceCount: 1,
           evidence: [

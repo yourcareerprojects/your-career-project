@@ -1079,8 +1079,8 @@
       "close": "Schließen"
     },
     "profileGate": {
-      "title": "Vollständiges Profil erforderlich",
-      "description": "Dein Profil ist zu {{current}}% ausgefüllt. Erreiche mindestens {{min}}%, um dein Identitäts-Puzzle freizuschalten."
+      "title": "Profil-Mindeststand erforderlich",
+      "description": "Dein Profil ist zu {{current}}% ausgefüllt. Erreiche mindestens {{min}}% — derselbe Mindeststand wie für die anderen Bereiche — um dein Identitäts-Puzzle freizuschalten. Ein Lebenslauf ist optional."
     },
     "emailVerificationGate": {
       "title": "E-Mail-Bestätigung erforderlich",
@@ -1088,7 +1088,7 @@
     },
     "loadError": "Deine berufliche Identität konnte nicht geladen werden.",
     "closeDetail": "Details schließen",
-    "emptyGraph": "Deine Puzzleteile erscheinen hier, sobald du dein Profil befüllst und Berufe erkundest. Los geht's!",
+    "emptyGraph": "Deine Puzzleteile erscheinen hier aus deinen Profilantworten und den Berufen, die du erkundest. Es gilt derselbe Profil-Mindeststand wie für die anderen Bereiche, und ein Lebenslauf ist optional.",
     "confidence": {
       "strong": "Wird klarer",
       "emerging": "Nimmt Gestalt an",

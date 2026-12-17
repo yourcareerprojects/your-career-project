@@ -254,7 +254,7 @@ function assignGraphLayout(traits) {
  * @returns {'confirmed'|'emerging'|null}
  */
 function resolveTraitLayer(trait) {
-  return classifyIdentityLayer(trait?.confidence);
+  return classifyIdentityLayer(trait?.confidence, trait?.evidence);
 }
 
 /**
@@ -267,7 +267,7 @@ function assembleTraits(evidenceByTrait) {
     const evidence = dedupeEvidence(evidenceByTrait.get(def.id) || []);
     if (evidence.length === 0) continue;
     const confidence = calculateTraitConfidence(evidence);
-    const layer = classifyIdentityLayer(confidence);
+    const layer = classifyIdentityLayer(confidence, evidence);
     if (!layer) continue;
 
     const lastUpdated = evidence.reduce((max, e) => {

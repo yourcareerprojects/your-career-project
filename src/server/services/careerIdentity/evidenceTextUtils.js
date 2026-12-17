@@ -3,6 +3,7 @@
  */
 
 const crypto = require('crypto');
+const { normalizeStructuredListItemLabel } = require('../../../constants/structuredListItemLabel');
 
 const CONTACT_OR_META_KEYS = new Set([
   'personalinfo',
@@ -115,15 +116,20 @@ function narrativeText(dimension) {
  * @returns {string[]}
  */
 function narrativeItems(dimension) {
-  if (!dimension || typeof dimension !== 'object') return [];
-  const items = [];
-  if (Array.isArray(dimension.raw_items)) {
-    for (const item of dimension.raw_items) {
-      const text = String(item || '').trim();
+  const source = Array.isArray(dimension)
+    ? dimension
+    : (dimension && typeof dimension === 'object' && Array.isArray(dimension.raw_items)
+      ? dimension.raw_items
+      : null);
+  if (source) {
+    const items = [];
+    for (const item of source) {
+      const text = normalizeStructuredListItemLabel(item).trim();
       if (text) items.push(text);
     }
+    if (items.length > 0) return items;
   }
-  if (items.length > 0) return items;
+  if (!dimension || typeof dimension !== 'object' || Array.isArray(dimension)) return [];
 
   const summary = textBlob(dimension.summary_text).trim();
   return summary ? [summary] : [];
@@ -174,6 +180,21 @@ function isJunkEvidenceText(text) {
   if (/^[\w.+-]+@[\w.-]+\.\w{2,}$/i.test(trimmed)) return true;
   if (/^\+?\d[\d\s()/.-]{6,}$/.test(trimmed)) return true;
   return false;
+}
+
+/**
+ * A label the person chose on the profile (a skill, strength, industry).
+ * These are often shorter than CV sentences and must still count.
+ * @param {string} text
+ * @returns {boolean}
+ */
+function isCuratedProfileLabel(text) {
+  const trimmed = String(text || '').trim();
+  if (trimmed.length < 2 || trimmed.length > 240) return false;
+  if (looksLikeJsonBlob(trimmed)) return false;
+  if (/^[\w.+-]+@[\w.-]+\.\w{2,}$/i.test(trimmed)) return false;
+  if (trimmed === '[object Object]') return false;
+  return true;
 }
 
 /**
@@ -314,6 +335,7 @@ module.exports = {
   narrativeItems,
   splitEvidenceChunks,
   isJunkEvidenceText,
+  isCuratedProfileLabel,
   collectReadableStrings,
   extractCvEvidenceTexts,
   pushEvidence,
