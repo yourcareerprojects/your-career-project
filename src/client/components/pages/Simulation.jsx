@@ -1832,11 +1832,17 @@ const Simulation = () => {
     });
   }, [simResults, resolveCanonicalEscoId]);
 
-  // Add error boundary wrapper
+  // "Deine Idee" stays hidden until the profile is filled and every role is ranked.
+  // A failed run is the exception: that search is the manual unlock on the error screen.
   const rankingsComplete = areBothSimulationRankingsComplete(simResults?.evaluationFlow);
+  const showCompletedIdeaSearch =
+    location.pathname === '/puzzle-job'
+    && canRunSimulation
+    && rankingsComplete;
   const showManualRoleSearch =
     (location.pathname === '/puzzle-job' || location.pathname === '/simulation')
-    && !needsEmailVerification
+    && canRunSimulation
+    && simulationRunFailed
     && !rankingsComplete
     && !(loadingLast || simLoading)
     && !simulationWizardActive;
@@ -2264,9 +2270,7 @@ const Simulation = () => {
                 </Box>
               ) : simResults && (
                 <Box sx={{ mt: { xs: 0, sm: 6 }, order: 1 }}>
-                  {location.pathname === '/puzzle-job'
-                    && !needsEmailVerification
-                    && areBothSimulationRankingsComplete(safeSimResults.evaluationFlow) ? (
+                  {showCompletedIdeaSearch ? (
                     <AddToPuzzleJob
                       evaluationFlow={safeSimResults.evaluationFlow}
                       overviewVisible
@@ -2465,9 +2469,7 @@ const Simulation = () => {
       sx={{
         maxWidth: 1200,
         mx: 'auto',
-        ...((location.pathname === '/puzzle-job' || location.pathname === '/simulation')
-          && !needsEmailVerification
-          && (rankingsComplete || showManualRoleSearch)
+        ...((showCompletedIdeaSearch || showManualRoleSearch)
           ? { pt: { xs: `${MOBILE_IDEA_BAR_CLEARANCE_PX}px`, sm: 0 } }
           : {}),
       }}
